@@ -22,6 +22,7 @@ import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/ecoregion.dart';
 import '../../core/domain/formatting.dart';
+import '../../core/domain/plan_reading/plan_answers.dart' show PlanReadBy;
 import '../../core/domain/plan_reading/plan_form.dart';
 import '../../core/domain/plan_reading/plan_offers.dart';
 import '../../core/domain/plan_reading/plan_reading.dart';
@@ -441,7 +442,8 @@ class _ReadingFormState extends ConsumerState<_ReadingForm> {
             ),
             if (reading.unplaced.isNotEmpty ||
                 reading.partsNotRead.isNotEmpty ||
-                reading.partsPartlyRead.isNotEmpty)
+                reading.partsPartlyRead.isNotEmpty ||
+                reading.pagesNotRead.isNotEmpty)
               _unplaced(theme),
             if (property.isNotEmpty) _section(importStepTitles[1], property),
             if (activities.isNotEmpty || reading.mismatches.isNotEmpty)
@@ -495,15 +497,25 @@ class _ReadingFormState extends ConsumerState<_ReadingForm> {
   /// What the reader couldn't read as an answer (D14-2): first and never
   /// folded, since the app may have a field for it.
   Widget _unplaced(ThemeData theme) {
-    final PlanReading(:unplaced, :partsNotRead, :partsPartlyRead) =
-        widget.reading;
+    final PlanReading(
+      :unplaced,
+      :partsNotRead,
+      :partsPartlyRead,
+      :pagesNotRead,
+    ) = widget.reading;
     return SectionCard(
       key: const ValueKey('not-read'),
       title: unplacedHeading,
       margin: const EdgeInsets.only(top: AppSpace.betweenCards),
       children: [
+        for (final text in pagesNotReadTexts(pagesNotRead)) FieldWarning(text),
         if (partsNotRead.isNotEmpty)
-          FieldWarning(partsNotReadText(partsNotRead)),
+          FieldWarning(
+            partsNotReadText(
+              partsNotRead,
+              inScan: widget.reading.readBy == PlanReadBy.scan,
+            ),
+          ),
         if (partsPartlyRead.isNotEmpty)
           FieldWarning(partsPartlyReadText(partsPartlyRead)),
         if (unplaced.isNotEmpty) ...[

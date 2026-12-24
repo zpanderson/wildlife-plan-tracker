@@ -42,6 +42,24 @@ void main() {
     }
   });
 
+  test('S14-8: "etc." alone and whom to ask may be no answer', () {
+    for (final text in [
+      'etc.',
+      'etc',
+      '(etc.)',
+      'call Ann',
+      'Ask Ann',
+      'CALL',
+    ]) {
+      expect(mayNotAnswer(text), isTrue, reason: text);
+    }
+    for (final text in [
+      'Quail, etc.', 'Callahan', 'Asker Ranch', 'Callahan Divide', //
+    ]) {
+      expect(mayNotAnswer(text), isFalse, reason: text);
+    }
+  });
+
   test('S14-3: a number is read only alone or with its own unit', () {
     String? acres(String text) => numberOnly(text, PracticeUnit.acres);
     expect(acres('200'), '200');

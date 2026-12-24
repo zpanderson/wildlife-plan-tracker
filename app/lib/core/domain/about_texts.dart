@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import 'formatting.dart';
 import 'plan_reading/plan_form.dart';
+import 'plan_reading/plan_reading_texts.dart' show scanReadingParagraph;
 import 'report/form_definition.dart';
 
 /// The menu item and the screen's title (S03-20 AC1).
@@ -58,10 +59,11 @@ List<String> importantParagraphs({required int maxImageryBytes}) => [
       '${formatStorageLimit(maxImageryBytes)}, until you clear it in Property '
       'details.',
   addressLookupParagraph,
+  scanReadingParagraph,
 ];
 
-/// "Important"'s last paragraph (S04-3 AC7, design 4.1): what the address
-/// lookup sends.
+/// "Important"'s paragraph on the address lookup (S04-3 AC7, design 4.1):
+/// what it sends.
 const addressLookupParagraph =
     'When you type an address with signal, it is sent to Google through '
     "this phone's address lookup, to suggest matching addresses. Nothing "

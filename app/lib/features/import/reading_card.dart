@@ -77,6 +77,8 @@ class _ReadingCardState extends ConsumerState<ReadingCard> {
                           children: [
                             Text(kind.file, style: theme.textTheme.labelLarge),
                             Text(kind.line, style: theme.secondaryText),
+                            if (kind.note case final note?)
+                              Text(note, style: theme.secondaryText),
                           ],
                         ),
                       ),
@@ -123,7 +125,9 @@ Future<void> reviewPlanFile(
 }
 
 /// The line under an attached file: what came of reading it, with "Review
-/// them" when it is a plan form with answers. It never stops Next (NFR-15).
+/// them" when it is a plan form with answers, and "Read this scan" for a
+/// scan, which nothing reads until then (S14-8). It never stops Next
+/// (NFR-15).
 class PlanFileLine extends ConsumerWidget {
   const PlanFileLine({
     super.key,
@@ -144,7 +148,22 @@ class PlanFileLine extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // A deleted file says so in its name and has no copy to read.
     if (document.deletedAt != null) return const SizedBox.shrink();
-    final reading = ref.watch(planFileReadingProvider(planFileRef(document)));
+    final file = planFileRef(document);
+    final reading = ref.watch(planFileReadingProvider(file));
+    final scan = ref.watch(scanReadingProvider(file));
+    if (scan case ScanReadingPage(:final page, :final of)) {
+      return _ScanProgress(
+        key: ValueKey('reading-line-${document.id}'),
+        page: page,
+        of: of,
+        onStop: ref.read(scanReadingProvider(file).notifier).stop,
+      );
+    }
+    // A scan that failed can be tried again: the phone may have been busy.
+    final readScan =
+        reading.value?.outcome == PlanReadOutcome.scan ||
+        scan is ScanWasRead &&
+            scan.reading.outcome == PlanReadOutcome.unreadable;
     final (text, review) = switch (reading) {
       AsyncValue(hasValue: true, :final value) => (
         readingLine(value),
@@ -159,13 +178,14 @@ class PlanFileLine extends ConsumerWidget {
     };
     return Padding(
       key: ValueKey('reading-line-${document.id}'),
-      padding: EdgeInsets.fromLTRB(16, 0, 16, review ? 4 : 12),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, review || readScan ? 4 : 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(text, style: Theme.of(context).secondaryText),
           if (review)
-            TextButton(
+            _LineButton(
+              label: reviewReadingLabel,
               onPressed: () => reviewPlanFile(
                 context,
                 ref,
@@ -174,15 +194,71 @@ class PlanFileLine extends ConsumerWidget {
                 mode: mode,
                 onUsed: onUsed,
               ),
-              style: TextButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                alignment: AlignmentDirectional.centerStart,
-              ),
-              child: const Text(reviewReadingLabel),
+            ),
+          if (readScan)
+            _LineButton(
+              label: readScanLabel,
+              onPressed: ref.read(scanReadingProvider(file).notifier).start,
             ),
         ],
       ),
     );
   }
+}
+
+/// Which page of a scan is being read, with a way to stop.
+class _ScanProgress extends StatelessWidget {
+  const _ScanProgress({
+    super.key,
+    required this.page,
+    required this.of,
+    required this.onStop,
+  });
+
+  final int page;
+  final int of;
+  final VoidCallback onStop;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            of == 0 ? readingFileText : readingPageText(page, of),
+            style: Theme.of(context).secondaryText,
+          ),
+        ),
+        const SizedBox(height: AppSpace.s),
+        ExcludeSemantics(
+          child: LinearProgressIndicator(value: of == 0 ? 0 : (page - 1) / of),
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: _LineButton(label: stopReadingLabel, onPressed: onStop),
+        ),
+      ],
+    ),
+  );
+}
+
+class _LineButton extends StatelessWidget {
+  const _LineButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: onPressed,
+    style: TextButton.styleFrom(
+      minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      alignment: AlignmentDirectional.centerStart,
+    ),
+    child: Text(label),
+  );
 }

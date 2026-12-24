@@ -81,7 +81,14 @@ PlanReading readPlan(
   if (placed == null) {
     return const PlanReading.notRead(PlanReadOutcome.otherForm);
   }
-  return _Proposals(form, answers.readBy, placed, lists, today).read();
+  return _Proposals(
+    form,
+    answers.readBy,
+    placed,
+    lists,
+    today,
+    answers.pagesNotRead,
+  ).read();
 }
 
 /// A filled field.
@@ -98,8 +105,14 @@ typedef _Proposed = ({
 });
 
 final class _Proposals {
-  _Proposals(this.form, this.readBy, this.placed, this.lists, this.today)
-    : filled = [
+  _Proposals(
+    this.form,
+    this.readBy,
+    this.placed,
+    this.lists,
+    this.today,
+    this.pagesNotRead,
+  ) : filled = [
         for (final field in form.fields)
           if (field.kind != PlanFormFieldKind.hidden)
             if (placed.texts[field.number] case final text?
@@ -112,6 +125,7 @@ final class _Proposals {
   final PlacedAnswers placed;
   final PlanLists lists;
   final DateTime today;
+  final List<PlanPageNotRead> pagesNotRead;
 
   /// The filled fields, in the form's order.
   final List<_Filled> filled;
@@ -178,6 +192,7 @@ final class _Proposals {
       alsoWritten: _inOrder(alsoWritten),
       unplaced: _inOrder(unplaced),
       partsNotRead: placed.partsNotRead,
+      pagesNotRead: pagesNotRead,
       partsPartlyRead: [
         for (final part in form.parts)
           if (!placed.partsNotRead.contains(part) &&
@@ -185,7 +200,8 @@ final class _Proposals {
                 (field) =>
                     field.part == part.key &&
                     field.kind != PlanFormFieldKind.hidden &&
-                    !placed.texts.containsKey(field.number),
+                    !placed.texts.containsKey(field.number) &&
+                    !placed.elsewhere.contains(field.number),
               ))
             part,
       ],
@@ -215,10 +231,10 @@ final class _Proposals {
     return null;
   }
 
-  /// Whether [answer] is a PDF's lines, which can have lost a space or a
+  /// Whether [answer] is a page's lines, which can have lost a space or a
   /// letter where they break.
   bool _isWrapped(_Filled answer) =>
-      readBy == PlanReadBy.pdf && answer.text.contains('\n');
+      readBy != PlanReadBy.word && answer.text.contains('\n');
 
   /// The fields that take a number or a name on a list, which an answer
   /// over several lines never gives (design 6.5, step 5).

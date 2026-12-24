@@ -2,6 +2,7 @@
 // D94, D96; O95): the Attach step's card and file lines, "Read from your
 // plan", "Use these", and the wizard's "From your plan". Every answer is
 // invented.
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
@@ -16,13 +17,22 @@ import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dar
 import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_answers.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_reading.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_scan_answers.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_reading/scanned_page.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/word_fields.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+import 'package:wildlife_plan_tracker/core/platform/page_pictures.dart';
+import 'package:wildlife_plan_tracker/core/platform/page_text_recognizer.dart';
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
+import 'package:wildlife_plan_tracker/core/reading/plan_reader.dart';
+import 'package:wildlife_plan_tracker/core/reading/scan_reader.dart';
 import 'package:wildlife_plan_tracker/features/import/plan_reading_screen.dart';
 
-import '../../support/plan_answer_fixtures.dart' show readWord;
+import '../../support/page_text_fakes.dart';
+import '../../support/plan_answer_fixtures.dart' show planForm, readWord;
 import '../../support/plan_word_files.dart';
 import '../../support/test_app.dart';
 
@@ -37,6 +47,46 @@ final class _LockedPdf implements PdfText {
   @override
   Future<PdfTextRead> read(String path, {required int maxPages}) async =>
       const PdfTextNotRead(PdfNotReadReason.password);
+}
+
+/// Every PDF is pictures. The real reader finds that out in an isolate,
+/// which a widget test doesn't run.
+final class _ScannedPdfReader implements PlanReader {
+  const _ScannedPdfReader();
+
+  @override
+  bool reads(PlanSourceFile file) => file.name.endsWith('.pdf');
+
+  @override
+  Future<PlanReading> read(PlanSourceFile file) async =>
+      const PlanReading.notRead(PlanReadOutcome.scan);
+}
+
+final class _PagesPdf implements PdfPages {
+  const _PagesPdf(this.pages);
+
+  final int pages;
+
+  @override
+  Future<PdfPageCount> count(String path) async => PdfPagesCounted(pages);
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Gives each page's text only when [answer] says so.
+class _WaitingRecognizer implements PageTextRecognizer {
+  var asked = 0;
+  Completer<PageTextResult>? _waiting;
+
+  @override
+  Future<PageTextResult> recognize(PagePicture picture) {
+    asked++;
+    return (_waiting = Completer()).future;
+  }
+
+  void answer([PageTextResult result = const PageTextRead([])]) =>
+      _waiting!.complete(result);
 }
 
 void _tall(WidgetTester tester, {double height = 5200}) {
@@ -155,10 +205,19 @@ void main() {
       );
       expect(find.textContaining('Works best.'), findsOneWidget);
       expect(find.textContaining('Works for most answers.'), findsOneWidget);
-      // No scan is read so far, so the card doesn't promise one, and says
-      // nothing of that reader's statistics (D98).
-      expect(find.textContaining("Can't be read yet."), findsOneWidget);
-      expect(find.textContaining('Google'), findsNothing);
+      // S14-8: what a scan is worth, and what its reader sends (D98).
+      expect(find.textContaining("Can't be read yet."), findsNothing);
+      expect(
+        find.text('Basic. Every answer starts unchecked, for you to confirm.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          "Reading happens on your phone. It uses Google's text recognition, "
+          'which sends Google usage statistics but never your plan.',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('S14-4: each file has its line; none stops Next', (
@@ -177,7 +236,8 @@ void main() {
         find.textContaining('It may be damaged or need a password.'),
         findsOneWidget,
       );
-      expect(find.text(_notYet), findsNWidgets(2));
+      expect(find.text(_notYet), findsOneWidget);
+      expect(find.text('A scan'), findsOneWidget);
       expect(find.text('Review them'), findsOneWidget);
       await tapVisible(tester, find.text('Next'));
       expect(field('Plan start year'), findsOneWidget);
@@ -221,6 +281,157 @@ void main() {
       expect(find.text('Reading this file…'), findsOneWidget);
       await tapVisible(tester, find.text('Next'));
       expect(field('Plan start year'), findsOneWidget);
+    });
+  });
+
+  group('S14-8: a scan', () {
+    const readThis = 'Read this scan';
+
+    /// The Attach step with [files] and a scan reader that gives [answers],
+    /// each page placed as [placed] says.
+    Future<_WaitingRecognizer> open(
+      WidgetTester tester,
+      Future<ScannedPlanPage> Function(int page) placed, {
+      List<String> files = const ['Page 1.jpg'],
+    }) async {
+      _tall(tester, height: 1600);
+      final (:app, property: _, draft: _) = await _start(files: files);
+      final recognizer = _WaitingRecognizer();
+      final pictures = FakePagePictures();
+      await _openWizard(tester, app, [
+        planReadersProvider.overrideWithValue(const [
+          _ScannedPdfReader(),
+          PhotoPlanReader(),
+        ]),
+        pdfPagesProvider.overrideWithValue(const _PagesPdf(3)),
+        pdfPagePicturesProvider.overrideWithValue(pictures),
+        photoPagePicturesProvider.overrideWithValue(pictures),
+        pageTextRecognizerProvider.overrideWithValue(recognizer),
+        scannedPagePlacerProvider.overrideWithValue(
+          (_, _, _) => placed(recognizer.asked),
+        ),
+      ]);
+      return recognizer;
+    }
+
+    final read = ScannedPlanPage(
+      fields: {
+        planForm.fieldByKey('part2.total_acreage')!.number: '500',
+        planForm.fieldByKey('part2.high_fence.yes')!.number: 'X',
+      },
+      rows: (first: 0, last: 20),
+    );
+    const unclear = ScannedPlanPage(problem: PlanPageProblem.unclear);
+
+    testWidgets('S14-8: nothing reads it until the tap; then its answers '
+        'start unticked', (tester) async {
+      final recognizer = await open(tester, (_) async => read);
+      expect(find.text('A scan'), findsOneWidget);
+      expect(recognizer.asked, 0);
+      expect(find.text('Review them'), findsNothing);
+
+      await tapVisible(tester, find.text(readThis));
+      expect(recognizer.asked, 1);
+      expect(find.text('Reading this page…'), findsOneWidget);
+      recognizer.answer();
+      await tester.pumpAndSettle();
+      expect(find.text("TPWD's plan form: 2 answers found"), findsOneWidget);
+      expect(find.text(readThis), findsNothing);
+
+      await tapVisible(tester, find.text('Review them'));
+      final ticks = tester.widgetList<CheckboxListTile>(
+        find.byType(CheckboxListTile),
+      );
+      expect(ticks, isNotEmpty);
+      expect(ticks.every((tick) => tick.value == false), isTrue);
+      expect(
+        find.textContaining('Read from a picture.'),
+        findsAtLeastNWidgets(1),
+      );
+    });
+
+    testWidgets('S14-8: a PDF of pictures shows its page, stops on a tap, '
+        'and says no more', (tester) async {
+      final recognizer = await open(
+        tester,
+        (_) async => read,
+        files: const ['Plan.pdf'],
+      );
+      await tapVisible(tester, find.text(readThis));
+      expect(find.text('Reading page 1 of 3…'), findsOneWidget);
+      recognizer.answer();
+      await tester.pumpAndSettle();
+      expect(find.text('Reading page 2 of 3…'), findsOneWidget);
+
+      await tapVisible(tester, find.text('Stop'));
+      expect(find.text('A scan'), findsOneWidget);
+      recognizer.answer();
+      await tester.pumpAndSettle();
+      expect(find.text('A scan'), findsOneWidget);
+      expect(recognizer.asked, 2);
+
+      // It can be read again, from its first page.
+      await tapVisible(tester, find.text(readThis));
+      expect(find.text('Reading page 1 of 3…'), findsOneWidget);
+      // Next works meanwhile.
+      await tapVisible(tester, find.text('Next'));
+      expect(field('Plan start year'), findsOneWidget);
+    });
+
+    testWidgets('S14-8: a page too unclear is named, on the step and in '
+        '"From your plan"', (tester) async {
+      final recognizer = await open(
+        tester,
+        (page) async => page == 3 ? unclear : read,
+        files: const ['Plan.pdf'],
+      );
+      await tapVisible(tester, find.text(readThis));
+      for (var page = 1; page <= 3; page++) {
+        recognizer.answer();
+        await tester.pumpAndSettle();
+      }
+      const text =
+          'Page 3 is too unclear to read. Retake it flat, in good light, '
+          'filling the frame.';
+      expect(find.textContaining(text), findsOneWidget);
+      await tapVisible(tester, find.text('Review them'));
+      expect(find.text(text), findsOneWidget);
+    });
+
+    testWidgets('S14-8: a photo too unclear says so, and Next works', (
+      tester,
+    ) async {
+      final recognizer = await open(tester, (_) async => unclear);
+      await tapVisible(tester, find.text(readThis));
+      recognizer.answer();
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'This page is too unclear to read. Retake it flat, in good light, '
+          'filling the frame.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(readThis), findsNothing);
+      await tapVisible(tester, find.text('Next'));
+      expect(field('Plan start year'), findsOneWidget);
+    });
+
+    testWidgets('S14-8: when the recognizer fails, it can be tried again', (
+      tester,
+    ) async {
+      final recognizer = await open(tester, (_) async => read);
+      await tapVisible(tester, find.text(readThis));
+      recognizer.answer(const PageTextNotRead('busy'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining("This file couldn't be read."),
+        findsOneWidget,
+      );
+      await tapVisible(tester, find.text(readThis));
+      recognizer.answer();
+      await tester.pumpAndSettle();
+      expect(find.text("TPWD's plan form: 2 answers found"), findsOneWidget);
     });
   });
 

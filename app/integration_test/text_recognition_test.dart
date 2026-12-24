@@ -4,9 +4,11 @@
 // and read a page this test draws? The second goes the way a scan will, by
 // a photo and a PDF, so a fault in either shows apart from ML Kit's.
 //
-// The last test records (S14-8): what ML Kit reads on drawn pages of the
-// PWD-885 is printed whole, for tests that need no emulator
-// (test/support/plan_pages/scan_recording.dart).
+// The last test reads drawn pages of the PWD-885 as the app reads a scan
+// (S14-8) and holds what comes to the reader's bar, on answers its numbers
+// were neither set nor checked on. It also prints what ML Kit read, whole,
+// for tests that need no emulator (test/support/plan_pages/
+// scan_recording.dart).
 //
 // Every word is invented. Each result is printed before it is checked, on
 // lines that begin "S14-7:".
@@ -25,14 +27,17 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:wildlife_plan_tracker/core/catalog/plan_form_file.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_answers.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/scanned_page.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/font_metrics.dart';
 import 'package:wildlife_plan_tracker/core/platform/page_pictures.dart';
 import 'package:wildlife_plan_tracker/core/platform/page_text_recognizer.dart';
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
+import 'package:wildlife_plan_tracker/core/reading/scan_reader.dart';
 
 import '../test/support/plan_pages/plan_page_layout.dart';
 import '../test/support/plan_pages/plan_page_pictures.dart';
+import '../test/support/plan_pages/scan_figures.dart';
 import '../test/support/plan_pages/scan_recording.dart';
 import '../test/support/plan_pages/scan_recording_pages.dart';
 
@@ -179,8 +184,8 @@ void main() {
     }
   }, timeout: const Timeout(Duration(minutes: 4)));
 
-  testWidgets('S14-8: records what ML Kit reads on drawn pages of the '
-      'PWD-885', (tester) async {
+  testWidgets('S14-8 bar: scans of answers the reader has not seen are read '
+      'with no box wrong', (tester) async {
     final clock = Stopwatch()..start();
     final form = parsePlanForm(
       await rootBundle.loadString('assets/forms/pwd_885.json'),
@@ -191,6 +196,9 @@ void main() {
     });
     final drawn = <ScanAnswers, (Map<String, String>, PlanPages)>{};
     final notRead = <String>[];
+    final flat = ScanFigures();
+    final others = ScanFigures();
+    var blurred = 0;
     var recorded = 0;
     for (final (index, page) in scanRecordingPages.indexed) {
       // The step has a limit of its own, and what is printed must be whole.
@@ -215,13 +223,12 @@ void main() {
       );
       // Grays only, so the order of the colors doesn't matter.
       final asked = clock.elapsedMilliseconds;
-      final result = await const MlKitPageTextRecognizer().recognize(
-        PagePicture(
-          width: picture.width,
-          height: picture.height,
-          bgra: picture.rgba,
-        ),
+      final pixels = PagePicture(
+        width: picture.width,
+        height: picture.height,
+        bgra: picture.rgba,
       );
+      final result = await const MlKitPageTextRecognizer().recognize(pixels);
       final took = clock.elapsedMilliseconds - asked;
       switch (result) {
         case PageTextNotRead(:final error):
@@ -246,14 +253,35 @@ void main() {
             ),
           ).forEach(debugPrint);
           recorded++;
+          final read = await placeScannedPage(form, pixels, lines);
+          if (page.blur >= 0.8) {
+            debugPrint('S14-8 figures: $page: ${read.problem}');
+            expect(read.problem, PlanPageProblem.unclear, reason: '$page');
+            blurred++;
+            break;
+          }
+          final figures = scanFigures(pages, page.number, read);
+          debugPrint(
+            'S14-8 figures: $page: ${read.problem ?? figures}'
+            '${[for (final wrong in figures.wrong) '\nS14-8 wrong: ${wrong.replaceAll('\n', ' / ')}'].join()}',
+          );
+          (page.isFlat ? flat : others).add(figures);
       }
     }
     debugPrint(
       'S14-8: recorded $recorded of ${scanRecordingPages.length} pages in '
       '${clock.elapsed.inSeconds} s',
     );
+    debugPrint('S14-8 figures: all flat pages: $flat');
+    debugPrint('S14-8 figures: all tilted, shaded or soft pages: $others');
     await debugPrintDone;
     expect(notRead, isEmpty);
+    expect(flat.boxes.wrong + others.boxes.wrong, 0);
+    expect(flat.boxes.unread, lessThanOrEqualTo(flat.boxes.all * 0.05));
+    expect(flat.oneLine.right, greaterThanOrEqualTo(flat.oneLine.all * 0.8));
+    expect(flat.boxes.all, greaterThan(200));
+    expect(others.boxes.all, greaterThan(200));
+    expect(blurred, greaterThan(0));
   }, timeout: const Timeout(Duration(minutes: 10)));
 }
 

@@ -7,6 +7,8 @@
 /// tight leaves an answer unread, and too loose can read a wrong one.
 library;
 
+import 'plan_form.dart';
+
 abstract final class PlanTextLimits {
   // --- Is there text at all?
 
@@ -82,19 +84,6 @@ abstract final class PlanTextLimits {
 
   // --- Answers.
 
-  /// Where a line of an answer starts, from its blank's left edge. A letter
-  /// is drawn up to 1.5 from where it starts.
-  static const blankLeft = -1.6;
-  static const blankRight = 3.6;
-
-  /// How far past its blank a line can end: the cells are a little wider
-  /// than the blanks.
-  static const blankEnd = 3.0;
-
-  /// The widest space inside an answer: three or four spaces. Wider is a tab,
-  /// or two things.
-  static const wordGap = 13.0;
-
   /// Where a mark in a box starts, from the box's left edge as its label
   /// has it. A mark is narrower than the spaces it replaces and pulls the
   /// label nearer, so it can seem to start in the middle of the box.
@@ -104,20 +93,9 @@ abstract final class PlanTextLimits {
   /// How far a mark's end is from its label, at least.
   static const tickNear = 0.4;
 
-  /// An answer's last line against its label's, or its first against where
-  /// the form starts it.
-  static const answerLine = 2.2;
-
-  /// The same for a blank under or over its label, which LibreOffice moves
-  /// a little more.
-  static const underLine = 4.5;
-
   /// From an answer's line to its next, in the size of its type: Arial's and
   /// Times New Roman's own line height.
   static const linePitch = 1.15;
-
-  /// How far a line can be from where that puts it.
-  static const linePitchOff = 1.1;
 
   /// An answer can have one empty line between two paragraphs.
   static const linePitches = 2;
@@ -131,4 +109,59 @@ abstract final class PlanTextLimits {
   /// Where a page's text begins, at most: a row that starts higher may go on
   /// from the page before.
   static const pageTop = 105.0;
+}
+
+/// How near an answer has to be to where the form has it. A picture's words
+/// are placed less exactly than a PDF's letters, so its reader has its own
+/// (`scan_limits.dart`).
+final class AnswerLimits {
+  const AnswerLimits({
+    required this.blankLeft,
+    required this.blankRight,
+    required this.blankEnd,
+    required this.wordGap,
+    required this.answerLine,
+    required this.underLine,
+    required this.linePitchOff,
+  });
+
+  static const pdf = AnswerLimits(
+    blankLeft: -1.6,
+    blankRight: 3.6,
+    blankEnd: 3,
+    wordGap: 13,
+    answerLine: 2.2,
+    underLine: 4.5,
+    linePitchOff: 1.1,
+  );
+
+  /// Where a line of an answer starts, from its blank's left edge. In a PDF
+  /// a letter is drawn up to 1.5 from where it starts.
+  final double blankLeft;
+  final double blankRight;
+
+  /// How far past its blank a line can end: the cells are a little wider
+  /// than the blanks.
+  final double blankEnd;
+
+  /// The widest space inside an answer: three or four spaces. Wider is a tab,
+  /// or two things.
+  final double wordGap;
+
+  /// An answer's last line against its label's, or its first against where
+  /// the form starts it.
+  final double answerLine;
+
+  /// The same for a blank under or over its label, which LibreOffice moves
+  /// a little more.
+  final double underLine;
+
+  /// How far a line can be from where [PlanTextLimits.linePitch] puts it.
+  final double linePitchOff;
+
+  /// Whether something that starts at [left] starts a line of [field].
+  bool startsIn(PlanFormField field, double left) {
+    final off = left - field.place!.left;
+    return off >= blankLeft && off <= blankRight;
+  }
 }

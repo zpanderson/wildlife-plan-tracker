@@ -4,6 +4,7 @@
 library;
 
 import '../text_input.dart';
+import 'plan_answers.dart';
 import 'plan_form.dart';
 import 'plan_reading.dart';
 
@@ -22,8 +23,9 @@ const readingEnterText =
     "form doesn't ask for them.";
 const readingKindsHeading = 'How well each kind of file works';
 
-/// A kind of plan file, as the card tells how well it works.
-typedef ReadingKind = ({String file, String line});
+/// A kind of plan file, as the card tells how well it works, and what else
+/// there is to know before using it.
+typedef ReadingKind = ({String file, String line, String? note});
 
 /// The card's rows, best first. A PDF's and a scan's say what reading them
 /// is worth only once the app has a reader for them ([readsPdf],
@@ -36,30 +38,49 @@ List<ReadingKind> readingKinds({
   (
     file: 'Word file (.doc or .docx)',
     line: 'Works best. Answers typed into the form are read exactly.',
+    note: null,
   ),
   (
     file: 'PDF saved from the Word file',
     line: readsPdf
         ? 'Works for most answers. Check each one; some may be left out.'
         : _notYet,
+    note: null,
   ),
   (
     file: 'Scan or photo of a typed form',
     line: readsScan
         ? 'Basic. Every answer starts unchecked, for you to confirm.'
         : _notYet,
+    note: readsScan ? 'Reading happens on your phone. $_recognizer' : null,
   ),
-  (file: 'Handwriting', line: 'Not tested. Plan to type it in.'),
+  (file: 'Handwriting', line: 'Not tested. Plan to type it in.', note: null),
   (
     file: 'Any other plan',
     line: 'Kept with your plan but not read. You type it in.',
+    note: null,
   ),
 ];
 
 const _notYet = "Can't be read yet. Kept with your plan, and you type it in.";
 
+const _recognizer =
+    "It uses Google's text recognition, which sends Google usage statistics "
+    'but never your plan.';
+
+/// The same in About, where nothing before it says what is read (D98).
+const scanReadingParagraph =
+    'Reading a scan of your plan happens on your phone. $_recognizer';
+
 /// The line under a file while it is read.
 const readingFileText = 'Reading this file…';
+
+/// The button under a scan, which is only read when it is tapped, the line
+/// while it is, and the button that stops it.
+const readScanLabel = 'Read this scan';
+const stopReadingLabel = 'Stop';
+String readingPageText(int page, int of) =>
+    of == 1 ? 'Reading this page…' : 'Reading page $page of $of…';
 
 /// The button under a plan form that was read.
 const reviewReadingLabel = 'Review them';
@@ -70,8 +91,54 @@ String reviewAnswersLabel(int count) =>
     count == 1 ? 'Review 1 answer' : 'Review $count answers';
 
 /// The line under an attached file: [reading], or null when no reader takes
-/// its kind.
-String readingLine(PlanReading? reading) => switch (reading?.outcome) {
+/// its kind; with a scan's pages that weren't read.
+String readingLine(PlanReading? reading) => [
+  ?_outcomeLine(reading),
+  if (reading != null &&
+      (reading.outcome == PlanReadOutcome.read ||
+          reading.outcome == PlanReadOutcome.unclear))
+    ...pagesNotReadTexts(reading.pagesNotRead),
+].join('\n');
+
+/// A scan's pages that weren't read: which, and what to do.
+List<String> pagesNotReadTexts(List<PlanPageNotRead> pages) {
+  String? about(
+    PlanPageProblem problem,
+    String Function(String pages, bool one) text,
+  ) {
+    final these = [
+      for (final page in pages)
+        if (page.problem == problem) page,
+    ];
+    if (these.isEmpty) return null;
+    final one = these.length == 1;
+    return text(
+      these.first.of == 1
+          ? 'This page'
+          : '${one ? 'Page' : 'Pages'} '
+                '${joinWithAnd([for (final page in these) '${page.page}'])}',
+      one,
+    );
+  }
+
+  return [
+    ?about(
+      PlanPageProblem.unclear,
+      (pages, one) =>
+          '$pages ${one ? 'is' : 'are'} too unclear to read. Retake '
+          '${one ? 'it' : 'them'} flat, in good light, filling the frame.',
+    ),
+    ?about(
+      PlanPageProblem.notTheForm,
+      (pages, one) =>
+          "$pages ${one ? "doesn't" : "don't"} look like TPWD's plan form, so "
+          "${one ? "it wasn't" : "they weren't"} read.",
+    ),
+    ?about(PlanPageProblem.failed, (pages, one) => "$pages couldn't be read."),
+  ];
+}
+
+String? _outcomeLine(PlanReading? reading) => switch (reading?.outcome) {
   PlanReadOutcome.read => switch (reading!.answered) {
     0 when reading.unplaced.isNotEmpty =>
       "TPWD's plan form: its answers couldn't be read. It's kept with your "
@@ -86,9 +153,9 @@ String readingLine(PlanReading? reading) => switch (reading?.outcome) {
   PlanReadOutcome.unreadable =>
     "This file couldn't be read. It may be damaged or need a password. It's "
         'kept with your plan.',
-  PlanReadOutcome.scan =>
-    "This PDF is a picture of the pages, so the app can't read it yet. It's "
-        'kept with your plan.',
+  PlanReadOutcome.scan => 'A scan',
+  // Its pages say it.
+  PlanReadOutcome.unclear => null,
   PlanReadOutcome.otherKind ||
   null => "This kind of file can't be read yet. It's kept with your plan.",
 };
@@ -176,10 +243,15 @@ String addActivitiesText(List<String> activities) =>
     'activities you chose. The app keeps practices only under chosen '
     'activities.';
 
-/// The parts nothing was read from.
-String partsNotReadText(List<PlanFormPart> parts) {
+/// The parts nothing was read from. In a scan it is the picture that didn't
+/// allow it, not the part's wording.
+String partsNotReadText(List<PlanFormPart> parts, {bool inScan = false}) {
   final names = joinWithAnd([for (final part in parts) _title(part)]);
   final one = parts.length == 1;
+  if (inScan) {
+    return "$names couldn't be read in this scan. Enter what "
+        '${one ? 'it says' : 'they say'} yourself.';
+  }
   return "$names ${one ? "doesn't" : "don't"} match TPWD's form in this "
       "file, so ${one ? "it wasn't" : "they weren't"} read. Enter what "
       '${one ? 'it says' : 'they say'} yourself.';

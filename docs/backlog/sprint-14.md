@@ -20,7 +20,7 @@ files are fetched by `tool/forms/fetch_forms.py` and never committed.
 | S14-5 Test pages drawn from the data file | M | §6.7 | Dev 6 | S14-1 | Done |
 | S14-6 PDF text by place | L | §6.5; D100 | Dev 8 | S14-3, S14-5 | Done |
 | S14-7 Page pictures and the text recognizer | M | §6.6, 6.7; D98, O96 | Dev 6 | none (its notice is S14-4's) | Ready for QA |
-| S14-8 Reading a scan | L | §6.6; D101 | Dev 6 | S14-6, S14-7 | In progress |
+| S14-8 Reading a scan | L | §6.6; D101 | Dev 6 | S14-6, S14-7 | Ready for QA |
 | S14-9 What works, from the measurements | S | §2, 6.8 | Main session | all | Todo |
 | S14-10 A note when the map has fewer than last year's answer | S | D13-1; NFR-15 | Main session | none | Done |
 
@@ -159,3 +159,23 @@ unticked: "These words may not be an answer."
 - That a file was looked at is kept on the phone by document (`planReading.reviewed.<id>` in `local_settings`; no schema change), so a replaced file is asked about again.
 - Changed tests: QA's two "(as built)" ones are now the fixes'; in `plan_proposals_test`, a deleted field's answers are in `unplaced`; the first line's and the card's words.
 - Verify: `flutter test test/core/domain/plan_reading test/core/reading test/features/import`. No full run, and no PDF from outside the drawn set was read again.
+
+**S14-8** (Dev 6). "Read this scan" (`ScanReader`, `core/reading/scan_reader.dart`) pictures a page, recognizes it and places it in an isolate, one page at a time. The finding is in `core/domain/plan_reading/`: `plan_scan_answers.dart`, `scan_row_finder.dart`, `scan_boxes.dart`, `scan_page_words.dart`; every number is in `scan_limits.dart`. S14-6's placing of answers moved to `plan_answer_reader.dart`, which both readers use; the PDF figures are unchanged.
+- Figures, right / can't tell / wrong. The numbers were set on seed 801; seed 802 was first read after they were frozen.
+
+| Pages | Boxes | One-line values |
+| --- | --- | --- |
+| 801 (tuned), flat | 309 / 3 / 0 | 59 / 1 / 1 |
+| 801 (tuned), tilted | 140 / 1 / 0 | 29 / 0 / 1 |
+| 802 (checked), flat | 161 / 1 / 0 | 20 / 2 / 0 |
+| 802 (checked), tilted | 109 / 0 / 0 | 18 / 2 / 0 |
+
+- Wrong one-line values: "Llano" read "LIano", "7/4/2027" read "714/2027". Wrapped answers are weaker (20 of 31 exact on these pages). Blur of 0.8 and more is refused.
+- After 802, only what a page that isn't read is called was changed (the PWD-888, the back of a page, few words); both seeds' figures stayed the same.
+- Different from §6.6: a page's confidence must be 0.78, not 0.6; a page with over 40% of its boxes untold is refused too; a box is looked for by its border near its label; a blank with ink but no words counts as unread, not empty; "NIA" alone is taken as "N/A".
+- Texts added to the sprint file's: "This page is too unclear…" for a photo; "Page 2 doesn't look like TPWD's plan form, so it wasn't read."; "Page 4 couldn't be read."; "Reading page 3 of 10…" with **Stop**. A scan is kept in memory until the app closes, never stored (D95).
+- `mayNotAnswer`: "etc." alone, and answers that start with "call" or "ask".
+- Fixtures: `test/core/domain/plan_reading/fixtures/scan_recordings.txt` (352 KB), all 37 recorded pages without what the reader doesn't use; the pictures are drawn again by the test.
+- Changed tests: S14-4's that pinned "can't read it yet" for scans, and About's list (one more paragraph).
+- Verify: `flutter test test/core/domain/plan_reading/plan_scan_answers_test.dart test/core/reading test/features/import/plan_reading_test.dart`. CI's emulator job now reads 30 pages of seeds 803 and 804, never seen, and fails if the bar isn't held; that run is still to come.
+- Not checked: a page that was printed and scanned or photographed, creased or curved paper, handwriting, a phone (Q301). Each photo is a file of its own, so it is read and reviewed on its own. A TIFF says it can't be read. A PDF whose scanner added its own text layer goes by S14-6's rules and may be called another form.
