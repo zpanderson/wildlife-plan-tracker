@@ -12,6 +12,7 @@ import '../../core/catalog/ecoregion_data_provider.dart';
 import '../../core/catalog/form_file_provider.dart';
 import '../../core/domain/about_texts.dart';
 import '../../core/domain/map/symbol_credits.dart';
+import '../../core/domain/plan_reading/plan_form.dart';
 import '../../core/domain/report/form_definition.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/reference_lines_provider.dart';
@@ -71,6 +72,7 @@ class AboutScreen extends ConsumerWidget {
           ..._ecoregionSources(ref),
           ..._catalogSources(ref),
           ..._formSources(ref),
+          ..._planFormSources(ref),
           ..._imagerySources(ref),
           ..._referenceLineSources(ref),
           // The map icons' credits, from the library's own pictures: no
@@ -175,6 +177,29 @@ class AboutScreen extends ConsumerWidget {
       lines: [row.publisher],
       retrievedOn: form.source.retrieved,
       links: [?Uri.tryParse(form.source.url)],
+      notes: row.credits,
+    );
+  }
+
+  /// TPWD's plan form (S14-4, Q304): the wording the app reads plans by,
+  /// with TPWD's credit for it, from the form's file.
+  List<Widget> _planFormSources(WidgetRef ref) => switch (ref.watch(
+    planFormProvider,
+  )) {
+    AsyncValue(hasValue: true, :final value?) => [_planFormSourceRow(value)],
+    AsyncValue(hasError: true) => const [_FailedRow(planFormFailedMessage)],
+    _ => const [_LoadingRow()],
+  };
+
+  Widget _planFormSourceRow(PlanForm form) {
+    final row = planFormSourceRow(form);
+    final source = form.sources.first;
+    return _SourceRow(
+      key: const ValueKey('about-plan-form'),
+      name: row.name,
+      lines: [row.publisher],
+      retrievedOn: source.retrieved,
+      links: [?Uri.tryParse(source.url)],
       notes: row.credits,
     );
   }

@@ -117,7 +117,11 @@ final class PropertyStepValues {
   final double? wildlifeAcres;
   final String? ecoregion;
   final String? ecoregionKey;
-  final int startYear;
+
+  /// The step itself always gives one. Null only from a read plan that
+  /// doesn't say, for a draft that has none yet (S14-4): the step then asks
+  /// for it.
+  final int? startYear;
 
   /// Null for an ongoing plan.
   final int? endYear;

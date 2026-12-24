@@ -21,6 +21,7 @@ import 'package:wildlife_plan_tracker/features/settings/about_screen.dart';
 
 import '../../support/fake_map_surface.dart' show diskBaseLayers;
 import '../../support/fixture_ecoregions.dart' show diskCountyDirectory;
+import '../../support/plan_answer_fixtures.dart' show planForm;
 import '../../support/test_app.dart';
 
 /// The bundled ecoregion file, read from disk.
@@ -48,6 +49,9 @@ List<String> _bundledLinks() {
     // Changed on 2026-12-08 (S06-2 AC8, D39): TPWD's annual report form's
     // row, from its file, after the catalog's.
     (_json('assets/forms/pwd_888.json')['source']! as Map)['url'] as String,
+    // Changed on 2026-12-23 (S14-4, Q304): TPWD's plan form's row, from its
+    // file, after the report form's; the PDF is the catalog's link above.
+    planForm.sources.first.url,
     layer['attributionUrl']! as String,
     layer['source']! as String,
     // Changed on 2026-12-05 (S04-17 AC9, D39): the state outline and county
@@ -123,8 +127,9 @@ void main() {
 
       final links = _bundledLinks();
       // 19 since S04-17 AC9 (2026-12-05): the Census Bureau's link; 20
-      // since S06-2 AC8 (2026-12-08): the annual report form's.
-      expect(links, hasLength(20));
+      // since S06-2 AC8 (2026-12-08): the annual report form's; 21
+      // since S14-4 (2026-12-23): the plan form's.
+      expect(links, hasLength(21));
       final shown = [
         for (final b in tester.widgetList<TextButton>(
           find.descendant(
@@ -150,6 +155,8 @@ void main() {
       expect(find.text('Retrieved Dec 5, 2026'), findsOneWidget);
       // S06-2 AC8 (2026-12-08): the annual report form, Dec 7.
       expect(find.text('Retrieved Dec 7, 2026'), findsOneWidget);
+      // S14-4 (2026-12-23): the plan form, Dec 8.
+      expect(find.text('Retrieved Dec 8, 2026'), findsOneWidget);
       expect(find.textContaining("couldn't be loaded"), findsNothing);
     });
 
@@ -209,8 +216,9 @@ void main() {
           expect(tester.takeException(), isNull, reason: url);
         }
         // 19 since S04-17 AC9 (2026-12-05): the Census Bureau's link; 20
-        // since S06-2 AC8 (2026-12-08): the annual report form's.
-        expect(opener.opened, hasLength(20));
+        // since S06-2 AC8 (2026-12-08): the annual report form's; 21
+        // since S14-4 (2026-12-23): the plan form's.
+        expect(opener.opened, hasLength(21));
         // The last paragraph of "Important" and the imagery credit were
         // passed on the way down.
         expect(tester.takeException(), isNull);

@@ -20,6 +20,7 @@ import '../../support/fake_map_surface.dart' show diskBaseLayers;
 import '../../support/fixture_ecoregions.dart'
     show diskCountyDirectory, fixtureEcoregionData;
 import '../../support/test_app.dart';
+import '../../support/plan_answer_fixtures.dart' show planForm;
 
 final bundled = parseFormDefinition(
   File('assets/forms/pwd_888.json').readAsStringSync(),
@@ -45,6 +46,7 @@ Future<void> pumpAbout(
         ecoregionDataProvider.overrideWith((ref) => fixtureEcoregionData()),
         baseLayersProvider.overrideWith((ref) => diskBaseLayers()),
         formDefinitionProvider.overrideWith((ref) => form()),
+        planFormProvider.overrideWith((ref) => planForm),
         linkOpenerProvider.overrideWithValue(opener),
       ],
       child: MaterialApp(
@@ -148,6 +150,9 @@ void main() {
         'pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf';
     expect(links.indexOf(formUrl), links.indexOf(catalogLast) + 1);
     final imagery = diskBaseLayers().defaultLayer.attributionUrl;
-    expect(links.indexOf(imagery), links.indexOf(formUrl) + 1);
+    // Changed on 2026-12-23 (S14-4, Q304): the plan form's row, with its one
+    // link, is between the report form's and the imagery's.
+    expect(links[links.indexOf(formUrl) + 1], endsWith('mgmt_plan.doc'));
+    expect(links.indexOf(imagery), links.indexOf(formUrl) + 2);
   });
 }

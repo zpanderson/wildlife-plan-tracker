@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
@@ -146,7 +147,12 @@ class PhotoTestApp {
     currentUserId: () async => 'local:test-user',
   );
 
-  Future<void> pump(WidgetTester tester, {ThemeMode? themeMode}) async {
+  /// With [more] overrides besides its own.
+  Future<void> pump(
+    WidgetTester tester, {
+    ThemeMode? themeMode,
+    List<Override> more = const [],
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -159,6 +165,7 @@ class PhotoTestApp {
           photoSourceProvider.overrideWithValue(source),
           photoIntakeProvider.overrideWithValue(intake),
           attachmentServiceProvider.overrideWithValue(attachments),
+          ...more,
         ],
         child: const WildlifePlanTrackerApp(),
       ),

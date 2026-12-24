@@ -45,6 +45,12 @@ abstract final class SettingKeys {
   /// the phone, so a restored backup keeps it. See `MoreDetailsStore`.
   static const moreDetailsPrefix = 'moreDetails.';
 
+  /// The prefix of each attached plan file's "its answers were looked at",
+  /// "true" once they were (`planReading.reviewed.<documentId>`, S14-4). It
+  /// is about the person's own setup, not the phone, so a restored backup
+  /// keeps it.
+  static const planReviewedPrefix = 'planReading.reviewed.';
+
   /// Whether this phone has asked for the notification permission, "true"
   /// once it has (S03-5 AC9). It describes the phone, so a restore clears
   /// it.

@@ -20,6 +20,7 @@ import 'map_filter_store.dart';
 import 'map_layers_store.dart';
 import 'more_details_store.dart';
 import 'plan_import_service.dart';
+import 'plan_reading_service.dart';
 import 'property_service.dart';
 import 'report_service.dart';
 import 'repositories/appraisal_account_repository.dart';
@@ -377,6 +378,16 @@ final planImportServiceProvider = Provider<PlanImportService>(
     documents: ref.watch(documentRepositoryProvider),
     planDocuments: ref.watch(planDocumentRepositoryProvider),
     store: ref.watch(fileStoreProvider),
+  ),
+);
+
+/// Saves what the person chose of a read plan (S14-4).
+final planReadingServiceProvider = Provider<PlanReadingService>(
+  (ref) => PlanReadingService(
+    db: ref.watch(databaseProvider),
+    imports: ref.watch(planImportServiceProvider),
+    properties: ref.watch(propertyServiceProvider),
+    plans: ref.watch(planRepositoryProvider),
   ),
 );
 

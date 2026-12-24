@@ -28,6 +28,7 @@ import 'package:wildlife_plan_tracker/core/catalog/county_directory.dart';
 import 'package:wildlife_plan_tracker/core/catalog/county_directory_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data.dart';
 import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/form_file_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/references.dart';
 import 'package:wildlife_plan_tracker/core/catalog/references_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/species.dart';
@@ -69,6 +70,7 @@ import 'backup_fakes.dart';
 import 'fixture_ecoregions.dart';
 import 'notification_fakes.dart';
 import 'screen_awake_fake.dart';
+import 'plan_answer_fixtures.dart' show planForm;
 
 export 'address_lookup_fakes.dart';
 export 'backup_fakes.dart';
@@ -441,6 +443,9 @@ class TestApp {
   );
 
   List<Override> get overrides => [
+    // From disk, as the app's other files: over 50 KB, a real asset never
+    // loads in a widget test (S14-4).
+    planFormProvider.overrideWith((ref) => planForm),
     if (moreDetailsOpen)
       moreDetailsStoreProvider.overrideWithValue(LeftOpenMoreDetails(settings)),
     if (mapZoomButtons)

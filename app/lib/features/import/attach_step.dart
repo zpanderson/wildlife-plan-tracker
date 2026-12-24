@@ -1,13 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app/import_steps.dart';
+import '../../core/app/plan_reading_providers.dart';
 import '../../core/data/database.dart';
 import '../../core/data/mappers.dart';
 import '../../core/data/plan_import_service.dart';
+import '../../core/data/plan_reading_service.dart';
 import '../../core/data/providers.dart';
 import '../../core/domain/plan_document.dart';
+import '../../core/domain/plan_reading/plan_reading_texts.dart';
 import '../../core/platform/plan_file_picker.dart';
 import '../../core/widgets/plan_files.dart';
+import 'reading_card.dart';
 import 'wizard_layout.dart';
 import '../../core/widgets/destructive.dart';
 
@@ -16,20 +21,29 @@ enum _FileAction { moveUp, moveDown, replace, remove }
 /// Step 1: attach the plan's files, documents and page photos in one
 /// ordered list, or continue without them (S01-8, S02-10, S02-11). Each
 /// pick is copied and attached at once; reordering, replacing and removing
-/// are saved at once too.
+/// are saved at once too. A card says what the app can read, and a line
+/// under each file what came of reading it (S14-4).
 class AttachStep extends ConsumerStatefulWidget {
   const AttachStep({
     super.key,
     required this.draft,
     required this.documents,
+    this.mode = WizardMode.importPlan,
     required this.onNext,
+    required this.onUsed,
   });
 
   final PlanVersion draft;
 
   /// The draft's files, in their order.
   final List<Document> documents;
+
+  /// The wizard the step is in.
+  final WizardMode mode;
   final VoidCallback onNext;
+
+  /// Answers read from a file were saved to the draft (S14-4).
+  final ValueChanged<PlanUsed> onUsed;
 
   @override
   ConsumerState<AttachStep> createState() => _AttachStepState();
@@ -208,6 +222,10 @@ class _AttachStepState extends ConsumerState<AttachStep> {
                 _fileRow(documents, index, key: ValueKey(documents[index].id)),
           ),
         ),
+        const SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+          sliver: SliverToBoxAdapter(child: ReadingCard()),
+        ),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           sliver: SliverToBoxAdapter(
@@ -238,8 +256,61 @@ class _AttachStepState extends ConsumerState<AttachStep> {
           ),
         ),
       ],
-      actions: stepActions(primary: 'Next', onPrimary: _busy ? null : _next),
+      actions: _actions(documents),
     );
+  }
+
+  /// "Next"; while a file has answers nobody has looked at, the main button
+  /// opens the first such file's instead, with "Next" beside it, so that
+  /// going on without them is a choice (S14-4).
+  List<Widget> _actions(List<Document> documents) {
+    final next = _busy ? null : _next;
+    for (final document in documents) {
+      if (document.deletedAt != null) continue;
+      final answered =
+          ref
+              .watch(planFileReadingProvider(planFileRef(document)))
+              .value
+              ?.answered ??
+          0;
+      if (answered == 0) continue;
+      if (ref.watch(planFileReviewedProvider(document.id)).value != false) {
+        continue;
+      }
+      return [
+        Expanded(
+          child: OverflowBar(
+            alignment: MainAxisAlignment.end,
+            overflowAlignment: OverflowBarAlignment.end,
+            // The main button stays on top when the two don't fit side by
+            // side.
+            overflowDirection: VerticalDirection.up,
+            spacing: 8,
+            children: [
+              TextButton(onPressed: next, child: const Text('Next')),
+              FilledButton(
+                key: const ValueKey('review-answers'),
+                onPressed: _busy
+                    ? null
+                    : () => reviewPlanFile(
+                        context,
+                        ref,
+                        document: document,
+                        propertyId: widget.draft.propertyId,
+                        mode: widget.mode,
+                        onUsed: widget.onUsed,
+                      ),
+                child: Text(
+                  reviewAnswersLabel(answered),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ];
+    }
+    return stepActions(primary: 'Next', onPrimary: next);
   }
 
   Widget _fileRow(List<Document> documents, int index, {required Key key}) {
@@ -248,48 +319,59 @@ class _AttachStepState extends ConsumerState<AttachStep> {
     return Card(
       key: key,
       margin: const EdgeInsets.only(bottom: 8),
-      child: PlanFileTile(
-        document: document,
-        onTap: () => openPlanDocument(context, ref, document),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            PopupMenuButton<_FileAction>(
-              tooltip: 'File options',
-              enabled: !_busy,
-              onSelected: (action) => _onAction(action, document, index),
-              itemBuilder: (_) => [
-                if (index > 0)
-                  const PopupMenuItem(
-                    value: _FileAction.moveUp,
-                    child: Text('Move up'),
-                  ),
-                if (index < last)
-                  const PopupMenuItem(
-                    value: _FileAction.moveDown,
-                    child: Text('Move down'),
-                  ),
-                const PopupMenuItem(
-                  value: _FileAction.replace,
-                  child: Text('Replace'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PlanFileTile(
+            document: document,
+            onTap: () => openPlanDocument(context, ref, document),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                PopupMenuButton<_FileAction>(
+                  tooltip: 'File options',
+                  enabled: !_busy,
+                  onSelected: (action) => _onAction(action, document, index),
+                  itemBuilder: (_) => [
+                    if (index > 0)
+                      const PopupMenuItem(
+                        value: _FileAction.moveUp,
+                        child: Text('Move up'),
+                      ),
+                    if (index < last)
+                      const PopupMenuItem(
+                        value: _FileAction.moveDown,
+                        child: Text('Move down'),
+                      ),
+                    const PopupMenuItem(
+                      value: _FileAction.replace,
+                      child: Text('Replace'),
+                    ),
+                    const PopupMenuItem(
+                      value: _FileAction.remove,
+                      child: Text('Remove'),
+                    ),
+                  ],
                 ),
-                const PopupMenuItem(
-                  value: _FileAction.remove,
-                  child: Text('Remove'),
-                ),
+                if (documents.length >= 2)
+                  ReorderableDragStartListener(
+                    index: index,
+                    enabled: !_busy,
+                    child: const SizedBox.square(
+                      dimension: 48,
+                      child: Icon(Icons.drag_handle),
+                    ),
+                  ),
               ],
             ),
-            if (documents.length >= 2)
-              ReorderableDragStartListener(
-                index: index,
-                enabled: !_busy,
-                child: const SizedBox.square(
-                  dimension: 48,
-                  child: Icon(Icons.drag_handle),
-                ),
-              ),
-          ],
-        ),
+          ),
+          PlanFileLine(
+            document: document,
+            propertyId: widget.draft.propertyId,
+            mode: widget.mode,
+            onUsed: widget.onUsed,
+          ),
+        ],
       ),
     );
   }
@@ -300,10 +382,12 @@ class _AttachStepState extends ConsumerState<AttachStep> {
         // Plain words (S08-8 I1, 2026-12-21): the file types are named only
         // in the picker's error (unsupportedFileMessage).
         const Text(
-          'Attach your plan so you can read it while you type it in. You can '
+          'Attach your plan to keep it at hand while you enter it. You can '
           'skip this.',
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
+        const ReadingCard(),
+        const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: _busy ? null : () => _add(PlanFileKind.document),
           icon: const Icon(Icons.attach_file),

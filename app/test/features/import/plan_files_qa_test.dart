@@ -54,7 +54,14 @@ Future<void> _setStep(TestApp app, PlanVersion draft, int step) =>
       ),
     );
 
+/// 2026-12-23 (S14-4): on a taller screen than the default, unless the test
+/// set its own: each row has a line under it now, and [_rowNames] sees only
+/// the rows that are built.
 Future<void> _openWizard(WidgetTester tester, TestApp app) async {
+  if (tester.view.physicalSize == const Size(2400, 1800)) {
+    tester.view.physicalSize = const Size(2400, 3000);
+    addTearDown(tester.view.reset);
+  }
   await app.pump(tester);
   await tapVisible(tester, find.text('Continue'));
 }

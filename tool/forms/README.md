@@ -149,9 +149,59 @@ differences it finds and why are in S06-17's handoff.
 | `flow.py` | Design 6.7's rules for where a page ends, to check them on the PWD-885 |
 | `measure_pwd888.py` | Writes the measured file and the logo |
 | `check_libreoffice.py` | The cross-check with LibreOffice's PDF (AC5) |
+| `pwd885_fields.py` | The PWD-885's names, written by hand: parts, and each field's key, label and what it fills (S14-1) |
+| `measure_pwd885.py` | Writes `app/assets/forms/pwd_885.json` |
+| `show_pwd885.py` | Draws that file over TPWD's pages, to check by eye |
+| `fill_pwd885.py` | Makes filled copies of the PWD-885 with invented answers |
 | `form_fonts.py` | The app's bundled fonts, read from their own tables: the app's mapping of Word's type to a file, widths and the descent `pdf` writes (S06-11) |
 | `read_back.py` | Reads the app's PDF back with `pdftotext -bbox` and holds it to the reference table (S06-11 AC7) |
 | `overlay.py` | Lays each page of the app's PDF over the reference page in two colors (S06-11 AC8) |
+
+## The plan form, PWD-885 (S14-1)
+
+`app/assets/forms/pwd_885.json` is TPWD's plan form as data, for the app's
+readers of a filled one (`docs/design/plan-reading.md` 6.3). It is
+generated: to change a name or what a field fills, edit
+`pwd885_fields.py` and run, from the repository root, after
+`fetch_forms.py`:
+
+```
+(cd app && dart run tool/read_pdf_characters.dart /tmp/tpwd-forms/pwd-885.pdf)
+python3 -I tool/forms/measure_pwd885.py /tmp/tpwd-forms
+python3 -I tool/forms/show_pwd885.py /tmp/tpwd-forms /tmp/pwd885-pages
+git diff --stat app/assets/forms/pwd_885.json
+```
+
+On unchanged files and names the last command shows no change. The first
+reads the PDF's characters with PDFium, as the app does. Look at every
+picture `show_pwd885.py` writes after a change. What the file holds:
+
+- `anchors`: every printed run of the form's wording but the footer, its
+  rectangle the smallest around its letters. All places are left, top,
+  right, bottom in points from the page's top left.
+- `fields`: the 556 in the Word file's order. A box's place is its outer
+  edges; a blank's is its line of type (Arial's ascent and descent), from
+  where an answer starts to where its room ends. `side` is where the field
+  is from its anchor: `left`, `right`, `under`, or `over` for the four whose
+  label is printed below the line. Part VIII's keys and labels are
+  `pwd_888.json`'s: its field n is the PWD-888's field n - 74.
+- `target`: what an answer fills (`fill`, a table and column; `option`, what
+  a tick stands for; an amount's `unit`, with `unitOnForm` false where the
+  form doesn't say it), or that it is only shown `beside` a practice as its
+  `dates`, `notes` or `words`. `catalogKeys` narrows an item's practices. No
+  target: the app has no field for it.
+- `shape`: the wording before each field and after the last, and the
+  SHA-256 of those with only letters a to z and digits, lowercase, joined
+  with `|`.
+
+For hand checks of the readers, `fill_pwd885.py` types invented answers
+into TPWD's Word file through LibreOffice (which stands in for Word) and
+saves each copy as `.doc`, `.docx` and PDF with its answers beside it, then
+reads the two Word files back:
+
+```
+python3 -I tool/forms/fill_pwd885.py /tmp/tpwd-forms /tmp/pwd885-filled 1 2
+```
 
 ## Checking the app's PDF (S06-11 AC7, AC8)
 

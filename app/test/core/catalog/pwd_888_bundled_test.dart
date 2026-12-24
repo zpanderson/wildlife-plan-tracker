@@ -216,6 +216,25 @@ List<String> logoNamers(Directory dir) => [
       file.path,
 ];
 
+/// The Word files that may be in the repository, by SHA-256: an invented form
+/// ("Our Test Form") saved by LibreOffice for S14-2's reader tests, holding
+/// nothing of TPWD's or of anyone's plan. A new or changed file fails the
+/// checks below until someone has looked inside it and named it here.
+const _ourWordSamples = {
+  'form.doc':
+      '4437f4c5a692041fdfe70c96f4603e5eeca0e59df16e6ff55b27f655bdbfc368',
+  'form.docx':
+      '207d317d2641363154169cce277cd1975d1bdf4be5207f2af323f3e970a8a38c',
+  'form_password.doc':
+      'e60023306e0a75f3ee8e05e278c7c5d2a2d2aa1e1ffa361d64efabcf4614be35',
+  'form_password.docx':
+      'ce3a140fc9e88d6b0b3f309899f5ba55113d229818a64e839e01f2da4378ca5c',
+};
+
+bool _isOurWordSample(File file) =>
+    _ourWordSamples[file.uri.pathSegments.last] ==
+    sha256.convert(file.readAsBytesSync()).toString();
+
 void main() {
   group('S06-2 AC1: the bundled form file', () {
     test('S06-2 AC1: format 1, version 4, form pwd888, number "PWD 888-W7000" '
@@ -688,6 +707,21 @@ void main() {
   });
 
   group('S06-2 AC9: TPWD\'s files are not in the repository', () {
+    test('S14-2: the only Word files are our four samples, each held to its '
+        'contents', () {
+      for (final name in _ourWordSamples.keys) {
+        expect(_isOurWordSample(File('test/support/word/$name')), isTrue);
+      }
+      final dir = Directory.systemTemp.createTempSync('word_sample');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final sample = File('test/support/word/form.doc').readAsBytesSync();
+      final other = File('${dir.path}/other.doc')..writeAsBytesSync(sample);
+      final changed = File('${dir.path}/form.doc')
+        ..writeAsBytesSync([...sample, 0]);
+      expect(_isOurWordSample(other), isFalse, reason: 'another name');
+      expect(_isOurWordSample(changed), isFalse, reason: 'other contents');
+    });
+
     test('S06-2 AC9: no .doc or .docx file and no copy of TPWD\'s PWD-885 '
         'PDF is in the checkout', () {
       final root = Directory('..');
@@ -706,7 +740,7 @@ void main() {
           } else if (entity is File) {
             final lower = name.toLowerCase();
             if (lower.endsWith('.doc') || lower.endsWith('.docx')) {
-              found.add(entity.path);
+              if (!_isOurWordSample(entity)) found.add(entity.path);
             } else if (lower.endsWith('.pdf')) {
               final hash = sha256.convert(entity.readAsBytesSync()).toString();
               if (hash == pwd885PdfHash || lower.contains('885')) {
@@ -845,8 +879,7 @@ void main() {
                 bytes[0] == 0x50 &&
                 bytes[1] == 0x4B &&
                 latin1.decode(bytes).contains('word/document.xml');
-            if (isOle2 ||
-                isDocx ||
+            if (((isOle2 || isDocx) && !_isOurWordSample(entity)) ||
                 tpwd.contains(sha256.convert(bytes).toString())) {
               found.add(entity.path);
             }

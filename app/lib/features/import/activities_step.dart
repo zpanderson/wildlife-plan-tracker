@@ -6,6 +6,9 @@ import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/plan_input.dart';
+import '../../core/domain/plan_reading/plan_form.dart' show PlanField;
+import '../../core/domain/plan_reading/plan_reading_texts.dart';
+import '../../core/domain/plan_reading/plan_says.dart';
 import '../../core/widgets/coverage_banner.dart';
 import 'wizard_layout.dart';
 import '../../core/widgets/destructive.dart';
@@ -17,11 +20,15 @@ class ActivitiesStep extends ConsumerStatefulWidget {
   const ActivitiesStep({
     super.key,
     required this.draft,
+    this.says = const PlanSays([]),
     required this.onBack,
     required this.onNext,
   });
 
   final PlanVersion draft;
+
+  /// What the attached plan says (S14-4).
+  final PlanSays says;
   final VoidCallback onBack;
   final VoidCallback onNext;
 
@@ -99,6 +106,11 @@ class _ActivitiesStepState extends ConsumerState<ActivitiesStep> {
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             title: Text(activity.label),
+            subtitle:
+                _ticked.contains(activity) &&
+                    widget.says.value(PlanField.planActivities, activity.name)
+                ? const Text(fromYourPlanLabel)
+                : null,
             value: _ticked.contains(activity),
             onChanged: (tick) => _toggle(activity, tick ?? false),
           ),
