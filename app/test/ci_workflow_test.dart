@@ -1,5 +1,5 @@
 // S05-22 (unit): the CI workflow, read as text, since a run needs GitHub.
-// D07-7: the Android emulator's report check.
+// D07-7: the Android emulator's report check. S14-7: its text recognizer's.
 // AC2: both zones in full, each as three shards from tool/test_shards.dart,
 // as parallel jobs beside the build job, and release-build waiting for all
 // of them. AC3: which runs a newer push cancels. AC4: the planning
@@ -190,8 +190,16 @@ void main() {
         reason: 'flutter test runs only through tool/test_shards.dart',
       );
       expect(
-        RegExp(r'flutter test integration_test/').allMatches(workflow),
-        hasLength(1),
+        [
+          for (final match in RegExp(
+            r'flutter test (integration_test/\S+)',
+          ).allMatches(workflow))
+            match[1],
+        ],
+        [
+          'integration_test/report_build_test.dart',
+          'integration_test/text_recognition_test.dart',
+        ],
       );
       expect(
         'tool/test_shards.dart --shard'.allMatches(workflow),
@@ -341,7 +349,7 @@ void main() {
 
   group("D07-7: the Android emulator's report check", () {
     test('D07-7: android-report runs the report build test on an x86_64 '
-        'emulator, on branch pushes and pull requests only, within 30 '
+        'emulator, on branch pushes and pull requests only, within 40 '
         'minutes; it reads no secret, may only read, pastes no input into a '
         'script, waits for nothing, and no release job waits for it', () {
       final job = _job(workflow, 'android-report');
@@ -353,7 +361,7 @@ void main() {
           "startsWith(github.ref, 'refs/heads/'))\n",
         ),
       );
-      expect(job, contains('    timeout-minutes: 30\n'));
+      expect(job, contains('    timeout-minutes: 40\n'));
       expect(job, contains('permissions:\n      contents: read'));
       expect(job, isNot(contains('secrets.')));
       expect(job, isNot(contains('needs:')));
@@ -374,7 +382,7 @@ void main() {
       expect(
         job,
         contains(
-          '          script: flutter test '
+          '          script: bash ../tool/ci/retry_start.sh flutter test '
           'integration_test/report_build_test.dart -d emulator-5554',
         ),
       );
@@ -389,6 +397,89 @@ void main() {
           reason: release,
         );
       }
+    });
+  });
+
+  group('S14-8: an emulator test that never started runs again', () {
+    /// The exit code and how often a command ran that prints [says] and
+    /// fails [failing] times before it works.
+    Future<(int, int)> tried(String says, {int failing = 1}) async {
+      final dir = Directory.systemTemp.createTempSync('retry_start');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final runs = File('${dir.path}/runs');
+      final result = await Process.run(
+        'bash',
+        [
+          '../tool/ci/retry_start.sh',
+          'bash',
+          '-c',
+          'echo run >> "\$0"; [ \$(wc -l < "\$0") -gt \$2 ] && exit 0; '
+              'echo "\$1"; exit 1',
+          runs.path,
+          says,
+          '$failing',
+        ],
+        environment: {'RETRY_WAIT': '0'},
+      );
+      return (result.exitCode, runs.readAsLinesSync().length);
+    }
+
+    test(
+      'S14-8: only when Flutter lost the app before the first test',
+      () async {
+        for (final lost in [
+          'Failed to start Dart Development Service',
+          "Instance of 'VmServiceDisappearedException'",
+          'getVersion: (-32000) Service connection disposed',
+        ]) {
+          expect(await tried('  Failed to load "/a_test.dart": $lost'), (0, 2));
+        }
+        const lost =
+            '  Failed to load "/a_test.dart": Failed to start Dart '
+            'Development Service';
+        expect(await tried(lost, failing: 2), (0, 3));
+        expect(await tried(lost, failing: 9), (1, 3));
+        expect(await tried('00:04 +0 -1: Some tests failed.'), (1, 1));
+        expect(await tried('  Failed to load "/a_test.dart": no such'), (1, 1));
+      },
+    );
+  });
+
+  group("S14-7: the emulator job's text recognizer check", () {
+    late final steps = _steps(_job(workflow, 'android-report'));
+    String step(String name) => steps.singleWhere((s) => s.startsWith(name));
+
+    test('S14-7: the recognizer has steps of its own after the report, which '
+        "run whatever the report's gave, and neither can use up the other's "
+        'time', () {
+      const names = [
+        'Build a report on the emulator\n',
+        "Build the text recognizer's test APK\n",
+        'Recognize a drawn page on the emulator\n',
+        "Build the release app's code with R8\n",
+      ];
+      final places = [for (final name in names) steps.indexOf(step(name))];
+      expect(places, [...places]..sort());
+      for (final name in names.skip(1)) {
+        expect(step(name), contains('        if: success() || failure()\n'));
+      }
+      // The report's steps don't know of the recognizer's.
+      expect(step(names.first), isNot(contains('if:')));
+      expect(step(names.first), isNot(contains('text_recognition')));
+      for (final name in [names[0], names[2]]) {
+        expect(step(name), matches(RegExp(r'timeout-minutes: \d+\n')));
+      }
+      expect(_job(workflow, 'android-report'), isNot(contains('continue-on')));
+      expect(
+        File('integration_test/text_recognition_test.dart').existsSync(),
+        isTrue,
+      );
+    });
+
+    test('S14-7: the release code is built with R8 and no signing key', () {
+      final build = step("Build the release app's code with R8");
+      expect(build, contains('run: flutter build apk --release '));
+      expect(build, isNot(contains('WPT_RELEASE')));
     });
   });
 

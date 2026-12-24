@@ -22,6 +22,7 @@ import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/ecoregion.dart';
 import '../../core/domain/formatting.dart';
+import '../../core/domain/plan_reading/plan_answers.dart' show PlanReadBy;
 import '../../core/domain/plan_reading/plan_form.dart';
 import '../../core/domain/plan_reading/plan_offers.dart';
 import '../../core/domain/plan_reading/plan_reading.dart';
@@ -37,7 +38,8 @@ import '../../core/widgets/system_bar.dart';
 import 'wizard_draft.dart';
 
 /// "From your plan" (S14-4; plan-reading design 6.1; D94, D96): every
-/// value the attached file [documentId] gives, grouped as the wizard's
+/// value the attached file [documentId] gives, or all the page photos when
+/// it is one, grouped as the wizard's
 /// steps are, each with the plan's words and where they are on the form.
 /// "Use these" saves the ticked ones and pops with what was saved; until
 /// then nothing is.
@@ -65,6 +67,8 @@ class PlanReadingScreen extends ConsumerWidget {
     if (documents != null && document == null) return const _Message();
     final reading = document == null
         ? null
+        : isPlanPhoto(document)
+        ? ref.watch(planPhotosReadingProvider(draftId!))
         : ref.watch(planFileReadingProvider(planFileRef(document)));
     if (reading != null && (reading.hasValue || reading.hasError)) {
       if (reading.value?.outcome != PlanReadOutcome.read) {
@@ -441,7 +445,8 @@ class _ReadingFormState extends ConsumerState<_ReadingForm> {
             ),
             if (reading.unplaced.isNotEmpty ||
                 reading.partsNotRead.isNotEmpty ||
-                reading.partsPartlyRead.isNotEmpty)
+                reading.partsPartlyRead.isNotEmpty ||
+                reading.pagesNotRead.isNotEmpty)
               _unplaced(theme),
             if (property.isNotEmpty) _section(importStepTitles[1], property),
             if (activities.isNotEmpty || reading.mismatches.isNotEmpty)
@@ -495,15 +500,25 @@ class _ReadingFormState extends ConsumerState<_ReadingForm> {
   /// What the reader couldn't read as an answer (D14-2): first and never
   /// folded, since the app may have a field for it.
   Widget _unplaced(ThemeData theme) {
-    final PlanReading(:unplaced, :partsNotRead, :partsPartlyRead) =
-        widget.reading;
+    final PlanReading(
+      :unplaced,
+      :partsNotRead,
+      :partsPartlyRead,
+      :pagesNotRead,
+    ) = widget.reading;
     return SectionCard(
       key: const ValueKey('not-read'),
       title: unplacedHeading,
       margin: const EdgeInsets.only(top: AppSpace.betweenCards),
       children: [
+        for (final text in pagesNotReadTexts(pagesNotRead)) FieldWarning(text),
         if (partsNotRead.isNotEmpty)
-          FieldWarning(partsNotReadText(partsNotRead)),
+          FieldWarning(
+            partsNotReadText(
+              partsNotRead,
+              inScan: widget.reading.readBy == PlanReadBy.scan,
+            ),
+          ),
         if (partsPartlyRead.isNotEmpty)
           FieldWarning(partsPartlyReadText(partsPartlyRead)),
         if (unplaced.isNotEmpty) ...[

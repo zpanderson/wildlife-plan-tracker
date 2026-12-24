@@ -49,6 +49,34 @@ final class PlanLooseText {
   final int? after;
 }
 
+/// Why nothing was read from a page of a scan.
+enum PlanPageProblem {
+  /// Too blurred, too small or too dark to be sure of.
+  unclear,
+
+  /// It isn't a page of the form: it has next to none of its wording, or
+  /// says which other form it is.
+  notTheForm,
+
+  /// Its words don't say which way up it is.
+  turned,
+
+  /// It has some of the form's wording, but not enough to place it.
+  unsure,
+
+  /// It couldn't be opened, or the recognizer didn't finish.
+  failed,
+}
+
+/// Page [page], from 1, of a scan's [of], that nothing was read from. For
+/// one of several photos, [photo] is its name.
+typedef PlanPageNotRead = ({
+  int page,
+  int of,
+  PlanPageProblem problem,
+  String? photo,
+});
+
 /// A filled form's answers.
 final class PlanAnswers {
   const PlanAnswers({
@@ -56,6 +84,9 @@ final class PlanAnswers {
     required this.fields,
     this.after = '',
     this.loose = const [],
+    this.elsewhere = const {},
+    this.pagesNotRead = const [],
+    this.disagreeing = const {},
   });
 
   /// A Word file's fields and the wording between them (S14-2).
@@ -86,4 +117,15 @@ final class PlanAnswers {
   /// Text in no field. A Word file's is found in the wording between its
   /// fields, so its reader leaves this empty.
   final List<PlanLooseText> loose;
+
+  /// The numbers of the form's fields that aren't in the file at all, when
+  /// it is known to be only some pages of the form, such as a photo of one.
+  final Set<int> elsewhere;
+
+  /// A scan's pages that nothing was read from.
+  final List<PlanPageNotRead> pagesNotRead;
+
+  /// The numbers of the form's fields that two photos of one page give
+  /// different answers for. [fields] has the clearer photo's.
+  final Set<int> disagreeing;
 }

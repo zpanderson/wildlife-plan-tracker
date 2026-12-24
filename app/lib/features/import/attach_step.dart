@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app/app_theme.dart';
 import '../../core/app/import_steps.dart';
 import '../../core/app/plan_reading_providers.dart';
 import '../../core/data/database.dart';
@@ -8,13 +9,18 @@ import '../../core/data/mappers.dart';
 import '../../core/data/plan_import_service.dart';
 import '../../core/data/plan_reading_service.dart';
 import '../../core/data/providers.dart';
+import '../../core/data/watch_providers.dart';
 import '../../core/domain/plan_document.dart';
 import '../../core/domain/plan_reading/plan_reading_texts.dart';
 import '../../core/platform/plan_file_picker.dart';
 import '../../core/widgets/plan_files.dart';
+import 'file_reading.dart';
 import 'reading_card.dart';
 import 'wizard_layout.dart';
 import '../../core/widgets/destructive.dart';
+
+/// A file with something to do, and what of it can be read, if that is what.
+typedef _Waiting = ({PlanSource source, ScanOffer? offer});
 
 enum _FileAction { moveUp, moveDown, replace, remove }
 
@@ -200,7 +206,9 @@ class _AttachStepState extends ConsumerState<AttachStep> {
     }
   }
 
-  Future<void> _next() => _run(() async {
+  /// Goes on, without the scans and photos that nobody has read, [unread].
+  Future<void> _next([List<PlanFileRef> unread = const []]) => _run(() async {
+    ref.read(scansPassedProvider(_draftId).notifier).pass(unread);
     await _service.completeAttachStep(_draftId);
     widget.onNext();
   });
@@ -209,8 +217,32 @@ class _AttachStepState extends ConsumerState<AttachStep> {
   Widget build(BuildContext context) {
     final documents = _reordered ?? widget.documents;
     if (documents.isEmpty) return _empty();
+    final waiting = _waiting();
+    final read = waiting?.offer == null ? null : waiting!.source.documents;
+    final readsInBar = read != null && _noticeFitsBar();
+    ReadButton readButton({required bool reads}) => !reads
+        ? ReadButton.link
+        : readsInBar
+        ? ReadButton.bar
+        : ReadButton.main;
     return WizardStepBody.slivers(
       slivers: [
+        if (ref.watch(planPhotosProvider(_draftId)).length > 1)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            sliver: SliverToBoxAdapter(
+              child: PagePhotosCard(
+                key: const ValueKey('page-photos'),
+                versionId: _draftId,
+                propertyId: widget.draft.propertyId,
+                mode: widget.mode,
+                readButton: readButton(
+                  reads: read != null && isPlanPhoto(read.first),
+                ),
+                onUsed: widget.onUsed,
+              ),
+            ),
+          ),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           sliver: SliverReorderableList(
@@ -218,8 +250,14 @@ class _AttachStepState extends ConsumerState<AttachStep> {
             onReorderItem: (from, to) => _onReorder(documents, from, to),
             proxyDecorator: (child, index, animation) =>
                 Material(elevation: 4, child: child),
-            itemBuilder: (context, index) =>
-                _fileRow(documents, index, key: ValueKey(documents[index].id)),
+            itemBuilder: (context, index) => _fileRow(
+              documents,
+              index,
+              readButton: readButton(
+                reads: read?.first.id == documents[index].id,
+              ),
+              key: ValueKey(documents[index].id),
+            ),
           ),
         ),
         const SliverPadding(
@@ -256,64 +294,138 @@ class _AttachStepState extends ConsumerState<AttachStep> {
           ),
         ),
       ],
-      actions: _actions(documents),
+      actions: _actions(waiting, readsInBar: readsInBar),
     );
   }
 
-  /// "Next"; while a file has answers nobody has looked at, the main button
-  /// opens the first such file's instead, with "Next" beside it, so that
-  /// going on without them is a choice (S14-4).
-  List<Widget> _actions(List<Document> documents) {
-    final next = _busy ? null : _next;
-    for (final document in documents) {
-      if (document.deletedAt != null) continue;
-      final answered =
-          ref
-              .watch(planFileReadingProvider(planFileRef(document)))
-              .value
-              ?.answered ??
-          0;
-      if (answered == 0) continue;
-      if (ref.watch(planFileReviewedProvider(document.id)).value != false) {
+  /// What the step's main button does instead of going on: reads a scan or
+  /// the photos, or opens what a file says; null when nothing is waiting.
+  ///
+  /// It opens the first file whose answers nobody has looked at (S14-4), or
+  /// else reads the first scan that nobody has read, stopped or gone on
+  /// without, so that going on without them is a choice. Files the saved
+  /// plan has already wait for nothing: someone who edits it needn't read
+  /// them again.
+  _Waiting? _waiting() {
+    final photos = ref.watch(photoPagesProvider(_draftId));
+    final passed = ref.watch(scansPassedProvider(_draftId));
+    final savedPlan = widget.draft.basedOnVersionId;
+    final saved = {
+      if (savedPlan != null)
+        for (final document
+            in ref.watch(planDocumentsProvider(savedPlan)).value ??
+                const <Document>[])
+          planFileRef(document),
+    };
+    _Waiting? unread;
+    for (final source in ref.watch(planSourcesProvider(_draftId))) {
+      final offer = scanOffer(ref, _draftId, source);
+      if (offer != null &&
+          !offer.unread.every((f) => passed.contains(f) || saved.contains(f))) {
+        unread ??= (source: source, offer: offer);
         continue;
       }
-      return [
-        Expanded(
-          child: OverflowBar(
-            alignment: MainAxisAlignment.end,
-            overflowAlignment: OverflowBarAlignment.end,
-            // The main button stays on top when the two don't fit side by
-            // side.
-            overflowDirection: VerticalDirection.up,
-            spacing: 8,
-            children: [
-              TextButton(onPressed: next, child: const Text('Next')),
-              FilledButton(
-                key: const ValueKey('review-answers'),
-                onPressed: _busy
-                    ? null
-                    : () => reviewPlanFile(
-                        context,
-                        ref,
-                        document: document,
-                        propertyId: widget.draft.propertyId,
-                        mode: widget.mode,
-                        onUsed: widget.onUsed,
-                      ),
-                child: Text(
-                  reviewAnswersLabel(answered),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ];
+      if ((source.reading.value?.answered ?? 0) == 0) continue;
+      // Not before the last photo is read.
+      if (photos.reading != null && isPlanPhoto(source.documents.first)) {
+        continue;
+      }
+      final isNew = source.documents.any(
+        (document) =>
+            ref.watch(planFileReviewedProvider(document.id)).value == false,
+      );
+      if (isNew) return (source: source, offer: null);
     }
-    return stepActions(primary: 'Next', onPrimary: next);
+    return unread;
   }
 
-  Widget _fileRow(List<Document> documents, int index, {required Key key}) {
+  /// Whether what reading a scan sends Google can be said over the bar's
+  /// buttons (D98): with large text on a small screen it would leave no room
+  /// for the files, so it and its button stay under the file.
+  bool _noticeFitsBar() {
+    final screen = MediaQuery.sizeOf(context);
+    final notice = TextPainter(
+      text: TextSpan(text: scanNotice, style: Theme.of(context).secondaryText),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: screen.width - 32);
+    final height = notice.height;
+    notice.dispose();
+    return height <= screen.height * 0.3;
+  }
+
+  List<Widget> _actions(_Waiting? waiting, {required bool readsInBar}) {
+    final unread = [
+      for (final source in ref.watch(planSourcesProvider(_draftId)))
+        ...?scanOffer(ref, _draftId, source)?.unread,
+    ];
+    final next = _busy ? null : () => _next(unread);
+    if (waiting == null) return stepActions(primary: 'Next', onPrimary: next);
+    final (:source, :offer) = waiting;
+    if (offer != null && !readsInBar) {
+      return [
+        const Spacer(),
+        TextButton(onPressed: next, child: const Text('Next')),
+      ];
+    }
+    return [
+      Expanded(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Said before the button can be tapped (D98).
+            if (offer != null) ...[
+              Text(scanNotice, style: Theme.of(context).secondaryText),
+              const SizedBox(height: AppSpace.s),
+            ],
+            OverflowBar(
+              alignment: MainAxisAlignment.end,
+              overflowAlignment: OverflowBarAlignment.end,
+              // The main button stays on top when the two don't fit side by
+              // side.
+              overflowDirection: VerticalDirection.up,
+              spacing: 8,
+              children: [
+                TextButton(onPressed: next, child: const Text('Next')),
+                if (offer != null)
+                  FilledButton(
+                    key: const ValueKey('read-scan'),
+                    onPressed: _busy ? null : offer.read,
+                    child: Text(offer.label, textAlign: TextAlign.center),
+                  )
+                else
+                  FilledButton(
+                    key: const ValueKey('review-answers'),
+                    onPressed: _busy
+                        ? null
+                        : () => reviewPlanFile(
+                            context,
+                            ref,
+                            documents: source.documents,
+                            propertyId: widget.draft.propertyId,
+                            mode: widget.mode,
+                            onUsed: widget.onUsed,
+                          ),
+                    child: Text(
+                      reviewAnswersLabel(source.reading.value!.answered),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  Widget _fileRow(
+    List<Document> documents,
+    int index, {
+    required ReadButton readButton,
+    required Key key,
+  }) {
     final document = documents[index];
     final last = documents.length - 1;
     return Card(
@@ -366,9 +478,11 @@ class _AttachStepState extends ConsumerState<AttachStep> {
             ),
           ),
           PlanFileLine(
+            versionId: _draftId,
             document: document,
             propertyId: widget.draft.propertyId,
             mode: widget.mode,
+            readButton: readButton,
             onUsed: widget.onUsed,
           ),
         ],

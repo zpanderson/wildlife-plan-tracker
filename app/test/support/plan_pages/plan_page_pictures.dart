@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_form.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/font_metrics.dart';
 
 import 'plan_page_layout.dart';
@@ -13,7 +14,15 @@ import 'plan_page_pdf.dart' show planLineWidth;
 
 /// A page's picture.
 final class PlanPicture {
-  const PlanPicture(this.width, this.height, this.rgba, this.png);
+  const PlanPicture(
+    this.width,
+    this.height,
+    this.rgba, {
+    required this.scale,
+    required this.turn,
+    required this.page,
+    this.png,
+  });
 
   final int width;
   final int height;
@@ -21,8 +30,44 @@ final class PlanPicture {
   /// Four bytes a pixel, row by row from the top.
   final Uint8List rgba;
 
-  /// The same as a PNG file.
-  final Uint8List png;
+  /// Pixels to a point, and how far the page is turned, in radians.
+  final double scale;
+  final double turn;
+
+  /// The page's size, in points.
+  final ui.Size page;
+
+  /// The same as a PNG file, when it was asked for.
+  final Uint8List? png;
+
+  /// Where the page's point [x], [y] is in the picture, in pixels.
+  ui.Offset at(double x, double y) {
+    final (across, down) = (
+      (x - page.width / 2) * scale,
+      (y - page.height / 2) * scale,
+    );
+    final (sine, cosine) = (math.sin(turn), math.cos(turn));
+    return ui.Offset(
+      width / 2 + across * cosine - down * sine,
+      height / 2 + across * sine + down * cosine,
+    );
+  }
+
+  /// How dark the inside of the box at [place] is, from 0 to 1, within its
+  /// border: what a reader should find there.
+  double ink(FormRect place) {
+    const border = 1.4;
+    var dark = 0.0;
+    var count = 0;
+    for (var y = place.top + border; y < place.bottom - border; y += 0.3) {
+      for (var x = place.left + border; x < place.right - border; x += 0.3) {
+        final spot = at(x, y);
+        dark += 1 - rgba[(spot.dy.floor() * width + spot.dx.floor()) * 4] / 255;
+        count++;
+      }
+    }
+    return dark / count;
+  }
 }
 
 /// Page [number] of [pages], from 1, at [dpi] pixels to the inch.
@@ -32,7 +77,7 @@ final class PlanPicture {
 /// [shade] darkens it evenly from its left edge to its right, where that
 /// much of the light is gone: 0 for none, 0.3 for a shadow. [blur] is how
 /// far each point spreads, in points: 0.3 is a little soft, and at 2 nothing
-/// can be read.
+/// can be read. [png] also makes a file of it.
 Future<PlanPicture> planPagePicture(
   PlanPages pages,
   int number, {
@@ -40,6 +85,7 @@ Future<PlanPicture> planPagePicture(
   double tilt = 0,
   double shade = 0,
   double blur = 0,
+  bool png = false,
 }) async {
   final families = <FormFontFile, String>{};
   for (final MapEntry(key: file, value: bytes) in pages.fonts.bytes.entries) {
@@ -96,12 +142,17 @@ Future<PlanPicture> planPagePicture(
   final image = await picture.toImage(width, height);
   try {
     final rgba = await image.toByteData();
-    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    final file = png
+        ? await image.toByteData(format: ui.ImageByteFormat.png)
+        : null;
     return PlanPicture(
       width,
       height,
       rgba!.buffer.asUint8List(),
-      png!.buffer.asUint8List(),
+      scale: scale,
+      turn: turn,
+      page: ui.Size(pages.form.width, pages.form.height),
+      png: file?.buffer.asUint8List(),
     );
   } finally {
     image.dispose();

@@ -19,9 +19,9 @@ files are fetched by `tool/forms/fetch_forms.py` and never committed.
 | S14-4 The card, the file lines, "From your plan" and "Use these" | L | §2, 6.1, texts below | Dev 7 | S14-3 | Done |
 | S14-5 Test pages drawn from the data file | M | §6.7 | Dev 6 | S14-1 | Done |
 | S14-6 PDF text by place | L | §6.5; D100 | Dev 8 | S14-3, S14-5 | Done |
-| S14-7 Page pictures and the text recognizer | M | §6.6, 6.7; D98, O96 | Dev 6 | none (its notice is S14-4's) | Todo |
-| S14-8 Reading a scan | L | §6.6; D101 | Dev 6 | S14-6, S14-7 | Todo |
-| S14-9 What works, from the measurements | S | §2, 6.8 | Main session | all | Todo |
+| S14-7 Page pictures and the text recognizer | M | §6.6, 6.7; D98, O96 | Dev 6 | none (its notice is S14-4's) | Done |
+| S14-8 Reading a scan | L | §6.6; D101 | Dev 6 | S14-6, S14-7 | Done (D14-8 open, minor) |
+| S14-9 What works, from the measurements | S | §2, 6.8 | Main session | all | Done |
 | S14-10 A note when the map has fewer than last year's answer | S | D13-1; NFR-15 | Main session | none | Done |
 
 S14-1 to S14-4 are the Word path and can ship alone. If S14-8 misses its bar,
@@ -49,25 +49,47 @@ and fill in a draft for you to check. A Word file works best." Opened, it adds:
 | --- | --- |
 | Word file (.doc or .docx) | Works best. Answers typed into the form are read exactly. |
 | PDF saved from the Word file | Works for most answers. Check each one; some may be left out. |
-| Scan or photo of a typed form | Basic. Every answer starts unchecked, for you to confirm. |
+| Scan or photo of a typed form | Basic. Short typed answers mostly come out right, long ones often don't. Every answer starts unticked, for you to check. |
 | Handwriting | Not tested. Plan to type it in. |
 | Any other plan | Kept with your plan but not read. You type it in. |
 
-Under the scan line: "Reading happens on your phone. It uses Google's text
+Under the scan line, and always in view over every button that reads a scan or
+photos (D14-4): "Reading happens on your phone. It uses Google's text
 recognition, which sends Google usage statistics but never your plan." About
 says the same.
 
 **Under each file:** "TPWD's plan form: 41 answers found" with **Review them**; "A
-scan" with **Read this scan**; "Page 3 is too unclear to read. Retake it flat, in
-good light, filling the frame."; "This isn't TPWD's plan form, so the app can't
+scan" with **Read this scan**; "A page photo" with **Read this photo**; "Reading
+page 3 of 10…" with **Stop**, which keeps the pages read: "6 pages aren't read
+yet." with **Read the other 6 pages**; "This page couldn't be read. If
+it's a page of TPWD's plan form, turn it the right way up and add it again."; "Page 3 is too unclear to read. Retake it flat, in
+good light, filling the frame."; "Page 3 couldn't be read. If it's a page of
+TPWD's plan form, retake it flat, in good light, filling the frame.", when it has
+some of the form's wording but can't be placed; "This isn't TPWD's plan form, so the app can't
 read it. It's kept with your plan."; "This file couldn't be read. It may be
 damaged or need a password. It's kept with your plan."; "TPWD's plan form: its
 answers couldn't be read. It's kept with your plan." with **Review them**, when
 there are only words the app couldn't place. None of them stops Next.
 
+**Two or more page photos** are read together, from one card above the files: "10
+page photos. The app reads them together, in any order." with **Read these 10
+photos**; "Reading photo 4 of 10…" with **Stop**; then the plan's one line, with
+"IMG_2.jpg" is too unclear to read. Retake it flat, in good light, filling the
+frame." and **Review them**. After a retake or an added photo: "1 photo isn't read
+yet." with **Read 1 more photo**. Under a photo, only what is to be done about it:
+"Too unclear to read. Replace it with a new photo.", "Couldn't be read. If it's a
+page of the form, turn it the right way up and add it again.", "Not a page of TPWD's plan
+form", "Couldn't be read" or "Not read yet". Where two photos of a page differ:
+"Two photos of this page give different answers. Check it against your plan."
+
 **The bottom of the step.** While a file has answers nobody has looked at, the
 filled button is **Review 41 answers** (the first such file's), with **Next** as a
-text button. Once they've been looked at, Next is the filled button.
+text button. Next, while a scan or photo hasn't been read, stopped or gone on
+without, it is **Read this scan**, **Read this photo** or **Read these 10
+photos**, under the Google notice. With large text on a small screen that button
+and the notice stay under the file. Otherwise Next is the filled button. In **Edit
+plan**, scans and photos the saved plan has already leave Next filled, with their
+read button under them.
 
 **The screen, "From your plan".** First, never folded, **Couldn't be read**: "The app
 couldn't tell where these belong. Check that part of your plan and enter them
@@ -114,6 +136,15 @@ unticked: "These words may not be an answer."
 - Verify: `flutter test test/core/reading` (30 tests). LibreOffice wrote `test/support/word/`, from an invented form.
 - Not read: Word's own check box and drop-down fields (the form has none), headers, footers and text boxes. Not checked: a `.docx` saved by Word itself (Q305).
 
+**S14-7** (Dev 6)
+- `PageTextRecognizer.recognize(picture)` in `core/platform/page_text_recognizer.dart`, the one file that imports ML Kit, gives `PageTextRead(lines)` or `PageTextNotRead(error)`. Each page opens and closes a recognizer; a page over a minute isn't read. The fake is `test/support/page_text_fakes.dart`.
+- `pdfPage(path, number)` (PDFium, 200 dpi) and `photo(path)` in `core/platform/page_pictures.dart` and `pdf_pages.dart` give one page's pixels, or a reason. Nothing keeps a page. The types are in `core/domain/plan_reading/scanned_page.dart`.
+- A page has at most 8 million pixels, so a 12-megapixel photo is shrunk by about a fifth each way. ML Kit's plugin would open a photo whole in Android's memory, and running out there closes the app.
+- R8 needed rules: `android/app/proguard-rules.pro`. `minSdk` stays 24. Only `google_mlkit_text_recognition` is named in `pubspec.yaml`; `google_mlkit_commons` comes with it.
+- CI's emulator job gains three steps after the report's: build the test, `integration_test/text_recognition_test.dart`, and an unsigned release build for R8. They run when the report fails too.
+- Not checked: ML Kit itself, on anything, until CI runs; and ML Kit inside a release build, which CI only compiles.
+- To take out: those files and tests, `pdfPage`, the package, the rules file, the three steps and their checks in `ci_workflow_test.dart` and `layers_test.dart`.
+
 **S14-3** (Dev 5). `readPlan(form, answers, lists:, today:)` in `core/domain/plan_reading/plan_proposals.dart` gives a `PlanReading` (`plan_reading.dart`); `PlanAnswers.word(WordFieldsRead)` takes S14-2's fields. The seam is `core/reading/plan_reader.dart`.
 - `plan_shape.dart` finds each part by its own wording. A test deletes each of the 556 fields in turn: only its part goes unread, and no other answer moves.
 - By hand: TPWD's blank gives nothing, the PWD-888's Word file is another form, and the example copy gives what was typed.
@@ -151,3 +182,49 @@ unticked: "These words may not be an answer."
 - That a file was looked at is kept on the phone by document (`planReading.reviewed.<id>` in `local_settings`; no schema change), so a replaced file is asked about again.
 - Changed tests: QA's two "(as built)" ones are now the fixes'; in `plan_proposals_test`, a deleted field's answers are in `unplaced`; the first line's and the card's words.
 - Verify: `flutter test test/core/domain/plan_reading test/core/reading test/features/import`. No full run, and no PDF from outside the drawn set was read again.
+
+**S14-8** (Dev 6). "Read this scan" (`ScanReader`, `core/reading/scan_reader.dart`) pictures a page, recognizes it and places it in an isolate, one page at a time. The finding is in `core/domain/plan_reading/`: `plan_scan_answers.dart`, `scan_row_finder.dart`, `scan_boxes.dart`, `scan_page_words.dart`; every number is in `scan_limits.dart`. S14-6's placing of answers moved to `plan_answer_reader.dart`, which both readers use; the PDF figures are unchanged.
+- Figures, right / can't tell / wrong. The numbers were set on seed 801; seed 802 was first read after they were frozen.
+
+| Pages | Boxes | One-line values |
+| --- | --- | --- |
+| 801 (tuned), flat | 309 / 3 / 0 | 59 / 1 / 1 |
+| 801 (tuned), tilted | 140 / 1 / 0 | 29 / 0 / 1 |
+| 802 (checked), flat | 161 / 1 / 0 | 20 / 2 / 0 |
+| 802 (checked), tilted | 109 / 0 / 0 | 18 / 2 / 0 |
+
+- Wrong one-line values: "Llano" read "LIano", "7/4/2027" read "714/2027". Wrapped answers are weaker (20 of 31 exact on these pages). Blur of 0.8 and more is refused.
+- After 802, only what a page that isn't read is called was changed (the PWD-888, the back of a page, few words); both seeds' figures stayed the same.
+- Different from §6.6: a page's confidence must be 0.78, not 0.6; a page with over 40% of its boxes untold is refused too; a box is looked for by its border near its label; a blank with ink but no words counts as unread, not empty; "NIA" alone is taken as "N/A".
+- Texts added to the sprint file's: "This page is too unclear…" for a photo; "Page 2 doesn't look like TPWD's plan form, so it wasn't read."; "Page 4 couldn't be read."; "Reading page 3 of 10…" with **Stop**. A scan is kept in memory until the app closes, never stored (D95).
+- `mayNotAnswer`: "etc." alone, and answers that start with "call" or "ask".
+- Fixtures: `test/core/domain/plan_reading/fixtures/scan_recordings.txt` (352 KB), all 37 recorded pages without what the reader doesn't use; the pictures are drawn again by the test.
+- Changed tests: S14-4's that pinned "can't read it yet" for scans, and About's list (one more paragraph).
+- Verify: `flutter test test/core/domain/plan_reading/plan_scan_answers_test.dart test/core/reading test/features/import/plan_reading_test.dart`. CI's emulator job reads 30 pages of answers the reader hasn't seen, and fails if the bar isn't held.
+- Not checked: a page that was printed and scanned or photographed, creased or curved paper, handwriting, a phone (Q301). A TIFF says it can't be read.
+
+**S14-8, page photos** (Dev 6). `joinPhotos` (`plan_scan_answers.dart`) orders photos by the rows on them and makes photos of one page one: each answer from the clearer photo that has it (the recognizer's median confidence), and "check it" where they differ in more than capitals or spaces.
+`photoPagesProvider` keeps each photo's page in memory by its stored copy, so only new photos are read, and one the phone failed at again. `planSourcesProvider` gives the step and the wizard one reading for all photos. The file lines moved from `reading_card.dart` to `file_reading.dart`.
+Verify: `plan_scan_answers_test.dart`, `scan_reader_test.dart`, `plan_reading_test.dart`; pictures `s14-shots/scan-photo*`.
+Assumed: an unclear photo stays named, even when a clear one of its page is there, until it is replaced or removed, since its page isn't known.
+A PDF that v0.10.1 calls a scan offers "Read this scan" (tested on all four of `ScannedAs`).
+
+**S14-8, after the emulator's run on 803 and 804** (Dev 6). It failed the bar: 803's page 4 was called another form. The page's size came only from long labels with no box before them, since a tick pulls a label; that page has none, nor does any page of 22 rows that starts at one of 14 of the form's rows. Now every long label counts, and the middle of them is right (within 2% on slices of 40% of every flat recorded page).
+
+| Pages | Boxes, before | Boxes, after | One-line, before | One-line, after |
+| --- | --- | --- | --- | --- |
+| 801 and 802, all | as above | the same | as above | the same |
+| 803, flat | 278 / 34 / 0 | 312 / 0 / 0 | 62 / 8 / 1 | 68 / 1 / 2 |
+| 803, tilted | 119 / 34 / 0 | 153 / 0 / 0 | 25 / 8 / 0 | 31 / 1 / 1 |
+| 804, flat | 106 / 0 / 0 | the same | 15 / 0 / 0 | the same |
+| 804, tilted | 104 / 1 / 0 | the same | 16 / 2 / 1 | 17 / 1 / 1 |
+
+- A page is only called another form when it has fewer than 3 of the form's long labels (its own pages have 14 or more), or the PWD-888's number or title. Between, it "couldn't be read" (`PlanPageProblem.unsure`).
+- The PWD-888's number is now found with a speck under it, which had let its page 1 be read. **Its pages 2 to 8 have the plan form's own wording: photographed without the foot, they are read as the plan's**, every answer unticked.
+- All 67 recordings are fixtures. The emulator now reads seeds 805 and 806, which the reader hasn't been run on.
+
+**S14-8, QA's round 3** (Dev 6): D14-5, D14-6 and its three confusing spots.
+- D14-5: `scanTurn` finds which of the four ways the words run; no clear way (under 70% of their length) is `PlanPageProblem.turned`. Recorded pages turned by hand read as upright ones do. The emulator reads four turned pages of seeds 807 and 808, which the reader hasn't been run on, and prints what ML Kit gave ("S14-8 turned"); until then nobody knows how it gives turned words.
+- D14-6: the progress and Stop come into view when reading starts. The step's main button reads the first unread scan or photos (`_waiting`, `attach_step.dart`); Stop or Next makes Next the main one again until the app closes (`scansPassedProvider`).
+- Stop on a PDF keeps its pages, in memory like all scan readings, and reading goes on at the next page; answers from then on are asked about again.
+- Verify: `plan_scan_answers_test.dart`, `plan_reading_test.dart`, `file_reading_qa_test.dart`, `scan_reader_qa_test.dart`; pictures `s14-shots/scan-fix-*`.

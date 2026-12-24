@@ -372,10 +372,14 @@ void main() {
           // "view or save" since S04-29 AC3 (2026-12-04).
           'Map imagery you view or save is kept on this phone, up to 500 MB, '
               'until you clear it in Property details.',
-          // S04-3 AC7: the address lookup's paragraph comes last.
+          // S04-3 AC7: the address lookup's paragraph.
           'When you type an address with signal, it is sent to Google '
               "through this phone's address lookup, to suggest matching "
               'addresses. Nothing else is sent.',
+          // S14-8 (O96, D98): what reading a scan sends comes last.
+          'Reading a scan of your plan happens on your phone. It uses '
+              "Google's text recognition, which sends Google usage "
+              'statistics but never your plan.',
         ]);
         // "500 MB" follows the tile store's constant.
         expect(maxTileStoreBytes, 500 * 1000 * 1000);

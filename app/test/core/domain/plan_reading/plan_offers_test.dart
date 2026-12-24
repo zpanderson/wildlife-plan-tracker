@@ -393,10 +393,83 @@ void main() {
           "This kind of file can't be read yet. It's kept with your plan.";
       expect(readingLine(null), notYet);
       expect(line(PlanReadOutcome.otherKind), notYet);
+      expect(line(PlanReadOutcome.scan), 'A scan');
+    });
+
+    test('S14-8: a scan\'s pages that weren\'t read: which, and what to '
+        'do', () {
+      String line(PlanReadOutcome outcome, List<PlanPageProblem?> pages) =>
+          readingLine(
+            PlanReading.notRead(
+              outcome,
+              pagesNotRead: [
+                for (final (i, problem) in pages.indexed)
+                  if (problem != null)
+                    (
+                      page: i + 1,
+                      of: pages.length,
+                      problem: problem,
+                      photo: null,
+                    ),
+              ],
+            ),
+          );
+      const unclear = PlanPageProblem.unclear;
       expect(
-        line(PlanReadOutcome.scan),
-        "This PDF is a picture of the pages, so the app can't read it yet. "
-        "It's kept with your plan.",
+        line(PlanReadOutcome.unclear, [null, null, unclear]),
+        'Page 3 is too unclear to read. Retake it flat, in good light, '
+        'filling the frame.',
+      );
+      expect(
+        line(PlanReadOutcome.unclear, [
+          unclear,
+          PlanPageProblem.notTheForm,
+          unclear,
+          PlanPageProblem.failed,
+        ]),
+        'Pages 1 and 3 are too unclear to read. Retake them flat, in good '
+        'light, filling the frame.\n'
+        "Page 2 doesn't look like TPWD's plan form, so it wasn't read.\n"
+        "Page 4 couldn't be read.",
+      );
+      expect(
+        line(PlanReadOutcome.unclear, [PlanPageProblem.turned]),
+        "This page couldn't be read. If it's a page of TPWD's plan form, turn "
+        'it the right way up and add it again.',
+      );
+      expect(
+        line(PlanReadOutcome.unclear, [null, PlanPageProblem.unsure]),
+        "Page 2 couldn't be read. If it's a page of TPWD's plan form, retake "
+        'it flat, in good light, filling the frame.',
+      );
+      // A photo is the plan's page 3 as often as its first.
+      expect(
+        line(PlanReadOutcome.unclear, [unclear]),
+        'This page is too unclear to read. Retake it flat, in good light, '
+        'filling the frame.',
+      );
+      expect(
+        line(PlanReadOutcome.otherForm, [PlanPageProblem.notTheForm]),
+        "This isn't TPWD's plan form, so the app can't read it. It's kept "
+        'with your plan.',
+      );
+    });
+
+    test('S14-8: the card and About say what Google\'s text recognition '
+        'sends (O96, D98)', () {
+      const sends =
+          "It uses Google's text recognition, which sends Google usage "
+          'statistics but never your plan.';
+      final kinds = readingKinds(readsPdf: true, readsScan: true);
+      expect(
+        [for (final kind in kinds) ?kind.note],
+        ['Reading happens on your phone. $sends'],
+      );
+      expect(kinds[2].note, isNotNull);
+      expect(readingKinds(readsPdf: true, readsScan: false)[2].note, isNull);
+      expect(
+        scanReadingParagraph,
+        'Reading a scan of your plan happens on your phone. $sends',
       );
     });
 

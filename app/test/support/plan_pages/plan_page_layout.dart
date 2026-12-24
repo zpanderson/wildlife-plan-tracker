@@ -82,10 +82,11 @@ final class PlanBox extends PlanMark {
   final FormRect place;
 }
 
-/// The rule under a blank.
+/// The rule under the blank [field].
 final class PlanRule extends PlanMark {
-  const PlanRule(this.left, this.right, this.y);
+  const PlanRule(this.field, this.left, this.right, this.y);
 
+  final PlanFormField field;
   final double left;
   final double right;
   final double y;
@@ -380,7 +381,7 @@ final class _Layout {
                     bottom,
                   ),
                 )
-              : PlanRule(place.left, place.right, bottom);
+              : PlanRule(field, place.left, place.right, bottom);
         });
         if (_typed[field.number] case final text?) {
           _drawn[field.number] = DrawnAnswer(field, text, lines);

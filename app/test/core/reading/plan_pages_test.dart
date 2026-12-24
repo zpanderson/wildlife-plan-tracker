@@ -342,8 +342,15 @@ void main() {
     );
 
     test('the same page gives the same bytes', () async {
-      Future<PlanPicture> draw() =>
-          planPagePicture(pages, 1, dpi: 100, tilt: 3, shade: 0.3, blur: 0.4);
+      Future<PlanPicture> draw() => planPagePicture(
+        pages,
+        1,
+        dpi: 100,
+        tilt: 3,
+        shade: 0.3,
+        blur: 0.4,
+        png: true,
+      );
       expect((await draw()).rgba, (await draw()).rgba);
       expect((await draw()).png, (await draw()).png);
     });

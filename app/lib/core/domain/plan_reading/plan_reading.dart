@@ -22,6 +22,11 @@ enum PlanReadOutcome {
   /// It couldn't be opened: damaged, or it needs a password.
   unreadable,
 
+  /// It is a scan the person asked to read, and none of its pages was clear
+  /// enough, or could be placed on the form: [PlanReading.pagesNotRead] says
+  /// which.
+  unclear,
+
   /// It is another kind of file than its name says, such as rich text named
   /// `.doc`: it may be the form, but the app can't tell (S14-4).
   otherKind,
@@ -200,10 +205,11 @@ final class PlanReading {
     this.unplaced = const [],
     this.partsNotRead = const [],
     this.partsPartlyRead = const [],
+    this.pagesNotRead = const [],
   }) : outcome = PlanReadOutcome.read;
 
   /// A file nothing was read from.
-  const PlanReading.notRead(this.outcome)
+  const PlanReading.notRead(this.outcome, {this.pagesNotRead = const []})
     : assert(outcome != PlanReadOutcome.read),
       readBy = null,
       form = null,
@@ -255,4 +261,7 @@ final class PlanReading {
   /// each by its place (D14-2). An answer can be missing from them with no
   /// words in [unplaced].
   final List<PlanFormPart> partsPartlyRead;
+
+  /// A scan's pages that nothing was read from, and why.
+  final List<PlanPageNotRead> pagesNotRead;
 }

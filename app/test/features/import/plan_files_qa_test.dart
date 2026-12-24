@@ -254,11 +254,11 @@ void main() {
       expect(tester.takeException(), isNull);
 
       await tester.scrollUntilVisible(
-        find.widgetWithText(FilledButton, 'Next'),
+        find.widgetWithText(TextButton, 'Next'),
         200,
         scrollable: scrollable,
       );
-      await tapVisible(tester, find.widgetWithText(FilledButton, 'Next'));
+      await tapVisible(tester, find.widgetWithText(TextButton, 'Next'));
       expect(find.text('Step 2 of 5: Property'), findsOneWidget);
       await tester.tap(find.byTooltip('View plan document'));
       await tester.pumpAndSettle();

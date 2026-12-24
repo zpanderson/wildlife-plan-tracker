@@ -1,16 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/app/app_routes.dart';
 import '../../core/app/app_theme.dart';
-import '../../core/app/import_steps.dart';
 import '../../core/app/plan_reading_providers.dart';
-import '../../core/data/database.dart';
-import '../../core/data/plan_reading_service.dart';
-import '../../core/data/providers.dart';
-import '../../core/data/repositories/local_settings_repository.dart';
-import '../../core/domain/plan_reading/plan_reading.dart';
 import '../../core/domain/plan_reading/plan_reading_texts.dart';
 import '../../core/reading/plan_reader.dart';
 
@@ -77,6 +69,8 @@ class _ReadingCardState extends ConsumerState<ReadingCard> {
                           children: [
                             Text(kind.file, style: theme.textTheme.labelLarge),
                             Text(kind.line, style: theme.secondaryText),
+                            if (kind.note case final note?)
+                              Text(note, style: theme.secondaryText),
                           ],
                         ),
                       ),
@@ -95,94 +89,4 @@ class _ReadingCardState extends ConsumerState<ReadingCard> {
     Text(text, style: theme.textTheme.bodyMedium),
     const SizedBox(height: AppSpace.m),
   ];
-}
-
-/// Opens "From your plan" for [document]. Once the person is back, its
-/// answers count as looked at; [onUsed] is given what "Use these" saved.
-Future<void> reviewPlanFile(
-  BuildContext context,
-  WidgetRef ref, {
-  required Document document,
-  required String propertyId,
-  required WizardMode mode,
-  required ValueChanged<PlanUsed> onUsed,
-}) async {
-  final settings = ref.read(localSettingsRepositoryProvider);
-  final used = await context.push<PlanUsed>(
-    AppRoutes.planReading(propertyId, document.id, mode: mode),
-  );
-  if (used != null) onUsed(used);
-  try {
-    await settings.setValue(
-      '${SettingKeys.planReviewedPrefix}${document.id}',
-      'true',
-    );
-  } on Exception {
-    // The step only offers the review again.
-  }
-}
-
-/// The line under an attached file: what came of reading it, with "Review
-/// them" when it is a plan form with answers. It never stops Next (NFR-15).
-class PlanFileLine extends ConsumerWidget {
-  const PlanFileLine({
-    super.key,
-    required this.document,
-    required this.propertyId,
-    required this.mode,
-    required this.onUsed,
-  });
-
-  final Document document;
-  final String propertyId;
-  final WizardMode mode;
-
-  /// "Use these" was tapped and saved.
-  final ValueChanged<PlanUsed> onUsed;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // A deleted file says so in its name and has no copy to read.
-    if (document.deletedAt != null) return const SizedBox.shrink();
-    final reading = ref.watch(planFileReadingProvider(planFileRef(document)));
-    final (text, review) = switch (reading) {
-      AsyncValue(hasValue: true, :final value) => (
-        readingLine(value),
-        // With nothing read, there can still be words to look at (D14-2).
-        value != null && (value.answered > 0 || value.unplaced.isNotEmpty),
-      ),
-      AsyncValue(hasError: true) => (
-        readingLine(const PlanReading.notRead(PlanReadOutcome.unreadable)),
-        false,
-      ),
-      _ => (readingFileText, false),
-    };
-    return Padding(
-      key: ValueKey('reading-line-${document.id}'),
-      padding: EdgeInsets.fromLTRB(16, 0, 16, review ? 4 : 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(text, style: Theme.of(context).secondaryText),
-          if (review)
-            TextButton(
-              onPressed: () => reviewPlanFile(
-                context,
-                ref,
-                document: document,
-                propertyId: propertyId,
-                mode: mode,
-                onUsed: onUsed,
-              ),
-              style: TextButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                alignment: AlignmentDirectional.centerStart,
-              ),
-              child: const Text(reviewReadingLabel),
-            ),
-        ],
-      ),
-    );
-  }
 }
