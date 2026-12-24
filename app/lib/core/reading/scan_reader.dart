@@ -101,11 +101,16 @@ final class ScanReader {
 
   /// What the PDF [file] says, or null once [isStopped]. [onPage] is given
   /// each page as it starts, and how many there are. Never throws.
+  ///
+  /// Each page read is added to [pages], whose own, its first ones, aren't
+  /// read again.
   Future<PlanReading?> read(
     PlanSourceFile file, {
     required void Function(int page, int of) onPage,
     required bool Function() isStopped,
+    List<ScannedPlanPage>? pages,
   }) async {
+    final read = pages ?? [];
     try {
       final counted = await pdfPages.count(file.path);
       if (counted is! PdfPagesCounted) {
@@ -113,23 +118,33 @@ final class ScanReader {
       }
       final count = counted.pages.clamp(0, PlanTextLimits.pagesRead);
       final form = await this.form();
-      final pages = <ScannedPlanPage>[];
-      for (var number = 1; number <= count; number++) {
+      for (var number = read.length + 1; number <= count; number++) {
         if (isStopped()) return null;
         onPage(number, count);
-        pages.add(
-          await _alone(() async {
-            if (isStopped()) return _failed;
-            return _page(form, await pdfPictures.pdfPage(file.path, number));
-          }),
-        );
+        final page = await _alone(() async {
+          if (isStopped()) return _failed;
+          return _page(form, await pdfPictures.pdfPage(file.path, number));
+        });
+        if (isStopped()) return null;
+        read.add(page);
       }
-      if (isStopped()) return null;
-      return readScannedPlan(form, pages, lists: await lists(), today: today());
+      return await said(read, of: count);
     } on Object {
       return const PlanReading.notRead(PlanReadOutcome.unreadable);
     }
   }
+
+  /// What the first [pages] of a PDF's [of] say.
+  Future<PlanReading> said(
+    List<ScannedPlanPage> pages, {
+    required int of,
+  }) async => readScannedPlan(
+    await form(),
+    pages,
+    of: of,
+    lists: await lists(),
+    today: today(),
+  );
 
   static const _failed = ScannedPlanPage(problem: PlanPageProblem.failed);
 

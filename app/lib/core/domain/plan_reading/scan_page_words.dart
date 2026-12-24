@@ -42,25 +42,39 @@ final class ScanFrame {
   }
 }
 
-/// How far [lines] are turned, in radians: the middle one of their slopes,
-/// each counted by its length.
-double scanTurn(List<PageLine> lines) {
-  final slopes = [
-    for (final line in lines)
-      if (line.corners case [final left, final right, ...]
-          when right.x > left.x)
-        (
-          turn: math.atan2(right.y - left.y, right.x - left.x),
-          weight: (right.x - left.x).toDouble(),
-        ),
-  ]..sort((a, b) => a.turn.compareTo(b.turn));
-  final half = slopes.fold(0.0, (sum, slope) => sum + slope.weight) / 2;
-  var sum = 0.0;
-  for (final slope in slopes) {
-    sum += slope.weight;
-    if (sum >= half) return slope.turn;
+typedef _Slope = ({double turn, double weight});
+
+/// How far [lines] are turned clockwise, in radians, whichever way up the
+/// page is: null when they don't mostly run one way.
+///
+/// It is the middle one of the slopes of those that do, each counted by its
+/// length.
+double? scanTurn(List<PageLine> lines) {
+  const quarter = math.pi / 2;
+  final ways = List.generate(4, (_) => <_Slope>[]);
+  var all = 0.0;
+  for (final line in lines) {
+    if (line.corners case [final left, final right, _, final under]) {
+      final weight = left.distanceTo(right);
+      if (weight == 0) continue;
+      all += weight;
+      // Words in a box that is taller than it is wide don't run along it.
+      final letters = line.words.fold(0, (sum, word) => sum + word.text.length);
+      if (letters > 3 && left.distanceTo(under) > weight) continue;
+      final turn = math.atan2(right.y - left.y, right.x - left.x);
+      final way = (turn / quarter).round();
+      ways[way % 4].add((turn: turn - way * quarter, weight: weight));
+    }
   }
-  return 0;
+  double length(List<_Slope> lines) =>
+      lines.fold(0.0, (sum, line) => sum + line.weight);
+  final most = ways.reduce((a, b) => length(b) > length(a) ? b : a);
+  if (length(most) == 0 || length(most) < all * ScanLimits.oneWay) return null;
+  most.sort((a, b) => a.turn.compareTo(b.turn));
+  final half = length(most) / 2;
+  var sum = 0.0;
+  final middle = most.firstWhere((line) => (sum += line.weight) >= half);
+  return ways.indexOf(most) * quarter + middle.turn;
 }
 
 /// A word's height in pixels.

@@ -91,7 +91,7 @@ sealed class ScanReading {
   const ScanReading();
 }
 
-/// Nobody has asked, or it was stopped.
+/// Nobody has asked, or it was stopped before a page was read.
 final class ScanNotStarted extends ScanReading {
   const ScanNotStarted();
 }
@@ -105,9 +105,12 @@ final class ScanReadingPage extends ScanReading {
 }
 
 final class ScanWasRead extends ScanReading {
-  const ScanWasRead(this.reading);
+  const ScanWasRead(this.reading, {this.left = 0});
 
   final PlanReading reading;
+
+  /// How many of its last pages aren't read, when it was stopped.
+  final int left;
 }
 
 /// Reads an attached PDF's scan when [start] is called, never by itself (S14-8;
@@ -120,12 +123,19 @@ class ScanReadingNotifier extends Notifier<ScanReading> {
   /// Which start is the current one, so that a stopped one says no more.
   var _run = 0;
 
+  /// The pages read so far, of [_of].
+  var _pages = <ScannedPlanPage>[];
+  var _of = 0;
+
   @override
   ScanReading build() => const ScanNotStarted();
 
+  /// Reads the pages that weren't, or all again when all were.
   Future<void> start() async {
     if (state is ScanReadingPage) return;
     final run = ++_run;
+    if (_pages.length == _of) _pages = [];
+    final pages = _pages;
     bool isStopped() => !ref.mounted || run != _run;
     state = const ScanReadingPage(0, 0);
     PlanReading? reading = const PlanReading.notRead(
@@ -139,9 +149,12 @@ class ScanReadingNotifier extends Notifier<ScanReading> {
             .read(
               PlanSourceFile(name: file.name, path: copy.path),
               onPage: (page, of) {
-                if (!isStopped()) state = ScanReadingPage(page, of);
+                if (isStopped()) return;
+                _of = of;
+                state = ScanReadingPage(page, of);
               },
               isStopped: isStopped,
+              pages: pages,
             );
       }
     } on Object {
@@ -151,10 +164,17 @@ class ScanReadingNotifier extends Notifier<ScanReading> {
     state = ScanWasRead(reading);
   }
 
-  void stop() {
+  /// Stops, keeping the pages read so far.
+  Future<void> stop() async {
     if (state is! ScanReadingPage) return;
-    _run++;
-    state = const ScanNotStarted();
+    final run = ++_run;
+    if (_pages.isEmpty) {
+      state = const ScanNotStarted();
+      return;
+    }
+    final reading = await ref.read(scanReaderProvider).said(_pages, of: _of);
+    if (!ref.mounted || run != _run) return;
+    state = ScanWasRead(reading, left: _of - _pages.length);
   }
 }
 
@@ -334,6 +354,25 @@ final planPhotosReadingProvider = FutureProvider.autoDispose
         today: ref.read(todayProvider),
       );
     }, retry: noRetry);
+
+/// The scans and photos of a plan version that someone stopped reading or
+/// went on without, so that reading them is no longer the step's main button.
+/// Until the app closes.
+class ScansPassedNotifier extends Notifier<Set<PlanFileRef>> {
+  ScansPassedNotifier(this.versionId);
+
+  final String versionId;
+
+  @override
+  Set<PlanFileRef> build() => const {};
+
+  void pass(Iterable<PlanFileRef> files) => state = {...state, ...files};
+}
+
+final scansPassedProvider =
+    NotifierProvider.family<ScansPassedNotifier, Set<PlanFileRef>, String>(
+      ScansPassedNotifier.new,
+    );
 
 /// What is read as one, a file or a version's page photos, with the files it
 /// was read from: a photo that isn't read yet isn't one.

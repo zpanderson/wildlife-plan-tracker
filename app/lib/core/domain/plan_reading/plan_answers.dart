@@ -58,6 +58,9 @@ enum PlanPageProblem {
   /// says which other form it is.
   notTheForm,
 
+  /// Its words don't say which way up it is.
+  turned,
+
   /// It has some of the form's wording, but not enough to place it.
   unsure,
 

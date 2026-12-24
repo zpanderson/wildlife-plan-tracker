@@ -3,7 +3,6 @@
 // fake: it gives what ML Kit read on the emulator. Every answer is invented.
 import 'dart:async';
 import 'dart:io';
-import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -162,60 +161,36 @@ void main() {
 
   // A phone held flat over a page can store the wrong turn, and a scanner
   // can be fed a page the wrong way. The words are as the recognizer gave
-  // them upright, at the turned places; it hasn't been tried on such a page.
-  test('QA S14-8 D14-5 (as built), round 3: a page of the plan that is '
-      "upside down is said not to be TPWD's plan form", () async {
+  // them upright, at the turned places.
+  test('QA S14-8 D14-5: a page of the plan that is turned gives the upright '
+      "one's answers", () async {
     final page = plan.first;
     final upright = await scanPicture(page, fonts);
-    expect(
-      readScannedPage(planForm, scanFormRows, upright, page.lines).problem,
-      isNull,
-    );
-    Point<int> turn(Point<int> at) =>
-        Point(upright.width - 1 - at.x, upright.height - 1 - at.y);
-    final pixels = Uint32List.sublistView(upright.bgra);
-    final reading = readPhotographedPlan(
-      planForm,
-      [
-        (
-          name: 'IMG_1.jpg',
-          page: readScannedPage(
-            planForm,
-            scanFormRows,
-            PagePicture(
-              width: upright.width,
-              height: upright.height,
-              bgra: Uint8List.sublistView(
-                Uint32List.fromList(pixels.reversed.toList()),
-              ),
+    PlanReading said(int quarters) {
+      final turned = turnedPage(upright, page.lines, quarters);
+      return readPhotographedPlan(
+        planForm,
+        [
+          (
+            name: 'IMG_1.jpg',
+            page: readScannedPage(
+              planForm,
+              scanFormRows,
+              turned.picture,
+              turned.lines,
             ),
-            [
-              for (final line in page.lines)
-                PageLine(
-                  text: line.text,
-                  corners: [for (final at in line.corners) turn(at)],
-                  confidence: line.confidence,
-                  words: [
-                    for (final word in line.words)
-                      PageWord(
-                        text: word.text,
-                        corners: [for (final at in word.corners) turn(at)],
-                        confidence: word.confidence,
-                      ),
-                  ],
-                ),
-            ],
           ),
-        ),
-      ],
-      lists: planLists,
-      today: DateTime(2026, 12, 24),
-    );
-    expect(
-      readingLine(reading),
-      "This isn't TPWD's plan form, so the app can't read it. It's kept with "
-      'your plan.',
-    );
+        ],
+        lists: planLists,
+        today: DateTime(2026, 12, 24),
+      );
+    }
+
+    final answered = said(0).answered;
+    expect(answered, greaterThan(20));
+    for (final quarters in [1, 2, 3]) {
+      expect(said(quarters).answered, answered, reason: '$quarters');
+    }
   });
 }
 

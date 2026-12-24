@@ -220,6 +220,79 @@ void main() {
     }
   });
 
+  test('S14-8 D14-5: a page turned a quarter, a half or three quarters is '
+      'read as the upright one is', () async {
+    for (final recording in [
+      scanRecording(tunedSeed, 6),
+      scanRecording(checkedSeed, 5),
+      // Turned a little too.
+      scanRecordings.singleWhere(
+        (r) => '${r.page}' == 'seed ${emulatorSeeds.last} page 6, tilt 5.0',
+      ),
+    ]) {
+      final picture = await scanPicture(recording, fonts);
+      final upright = recordingFigures(recording, fonts, read[recording]!);
+      for (final quarters in [1, 2, 3]) {
+        final turned = turnedPage(picture, recording.lines, quarters);
+        final page = readScannedPage(
+          planForm,
+          scanFormRows,
+          turned.picture,
+          turned.lines,
+        );
+        final reason = '${recording.page}, $quarters quarters: ${page.problem}';
+        final figures = recordingFigures(recording, fonts, page);
+        expect(figures.boxes.right, upright.boxes.right, reason: reason);
+        expect(figures.boxes.wrong, 0, reason: reason);
+        expect(figures.empty.wrong, 0, reason: reason);
+        expect(
+          figures.oneLine.right,
+          closeTo(upright.oneLine.right, 1),
+          reason: reason,
+        );
+      }
+    }
+  });
+
+  test('S14-8 D14-5: a page whose words don\'t say which way up it is looks '
+      'turned, and isn\'t called another form', () async {
+    final recording = scanRecording(tunedSeed, 6);
+    final picture = await scanPicture(recording, fonts);
+    PlanPageProblem? problem(List<PageLine> lines) =>
+        readScannedPage(planForm, scanFormRows, picture, lines).problem;
+    final down = turnedPage(picture, recording.lines, 1).lines;
+    expect(
+      problem([
+        for (final (i, line) in recording.lines.indexed)
+          i.isEven ? line : down[i],
+      ]),
+      PlanPageProblem.turned,
+    );
+    // However few they are.
+    expect(
+      problem([recording.lines[0], recording.lines[2], down[1]]),
+      PlanPageProblem.turned,
+    );
+    // Boxes round words that run down, with corners as if they ran across.
+    PageWord boxed(PageWord word) => PageWord(
+      text: word.text,
+      confidence: word.confidence,
+      corners: [for (var i = 0; i < 4; i++) word.corners[(i + 3) % 4]],
+    );
+    expect(
+      problem([
+        for (final line in down)
+          PageLine(
+            text: line.text,
+            confidence: line.confidence,
+            corners: [for (var i = 0; i < 4; i++) line.corners[(i + 3) % 4]],
+            words: [...line.words.map(boxed)],
+          ),
+      ]),
+      PlanPageProblem.turned,
+    );
+  });
+
   test('S14-8: a photo of one page says nothing of the others', () {
     final plan = reading([flat(3)]);
     expect(plan.outcome, PlanReadOutcome.read);

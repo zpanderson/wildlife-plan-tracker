@@ -65,6 +65,7 @@ const _mark = 'X';
 
 const _unclear = ScannedPlanPage(problem: PlanPageProblem.unclear);
 const _notTheForm = ScannedPlanPage(problem: PlanPageProblem.notTheForm);
+const _turned = ScannedPlanPage(problem: PlanPageProblem.turned);
 const _unsure = ScannedPlanPage(problem: PlanPageProblem.unsure);
 
 /// Reads a page of the form from its [picture] and the [lines] recognized on
@@ -83,9 +84,11 @@ ScannedPlanPage readScannedPage(
   if (height < ScanLimits.wordPixels || confidence < ScanLimits.confidence) {
     return _unclear;
   }
+  final turn = scanTurn(lines);
+  if (turn == null) return _turned;
   if (words.length < ScanLimits.wordsOnAPage) return _notTheForm;
   // Most of the form is 11 point type, whose words are about 10.6 high.
-  var frame = ScanFrame(turn: scanTurn(lines), scale: 10.6 / height);
+  var frame = ScanFrame(turn: turn, scale: 10.6 / height);
   final placed = scanLines(lines, frame, 1);
   if (_whoseNumber(placed) case final problem?) return problem;
   final size = scanScale(formRows, placed);
@@ -416,13 +419,14 @@ final class _PageReader {
 }
 
 /// What a scan's [pages], in order, say together: what [readPlan] makes of
-/// them, or why nothing was read.
+/// them, or why nothing was read. They are the first of [of], or all.
 PlanReading readScannedPlan(
   PlanForm form,
   List<ScannedPlanPage> pages, {
+  int? of,
   required PlanLists lists,
   required DateTime today,
-}) => _readJoined(form, joinScannedPages(form, pages), pages.length, (
+}) => _readJoined(form, joinScannedPages(form, pages, of: of), pages.length, (
   lists: lists,
   today: today,
 ));
@@ -454,7 +458,9 @@ PlanReading _readJoined(
   bool any(PlanPageProblem problem) =>
       problems.any((page) => page.problem == problem);
   return PlanReading.notRead(
-    any(PlanPageProblem.unclear) || any(PlanPageProblem.unsure)
+    any(PlanPageProblem.unclear) ||
+            any(PlanPageProblem.turned) ||
+            any(PlanPageProblem.unsure)
         ? PlanReadOutcome.unclear
         : any(PlanPageProblem.failed) || pages == 0
         ? PlanReadOutcome.unreadable
@@ -548,9 +554,14 @@ String _asSaid(String text) =>
     text.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
 
 /// The form's fields on [pages], a file's in order, as one plan's answers.
+/// They are the first of [of], or all.
 ///
 /// A row that two pages have is on neither for sure.
-PlanAnswers joinScannedPages(PlanForm form, List<ScannedPlanPage> pages) {
+PlanAnswers joinScannedPages(
+  PlanForm form,
+  List<ScannedPlanPage> pages, {
+  int? of,
+}) {
   final rows = planFormRows(form);
   final times = List.filled(rows.length, 0);
   // Rows between a page and the next that neither has.
@@ -604,7 +615,7 @@ PlanAnswers joinScannedPages(PlanForm form, List<ScannedPlanPage> pages) {
     pagesNotRead: [
       for (final (i, page) in pages.indexed)
         if (page.problem case final problem?)
-          (page: i + 1, of: pages.length, problem: problem, photo: null),
+          (page: i + 1, of: of ?? pages.length, problem: problem, photo: null),
     ],
   );
 }
