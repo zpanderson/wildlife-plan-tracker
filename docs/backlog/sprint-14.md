@@ -53,7 +53,8 @@ and fill in a draft for you to check. A Word file works best." Opened, it adds:
 | Handwriting | Not tested. Plan to type it in. |
 | Any other plan | Kept with your plan but not read. You type it in. |
 
-Under the scan line: "Reading happens on your phone. It uses Google's text
+Under the scan line, and always in view over every button that reads a scan or
+photos (D14-4): "Reading happens on your phone. It uses Google's text
 recognition, which sends Google usage statistics but never your plan." About
 says the same.
 

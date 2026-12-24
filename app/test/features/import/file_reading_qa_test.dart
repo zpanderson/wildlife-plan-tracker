@@ -17,7 +17,6 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_answers.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_reading.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_scan_answers.dart';
-import 'package:wildlife_plan_tracker/core/domain/plan_reading/scanned_page.dart';
 import 'package:wildlife_plan_tracker/core/platform/page_pictures.dart';
 import 'package:wildlife_plan_tracker/core/platform/page_text_recognizer.dart';
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
@@ -235,7 +234,7 @@ void main() {
   });
 
   testWidgets('QA S14-8, round 3: "Use these" does nothing without a tick, '
-      'and with one replaces only that', (tester) async {
+      'and with one changes only that', (tester) async {
     await open(
       tester,
       ['Plan.pdf'],
@@ -260,31 +259,29 @@ void main() {
     expectNothingChosen(tester);
     expect(tester.widget<FilledButton>(useThese()).onPressed, isNull);
 
-    final acres = find.textContaining('Total acres: ');
-    expect(acres, findsOneWidget);
-    await tapVisible(tester, acres);
+    final turkey = find.text('Target species: Turkey');
+    expect(turkey, findsOneWidget);
+    await tapVisible(tester, turkey);
     await tapVisible(tester, find.text('Use these'));
     final after = (await app.properties.getById(property.id))!;
-    expect(after.totalAcres, isNot(9999));
+    expect(after.totalAcres, 9999);
     expect(after.legalDescription, 'My own words');
     final owner = (await app.owners.getForProperty(property.id)).single;
     expect((owner.name, owner.phone), ('Jane Doe', '555'));
     final version = (await app.plans.getVersion(draft.id))!;
     expect(version.startYear, 2026);
-    expect(version.targetSpecies, ['Quail']);
+    expect(version.targetSpecies, ['Quail', 'Turkey']);
     expect(version.activities, [Activity.census]);
     expect(await app.plans.getPractices(draft.id), hasLength(1));
   });
 
   testWidgets('QA S14-8, round 3: photos removed, replaced and added while '
       'they are read, and leaving and coming back', (tester) async {
-    await open(tester, ['A.jpg', 'B.jpg', 'C.jpg'], [
-      plan[0],
-      plan[1],
-      plan[2],
-      plan[3],
-      plan[4],
-    ]);
+    await open(
+      tester,
+      ['A.jpg', 'B.jpg', 'C.jpg'],
+      [plan[0], plan[1], plan[2], plan[3], plan[4]],
+    );
     await tapVisible(tester, find.text('Read these 3 photos'));
     // The one being read goes, and the next is another file.
     await fileOption(tester, 'A.jpg', 'Remove');
@@ -309,7 +306,7 @@ void main() {
     while (recognizer.isBusy) {
       await next(tester);
     }
-    expect(find.textContaining("read yet"), findsNothing);
+    expect(find.textContaining('read yet'), findsNothing);
     expect(find.text("Couldn't be read"), findsNothing);
     expect(find.text('Review them'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -365,14 +362,19 @@ void main() {
     ['IMG_1.jpg'],
     ['IMG_1.jpg', 'IMG_2.jpg'],
   ]) {
-    testWidgets('QA S14-7 D14-4 (as built): with ${files.join(' and ')} '
-        'attached, a scan can be read without the Google notice having been '
-        'shown', (tester) async {
+    testWidgets('QA S14-7 D14-4: with ${files.join(' and ')} attached, the '
+        'Google notice is in view over the button that reads a scan', (
+      tester,
+    ) async {
       await open(tester, files, plan);
-      expect(find.text(_notice), findsNothing);
-      await tapVisible(tester, find.textContaining(RegExp('^Read th')));
+      final read = find.textContaining(RegExp('^Read th'));
+      expect(find.text(_notice), findsOneWidget);
+      expect(
+        tester.getBottomLeft(find.text(_notice)).dy,
+        lessThanOrEqualTo(tester.getTopLeft(read).dy),
+      );
+      await tapVisible(tester, read);
       expect(recognizer.asked, 1);
-      expect(find.text(_notice), findsNothing);
     });
   }
 }

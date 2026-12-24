@@ -251,6 +251,7 @@ class _PhotosReading extends ConsumerWidget {
 }
 
 /// [text] with "Review them" and [readLabel], each when it does something.
+/// What reading a scan sends Google is said before it can be tapped (D98).
 class _ReadingLine extends StatelessWidget {
   const _ReadingLine({
     required this.text,
@@ -271,8 +272,11 @@ class _ReadingLine extends StatelessWidget {
       Text(text, style: Theme.of(context).secondaryText),
       if (onReview case final review?)
         _LineButton(label: reviewReadingLabel, onPressed: review),
-      if (onRead case final read?)
+      if (onRead case final read?) ...[
+        const SizedBox(height: AppSpace.s),
+        Text(scanNotice, style: Theme.of(context).secondaryText),
         _LineButton(label: readLabel, onPressed: read),
+      ],
     ],
   );
 }

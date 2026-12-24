@@ -53,7 +53,7 @@ List<ReadingKind> readingKinds({
         ? 'Basic. Short typed answers mostly come out right, long ones often '
               "don't. Every answer starts unticked, for you to check."
         : _notYet,
-    note: readsScan ? 'Reading happens on your phone. $_recognizer' : null,
+    note: readsScan ? scanNotice : null,
   ),
   (file: 'Handwriting', line: 'Not tested. Plan to type it in.', note: null),
   (
@@ -68,6 +68,10 @@ const _notYet = "Can't be read yet. Kept with your plan, and you type it in.";
 const _recognizer =
     "It uses Google's text recognition, which sends Google usage statistics "
     'but never your plan.';
+
+/// On the card, and over every button that reads a scan, so that nobody has
+/// one read without having seen it (D98, D14-4).
+const scanNotice = 'Reading happens on your phone. $_recognizer';
 
 /// The same in About, where nothing before it says what is read (D98).
 const scanReadingParagraph =
