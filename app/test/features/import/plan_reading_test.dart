@@ -228,7 +228,10 @@ void main() {
       // S14-8: what a scan is worth, and what its reader sends (D98).
       expect(find.textContaining("Can't be read yet."), findsNothing);
       expect(
-        find.text('Basic. Every answer starts unchecked, for you to confirm.'),
+        find.text(
+          'Basic. Short typed answers mostly come out right, long ones often '
+          "don't. Every answer starts unticked, for you to check.",
+        ),
         findsOneWidget,
       );
       expect(

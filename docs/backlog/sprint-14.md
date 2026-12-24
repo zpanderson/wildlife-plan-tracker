@@ -49,7 +49,7 @@ and fill in a draft for you to check. A Word file works best." Opened, it adds:
 | --- | --- |
 | Word file (.doc or .docx) | Works best. Answers typed into the form are read exactly. |
 | PDF saved from the Word file | Works for most answers. Check each one; some may be left out. |
-| Scan or photo of a typed form | Basic. Every answer starts unchecked, for you to confirm. |
+| Scan or photo of a typed form | Basic. Short typed answers mostly come out right, long ones often don't. Every answer starts unticked, for you to check. |
 | Handwriting | Not tested. Plan to type it in. |
 | Any other plan | Kept with your plan but not read. You type it in. |
 

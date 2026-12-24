@@ -50,7 +50,8 @@ List<ReadingKind> readingKinds({
   (
     file: 'Scan or photo of a typed form',
     line: readsScan
-        ? 'Basic. Every answer starts unchecked, for you to confirm.'
+        ? 'Basic. Short typed answers mostly come out right, long ones often '
+              "don't. Every answer starts unticked, for you to check."
         : _notYet,
     note: readsScan ? 'Reading happens on your phone. $_recognizer' : null,
   ),
