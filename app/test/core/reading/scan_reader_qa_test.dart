@@ -3,6 +3,7 @@
 // fake: it gives what ML Kit read on the emulator. Every answer is invented.
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -11,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_answers.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_reading.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_reading_texts.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_scan_answers.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/scanned_page.dart';
 import 'package:wildlife_plan_tracker/core/platform/page_pictures.dart';
 import 'package:wildlife_plan_tracker/core/platform/page_text_recognizer.dart';
@@ -72,8 +74,7 @@ void main() {
   ]);
 
   Future<PlanReading> scan(PlanSourceFile file, PageTextRecognizer by) async =>
-      (await reader(by)
-          .read(file, onPage: (_, _) {}, isStopped: () => false))!;
+      (await reader(by).read(file, onPage: (_, _) {}, isStopped: () => false))!;
 
   for (final as in ScannedAs.values) {
     test('QA S14-8, round 3: a scan with the scanner\'s hidden text '
@@ -142,7 +143,9 @@ void main() {
       ..setUint32(16, 30000)
       ..setUint32(20, 30000)
       ..setUint32(29, getCrc32(huge.sublist(12, 29)));
-    final photos = reader(FakePageTextRecognizer([PageTextRead(plan.first.lines)]));
+    final photos = reader(
+      FakePageTextRecognizer([PageTextRead(plan.first.lines)]),
+    );
     for (final (name, bytes, problem) in [
       ('empty.jpg', Uint8List(0), PlanPageProblem.failed),
       ('cut.png', whole.sublist(0, 30), PlanPageProblem.failed),
@@ -155,6 +158,64 @@ void main() {
       );
       expect(page!.problem, problem, reason: name);
     }
+  });
+
+  // A phone held flat over a page can store the wrong turn, and a scanner
+  // can be fed a page the wrong way. The words are as the recognizer gave
+  // them upright, at the turned places; it hasn't been tried on such a page.
+  test('QA S14-8 D14-5 (as built), round 3: a page of the plan that is '
+      "upside down is said not to be TPWD's plan form", () async {
+    final page = plan.first;
+    final upright = await scanPicture(page, fonts);
+    expect(
+      readScannedPage(planForm, scanFormRows, upright, page.lines).problem,
+      isNull,
+    );
+    Point<int> turn(Point<int> at) =>
+        Point(upright.width - 1 - at.x, upright.height - 1 - at.y);
+    final pixels = Uint32List.sublistView(upright.bgra);
+    final reading = readPhotographedPlan(
+      planForm,
+      [
+        (
+          name: 'IMG_1.jpg',
+          page: readScannedPage(
+            planForm,
+            scanFormRows,
+            PagePicture(
+              width: upright.width,
+              height: upright.height,
+              bgra: Uint8List.sublistView(
+                Uint32List.fromList(pixels.reversed.toList()),
+              ),
+            ),
+            [
+              for (final line in page.lines)
+                PageLine(
+                  text: line.text,
+                  corners: [for (final at in line.corners) turn(at)],
+                  confidence: line.confidence,
+                  words: [
+                    for (final word in line.words)
+                      PageWord(
+                        text: word.text,
+                        corners: [for (final at in word.corners) turn(at)],
+                        confidence: word.confidence,
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ],
+      lists: planLists,
+      today: DateTime(2026, 12, 24),
+    );
+    expect(
+      readingLine(reading),
+      "This isn't TPWD's plan form, so the app can't read it. It's kept with "
+      'your plan.',
+    );
   });
 }
 

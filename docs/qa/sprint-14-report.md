@@ -100,3 +100,57 @@ CI's (run 51465683700, unfinished when this was written). "(as built)" tests: no
 - **Not tested:** a PDF from a real copier or scanning app; hidden words over outlines instead of pictures.
 
 Also in v0.10.1: "etc." alone and answers that start with "call" or "ask" start unticked (`plan_ticks_test`).
+
+## Round 3: scans, S14-7 to S14-9 (2026-12-24, commit 957467e, for v0.11.0)
+
+Two QA agents; the first was stopped before it reported, and its tests are built on here.
+**S14-7: Done. S14-8: Done, with two minor defects open. S14-9: Failed QA (D14-7, one line of the release notes).**
+
+| Story | Checked | Evidence | Result |
+| --- | --- | --- | --- |
+| S14-7 | ML Kit reads a page on Android | CI run 51480020458, emulator | PASS |
+| S14-7 | Scanned, empty, cut, locked and enormous files, and a PDF of 40 pages: read, or refused with a true line | `scan_reader_qa_test`, 7 tests | PASS |
+| S14-7 | A photo with an EXIF turn is read as an upright one | By hand, real picture code on the host: pages 2 and 4 as JPEGs with orientations 1, 3, 6 and 8, at 3.7 and 11.6 megapixels; all 16 gave the upright page's number of answers. Kept test: `page_pictures_test`, orientation 6 | PASS |
+| S14-7 | Google's notice (D14-4) over the button: one scan, one photo, ten photos, "Read 1 more photo" | `file_reading_qa_test`: at 393 dp, and at 320 dp with 2.0x text, all of it is on the screen with the button; pictures `s14-shots/qa-scan-*` | PASS |
+| S14-8 | The bar, on 30 pages the reader hadn't seen | Same CI run, right / can't tell / wrong: boxes 913/2/0, one-line values 159/9/1; both blurred pages refused | PASS |
+| S14-8 | Photos in any order, twice, unclear, of another form; removed, replaced and added in mid-read; beside a Word file; only what is ticked is used | `file_reading_qa_test` | PASS |
+| S14-9 | The card and About against the code and the figures | Read; button names, rows and limits match | PASS |
+| S14-9 | The release notes | Read, claim by claim | FAIL, D14-7 |
+
+### Defects
+- **D14-4** (S14-7, major; found in this round, **fixed in 957467e**). Steps: attach a scan or a photo and tap
+  "Read this scan". Expected: Google's usage statistics are mentioned first. Actual: only on the opened card.
+- **D14-5** (S14-8, minor). A page that is upside down or sideways in its picture, with no EXIF turn, gets a wrong
+  reason. A phone held flat over a page, or a page fed the wrong way, can do this. Steps: read page 1 upside down.
+  Expected: read, or "turn it the right way up". Actual: "This isn't TPWD's plan form, so the app can't read it."
+  Of 52 recorded pages turned by hand, upside down: 20 said that, 25 said to retake it in good light, 7 said the
+  answers couldn't be read. Sideways, 77 of 104 were read, 58 of them with fewer answers. No box came out wrong.
+  This assumes ML Kit gives turned words as it gives upright ones, which wasn't tried. Test: "(as built)" in
+  `scan_reader_qa_test`.
+- **D14-6** (S14-8, minor). At 320 dp and 2.0x text, tapping "Read these 10 photos" or "Read 1 more photo" seems to
+  do nothing. Expected: the progress and Stop in view. Actual: the card shrinks to above the view, and only the
+  files show until one scrolls up. A single scan or photo is fine, as is 393 dp up to 2.0x. The notice made the card
+  taller. Test: "(as built)" in `file_reading_qa_test`.
+- **D14-7** (S14-9, major: a privacy claim). The release notes say "Your plan is read on your phone and is never sent
+  anywhere." Steps: use answers from a plan on a phone with Android's backup on. Actual: the answers are in the
+  database, which Android backs up to the person's Google account (`data_extraction_rules.xml`, O4). The attached
+  file isn't backed up. Say instead: "Your plan is read on your phone. Reading it sends your plan to no one."
+
+**Not shown, so better reworded:** "about 10 seconds a page". The emulator took 5 to 10 seconds in ML Kit alone; no
+phone was timed. "Usually a few seconds a page" isn't measured either; "It can take a minute or two" is safer.
+
+### What would confuse a landowner (no defect)
+- "Or take photos of the pages": the app has no camera here. "Choose page photos" opens the file picker, so the
+  photos have to be taken first, and a retake is File options, Replace. Nothing says so.
+- With a scan or photos attached and not read, the big button is Next. "Read this scan" is a small link, so it is easy
+  to go on with nothing read.
+- One photo is called "A scan", and its button says "Read this scan".
+- Stop on a scanned PDF drops the pages already read; on photos it keeps them.
+
+### Runs
+`file_reading_qa_test` (17), `scan_reader_qa_test` (8) and `page_pictures_test` (8) pass; `flutter analyze` and
+`dart format` are clean. The full suite is CI's (run 51495595901, unfinished when this was written). "(as built)":
+D14-5, D14-6, both open.
+
+**Not tested:** paper from a real scanner or camera, creased or curved pages, handwriting, ML Kit on a phone or on a
+turned page, how long a page takes on a phone, and a PDF saved by Word itself (Q305).

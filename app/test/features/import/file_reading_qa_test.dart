@@ -2,8 +2,11 @@
 // Attach step (features/import/file_reading.dart), with what ML Kit read on
 // the emulator. Every answer is invented.
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -79,6 +82,14 @@ void main() {
   late final ScannedPlanPage tilted3;
 
   setUpAll(() async {
+    // The test font's letters are square, so far wider than a phone's.
+    final phone = FontLoader('Roboto');
+    for (final face in ['Regular', 'Bold']) {
+      final bytes = File('assets/fonts/LiberationSans-$face.ttf')
+          .readAsBytesSync();
+      phone.addFont(Future.value(ByteData.sublistView(bytes)));
+    }
+    await phone.load();
     final fonts = PlanPageFonts.fromFiles();
     for (var n = 1; n <= 10; n++) {
       plan.add(await readRecording(scanRecording(tunedSeed, n), fonts));
@@ -111,8 +122,9 @@ void main() {
       importStep: Value(1),
     ),
     List<PracticeFields> practices = const [],
+    Size screen = const Size(800, 9000),
   }) async {
-    tester.view.physicalSize = const Size(800, 9000);
+    tester.view.physicalSize = screen;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     app = TestApp();
@@ -377,6 +389,90 @@ void main() {
       expect(recognizer.asked, 1);
     });
   }
+
+  for (final (screen, textScale) in [
+    (const Size(393, 851), 1.0),
+    (const Size(320, 640), 2.0),
+  ]) {
+    for (final (what, files, label) in [
+      ('one scan', ['Plan.pdf'], 'Read this scan'),
+      ('one photo', ['IMG_1.jpg'], 'Read this scan'),
+      (
+        'ten photos',
+        [for (var n = 1; n <= 10; n++) 'IMG_$n.jpg'],
+        'Read these 10 photos',
+      ),
+      ('a photo added', ['IMG_1.jpg', 'IMG_2.jpg'], 'Read 1 more photo'),
+    ]) {
+      testWidgets('QA S14-7 D14-4, round 3: at ${screen.width.toInt()} dp and '
+          '${textScale}x text, with $what, the whole notice and "$label" are '
+          'on the screen together', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await open(tester, files, plan, screen: screen);
+        if (label == 'Read 1 more photo') {
+          await tapVisible(tester, find.text('Read these 2 photos'));
+          await next(tester);
+          await tester.drag(
+            find.byType(Scrollable).first,
+            const Offset(0, 9000),
+          );
+          await tester.pumpAndSettle();
+          await tapVisible(tester, find.text('Stop'));
+          await next(tester);
+        }
+        final button = find.widgetWithText(TextButton, label);
+        // From the top, down until the button is just in.
+        final list = find.byType(Scrollable).first;
+        await tester.drag(list, const Offset(0, 9000));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(button, 40, scrollable: list);
+        await Scrollable.ensureVisible(tester.element(button), alignment: 1);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final notice = tester.getRect(find.text(_notice));
+        final read = tester.getRect(button);
+        final view = tester.getRect(list);
+        expect(notice.bottom, lessThanOrEqualTo(read.top));
+        expect(notice.top, greaterThanOrEqualTo(view.top));
+        expect(read.bottom, lessThanOrEqualTo(view.bottom + 0.01));
+        for (final place in [notice, read]) {
+          expect(place.left, greaterThanOrEqualTo(0));
+          expect(place.right, lessThanOrEqualTo(screen.width));
+        }
+        expect(read.height, greaterThanOrEqualTo(48));
+        final asked = recognizer.asked;
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(recognizer.asked, asked + 1);
+      });
+    }
+  }
+
+  testWidgets('QA S14-8 D14-6 (as built): at 320 dp and 2.0x text, tapping '
+      '"Read these 10 photos" leaves "Reading photo 1 of 10…" and Stop above '
+      'what is in view', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(
+      tester,
+      [for (var n = 1; n <= 10; n++) 'IMG_$n.jpg'],
+      plan,
+      screen: const Size(320, 640),
+    );
+    final button = find.widgetWithText(TextButton, 'Read these 10 photos');
+    // No further than the button needs.
+    await Scrollable.ensureVisible(tester.element(button), alignment: 1);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(recognizer.asked, 1);
+    expect(find.text('Stop').hitTestable(), findsNothing);
+    expect(find.text('IMG_1.jpg').hitTestable(), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 9000));
+    await tester.pumpAndSettle();
+    expect(find.text('Stop').hitTestable(), findsOneWidget);
+  });
 }
 
 final class _AnyPdf extends FakePdfPages {
