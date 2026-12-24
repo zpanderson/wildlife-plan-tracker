@@ -400,10 +400,10 @@ void main() {
     });
   });
 
-  group('S14-8: an emulator test that never started runs once more', () {
+  group('S14-8: an emulator test that never started runs again', () {
     /// The exit code and how often a command ran that prints [says] and
-    /// fails, but for a second run.
-    Future<(int, int)> tried(String says) async {
+    /// fails [failing] times before it works.
+    Future<(int, int)> tried(String says, {int failing = 1}) async {
       final dir = Directory.systemTemp.createTempSync('retry_start');
       addTearDown(() => dir.deleteSync(recursive: true));
       final runs = File('${dir.path}/runs');
@@ -413,10 +413,11 @@ void main() {
           '../tool/ci/retry_start.sh',
           'bash',
           '-c',
-          'echo run >> "\$0"; [ \$(wc -l < "\$0") -gt 1 ] && exit 0; '
+          'echo run >> "\$0"; [ \$(wc -l < "\$0") -gt \$2 ] && exit 0; '
               'echo "\$1"; exit 1',
           runs.path,
           says,
+          '$failing',
         ],
         environment: {'RETRY_WAIT': '0'},
       );
@@ -433,6 +434,11 @@ void main() {
         ]) {
           expect(await tried('  Failed to load "/a_test.dart": $lost'), (0, 2));
         }
+        const lost =
+            '  Failed to load "/a_test.dart": Failed to start Dart '
+            'Development Service';
+        expect(await tried(lost, failing: 2), (0, 3));
+        expect(await tried(lost, failing: 9), (1, 3));
         expect(await tried('00:04 +0 -1: Some tests failed.'), (1, 1));
         expect(await tried('  Failed to load "/a_test.dart": no such'), (1, 1));
       },

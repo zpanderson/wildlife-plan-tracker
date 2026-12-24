@@ -372,8 +372,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # Boots the emulator, installs the test's APK and runs the test, once
-      # more only if it never started (tool/ci/retry_start.sh). It takes 3
+      # Boots the emulator, installs the test's APK and runs the test, again
+      # only if it never started (tool/ci/retry_start.sh). It takes 3
       # minutes; the limit leaves time for the steps after it.
       - name: Build a report on the emulator
         timeout-minutes: 12
@@ -394,7 +394,7 @@ jobs:
         run: flutter build apk --debug --target=integration_test/text_recognition_test.dart
 
       # S14-8's scans are most of it: 30 pages at 7 to 12 s, and it
-      # starts none after 8 minutes. A start that failed takes 2 more.
+      # starts none after 8 minutes. Each start that failed takes 1 more.
       - name: Recognize a drawn page on the emulator
         if: success() || failure()
         timeout-minutes: 14
