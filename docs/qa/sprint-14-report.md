@@ -154,3 +154,27 @@ D14-5, D14-6, both open.
 
 **Not tested:** paper from a real scanner or camera, creased or curved pages, handwriting, ML Kit on a phone or on a
 turned page, how long a page takes on a phone, and a PDF saved by Word itself (Q305).
+
+## Round 4: round 3's fixes retested (2026-12-24, commit 33db382)
+
+**S14-7, S14-8 and S14-9: Done. D14-5, D14-6 and D14-7 are fixed. One new minor defect, D14-8.**
+
+- **D14-5: fixed.** Page 1 turned a quarter, a half and three quarters gives the upright page's answers
+  (`scan_reader_qa_test`), and so do three other recorded pages (`plan_scan_answers_test`). CI run 51501708780, real ML Kit on
+  four unseen turned pages: boxes 180 right, 1 can't tell, 0 wrong; one-line values 21 right, 2 can't tell, 2 wrong.
+- **D14-6: fixed.** At 320 dp, with 1.0x and 2.0x text, the page being read and Stop come into view from either
+  button (`file_reading_qa_test`).
+- **D14-7: fixed.** The notes say that reading sends the plan to no one, and that Android's backup includes the
+  answers used. Both match the code. No wrong claim in the other changed lines.
+- **The main button**, in Import plan and Edit plan (`file_reading_qa_test`, two tests named "round 4"): a scan with
+  photos, one photo read and one not, after Stop, a review, Next and Back, and a file replaced. It was right each
+  time, and the whole Google notice was right above every button that reads.
+- **D14-8** (S14-8, minor, new with D14-5's fix). A page that isn't the form, with words in two directions, is said
+  to be turned. Steps: scan a plan with a map attached whose names run along roads and fences. Expected: "Page 11
+  doesn't look like TPWD's plan form, so it wasn't read." Actual: "Page 11 looks turned. Turn it the right way up and
+  add it again.", which can't help. A developer test pins this for few words on purpose. Seen with invented words, not a real map. Test: "(as built)" in
+  `scan_reader_qa_test`.
+
+Ran: 130 focused tests in five files, all passed; `flutter analyze` clean. The full suite is CI's (run 51505643192,
+unfinished when this was written). "(as built)": D14-8, open. Not tested: as in round 3, but for turned pages, which
+the emulator has now read.

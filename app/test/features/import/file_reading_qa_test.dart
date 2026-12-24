@@ -32,6 +32,7 @@ import 'package:wildlife_plan_tracker/features/import/plan_reading_screen.dart';
 import '../../support/page_text_fakes.dart';
 import '../../support/pdf_page_fakes.dart';
 import '../../support/plan_answer_fixtures.dart';
+import '../../support/plan_edit_helpers.dart' show openEditWizard;
 import '../../support/plan_pages/plan_page_layout.dart';
 import '../../support/plan_pages/scan_fixtures.dart';
 import '../../support/plan_word_files.dart';
@@ -123,6 +124,7 @@ void main() {
     ),
     List<PracticeFields> practices = const [],
     Size screen = const Size(800, 9000),
+    bool saved = false,
   }) async {
     tester.view.physicalSize = screen;
     tester.view.devicePixelRatio = 1;
@@ -138,6 +140,7 @@ void main() {
     await app.importService.attachFiles(draft.id, [
       for (final name in files) pickedFile(name),
     ]);
+    if (saved) await app.plans.activateDraft(draft.id);
     recognizer = _Recognizer();
     final pictures = FakePagePictures();
     final wordBytes = word == null ? null : filledPlanDocx(word);
@@ -168,7 +171,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tapVisible(tester, find.text('Continue'));
+    if (saved) {
+      await openEditWizard(tester);
+    } else {
+      await tapVisible(tester, find.text('Continue'));
+    }
   }
 
   Future<void> next(WidgetTester tester, [int count = 1]) async {
@@ -511,6 +518,124 @@ void main() {
       });
     }
   }
+
+  /// The step's main button is [main], every button in [reads] is there, no
+  /// other reads anything, and each has the whole notice right above it.
+  void expectStep(WidgetTester tester, String main, List<String> reads) {
+    expect(find.widgetWithText(FilledButton, main), findsOneWidget);
+    final buttons = find.ancestor(
+      of: find.textContaining(RegExp('^Read (th|[0-9])')),
+      matching: find.bySubtype<ButtonStyleButton>(),
+    );
+    expect([
+      for (final button in tester.widgetList<ButtonStyleButton>(buttons))
+        (button.child! as Text).data,
+    ], unorderedEquals(reads));
+    final notices = [
+      for (final notice in find.text(_notice).evaluate())
+        tester.getRect(find.byElementPredicate((e) => e == notice)),
+    ];
+    for (final button in buttons.evaluate()) {
+      final place = tester.getRect(find.byElementPredicate((e) => e == button));
+      expect(
+        notices.where(
+          (notice) =>
+              notice.bottom <= place.top && place.top - notice.bottom < 24,
+        ),
+        hasLength(1),
+        reason: '$main, $reads: $place, $notices',
+      );
+    }
+  }
+
+  testWidgets('QA S14-8, round 4: a scan and photos in Import plan: the main '
+      'button after Stop, a review, Next and Back, with the notice over every '
+      'button that reads', (tester) async {
+    await open(
+      tester,
+      ['Plan.pdf', 'IMG_1.jpg', 'IMG_2.jpg'],
+      [...plan, ...plan],
+    );
+    const photos = 'Read these 2 photos';
+    expectStep(tester, 'Read this scan', ['Read this scan', photos]);
+    await tapVisible(tester, find.text('Read this scan'));
+    expectStep(tester, photos, [photos]);
+    await next(tester, 4);
+    await tapVisible(tester, find.text('Stop'));
+    await next(tester);
+    const others = 'Read the other 6 pages';
+    final review = find.textContaining(RegExp(r'^Review \d+ answers$'));
+    expect(review, findsOneWidget);
+    await tapVisible(tester, review);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expectStep(tester, photos, [others, photos]);
+
+    // One photo read and one not.
+    await tapVisible(tester, find.text(photos));
+    await next(tester);
+    await tapVisible(tester, find.text('Stop'));
+    await next(tester);
+    await tapVisible(tester, review);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expectStep(tester, 'Next', [others, 'Read 1 more photo']);
+    await tapVisible(tester, find.text('Next'));
+    await tapVisible(tester, find.text('Back'));
+    expectStep(tester, 'Next', [others, 'Read 1 more photo']);
+
+    final asked = recognizer.asked;
+    await tapVisible(tester, find.text(others));
+    await next(tester, 6);
+    expect(recognizer.asked, asked + 6);
+    expect(review, findsOneWidget);
+    expect(find.text(others), findsNothing);
+    app.picker.next = pickedFile('IMG_3.jpg');
+    await fileOption(tester, 'IMG_2.jpg', 'Replace');
+    await tapVisible(tester, review);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expectStep(tester, 'Read 1 more photo', ['Read 1 more photo']);
+  });
+
+  testWidgets('QA S14-8, round 4: a scan and photos in Edit plan: Next is the '
+      'main button until one is replaced, with the notice over every button '
+      'that reads', (tester) async {
+    await open(
+      tester,
+      ['Plan.pdf', 'IMG_1.jpg', 'IMG_2.jpg'],
+      [...plan, ...plan],
+      held: const PlanVersionsCompanion(
+        startYear: Value(2026),
+        activities: Value([Activity.census]),
+      ),
+      practices: [practiceFields('Count quail', Activity.census, target: 2)],
+      saved: true,
+    );
+    const photos = 'Read these 2 photos';
+    expectStep(tester, 'Next', ['Read this scan', photos]);
+    // A saved scan read from its link and stopped.
+    await tapVisible(tester, find.text('Read this scan'));
+    await next(tester, 9);
+    await tapVisible(tester, find.text('Stop'));
+    await next(tester);
+    await tapVisible(tester, find.textContaining(RegExp(r'^Review \d')));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expectStep(tester, 'Next', ['Read the other page', photos]);
+
+    app.picker.next = pickedFile('IMG_3.jpg');
+    await fileOption(tester, 'IMG_2.jpg', 'Replace');
+    expectStep(tester, photos, ['Read the other page', photos]);
+    await tapVisible(tester, find.text('Next'));
+    await tapVisible(tester, find.text('Back'));
+    expectStep(tester, 'Next', ['Read the other page', photos]);
+
+    app.picker.next = pickedFile('New.pdf');
+    await fileOption(tester, 'Plan.pdf', 'Replace');
+    expectStep(tester, 'Read this scan', ['Read this scan', photos]);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 final class _AnyPdf extends FakePdfPages {

@@ -3,6 +3,7 @@
 // fake: it gives what ML Kit read on the emulator. Every answer is invented.
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' show Point;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -191,6 +192,46 @@ void main() {
     for (final quarters in [1, 2, 3]) {
       expect(said(quarters).answered, answered, reason: '$quarters');
     }
+  });
+
+  // A plan often has a map attached, whose names run along roads and fences.
+  test('QA S14-8 D14-8 (as built), round 4: a map with words in two '
+      'directions is said to look turned', () async {
+    PageLine words(String text, int x, int y, {bool isDown = false}) {
+      final long = text.length * 14;
+      final corners = isDown
+          ? [
+              Point(x, y),
+              Point(x, y + long),
+              Point(x - 28, y + long),
+              Point(x - 28, y),
+            ]
+          : [
+              Point(x, y),
+              Point(x + long, y),
+              Point(x + long, y + 28),
+              Point(x, y + 28),
+            ];
+      return PageLine(
+        text: text,
+        corners: corners,
+        confidence: 0.9,
+        words: [PageWord(text: text, corners: corners, confidence: 0.9)],
+      );
+    }
+
+    final page = readScannedPage(
+      planForm,
+      scanFormRows,
+      await scanPicture(plan.first, fonts),
+      [
+        words('Creek', 200, 200),
+        words('Pasture', 300, 500),
+        words('Highway', 900, 500, isDown: true),
+        words('Fence', 1200, 700, isDown: true),
+      ],
+    );
+    expect(page.problem, PlanPageProblem.turned);
   });
 }
 

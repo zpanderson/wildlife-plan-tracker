@@ -20,8 +20,8 @@ files are fetched by `tool/forms/fetch_forms.py` and never committed.
 | S14-5 Test pages drawn from the data file | M | §6.7 | Dev 6 | S14-1 | Done |
 | S14-6 PDF text by place | L | §6.5; D100 | Dev 8 | S14-3, S14-5 | Done |
 | S14-7 Page pictures and the text recognizer | M | §6.6, 6.7; D98, O96 | Dev 6 | none (its notice is S14-4's) | Done |
-| S14-8 Reading a scan | L | §6.6; D101 | Dev 6 | S14-6, S14-7 | Ready for QA (D14-5, D14-6 fixed) |
-| S14-9 What works, from the measurements | S | §2, 6.8 | Main session | all | Failed QA (D14-7) |
+| S14-8 Reading a scan | L | §6.6; D101 | Dev 6 | S14-6, S14-7 | Done (D14-8 open, minor) |
+| S14-9 What works, from the measurements | S | §2, 6.8 | Main session | all | Done |
 | S14-10 A note when the map has fewer than last year's answer | S | D13-1; NFR-15 | Main session | none | Done |
 
 S14-1 to S14-4 are the Word path and can ship alone. If S14-8 misses its bar,
