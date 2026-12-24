@@ -87,7 +87,9 @@ filled button is **Review 41 answers** (the first such file's), with **Next** as
 text button. Next, while a scan or photo hasn't been read, stopped or gone on
 without, it is **Read this scan**, **Read this photo** or **Read these 10
 photos**, under the Google notice. With large text on a small screen that button
-and the notice stay under the file. Otherwise Next is the filled button.
+and the notice stay under the file. Otherwise Next is the filled button. In **Edit
+plan**, scans and photos the saved plan has already leave Next filled, with their
+read button under them.
 
 **The screen, "From your plan".** First, never folded, **Couldn't be read**: "The app
 couldn't tell where these belong. Check that part of your plan and enter them

@@ -9,6 +9,7 @@ import '../../core/data/mappers.dart';
 import '../../core/data/plan_import_service.dart';
 import '../../core/data/plan_reading_service.dart';
 import '../../core/data/providers.dart';
+import '../../core/data/watch_providers.dart';
 import '../../core/domain/plan_document.dart';
 import '../../core/domain/plan_reading/plan_reading_texts.dart';
 import '../../core/platform/plan_file_picker.dart';
@@ -302,14 +303,25 @@ class _AttachStepState extends ConsumerState<AttachStep> {
   ///
   /// It opens the first file whose answers nobody has looked at (S14-4), or
   /// else reads the first scan that nobody has read, stopped or gone on
-  /// without, so that going on without them is a choice.
+  /// without, so that going on without them is a choice. Files the saved
+  /// plan has already wait for nothing: someone who edits it needn't read
+  /// them again.
   _Waiting? _waiting() {
     final photos = ref.watch(photoPagesProvider(_draftId));
     final passed = ref.watch(scansPassedProvider(_draftId));
+    final savedPlan = widget.draft.basedOnVersionId;
+    final saved = {
+      if (savedPlan != null)
+        for (final document
+            in ref.watch(planDocumentsProvider(savedPlan)).value ??
+                const <Document>[])
+          planFileRef(document),
+    };
     _Waiting? unread;
     for (final source in ref.watch(planSourcesProvider(_draftId))) {
       final offer = scanOffer(ref, _draftId, source);
-      if (offer != null && !passed.containsAll(offer.unread)) {
+      if (offer != null &&
+          !offer.unread.every((f) => passed.contains(f) || saved.contains(f))) {
         unread ??= (source: source, offer: offer);
         continue;
       }

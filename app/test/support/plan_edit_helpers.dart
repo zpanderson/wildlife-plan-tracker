@@ -180,10 +180,11 @@ Future<void> openEditWizard(WidgetTester tester) async {
 /// The step heading on screen, e.g. "Step 1 of 5: Plan document".
 Finder stepTitle(String heading) => find.text(heading);
 
-/// Taps the step's way forward: "Next", or "Continue without a document"
-/// on an empty step 1.
+/// Taps the step's way forward: "Next", which isn't the main button while an
+/// added scan or photo is unread, or "Continue without a document" on an
+/// empty step 1.
 Future<void> nextStep(WidgetTester tester) async {
-  final next = find.widgetWithText(FilledButton, 'Next');
+  final next = find.text('Next');
   if (next.evaluate().isNotEmpty) {
     await tapVisible(tester, next);
   } else {

@@ -300,6 +300,29 @@ void main() {
     });
 
     testWidgets(
+      'S14-8: photos the saved plan has leave "Next" as the main button; one '
+      'added in the edit makes it "Read these 3 photos"',
+      (tester) async {
+        final plan = await appWithSavedPlan(files: ['IMG_1.jpg', 'IMG_2.jpg']);
+        await pumpTall(plan.app, tester);
+        await openEditWizard(tester);
+        expect(find.widgetWithText(FilledButton, 'Next'), findsOneWidget);
+        expect(
+          find.widgetWithText(TextButton, 'Read these 2 photos'),
+          findsOneWidget,
+        );
+
+        plan.app.picker.nextFiles = [pickedFile('IMG_3.jpg')];
+        await tapVisible(tester, find.text('Add page photos'));
+        expect(
+          find.widgetWithText(FilledButton, 'Read these 3 photos'),
+          findsOneWidget,
+        );
+        expect(find.widgetWithText(TextButton, 'Next'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
       'S02-13 AC4: county with its district, total and wildlife acres, and ecoregion are saved to the property and show in Edit property',
       (tester) async {
         final plan = await appWithSavedPlan();
