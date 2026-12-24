@@ -102,7 +102,7 @@ String photoProblemText(PlanPageProblem problem) => switch (problem) {
   PlanPageProblem.unclear =>
     'Too unclear to read. Replace it with a new photo.',
   PlanPageProblem.notTheForm => "Not a page of TPWD's plan form",
-  PlanPageProblem.failed => "Couldn't be read",
+  PlanPageProblem.unsure || PlanPageProblem.failed => "Couldn't be read",
 };
 
 /// The button under a plan form that was read.
@@ -158,6 +158,13 @@ List<String> pagesNotReadTexts(List<PlanPageNotRead> pages) {
       (pages, one) =>
           "$pages ${one ? "doesn't" : "don't"} look like TPWD's plan form, so "
           "${one ? "it wasn't" : "they weren't"} read.",
+    ),
+    ?about(
+      PlanPageProblem.unsure,
+      (pages, one) =>
+          "$pages couldn't be read. If ${one ? "it's a page" : "they're pages"} "
+          "of TPWD's plan form, retake ${one ? 'it' : 'them'} flat, in good "
+          'light, filling the frame.',
     ),
     ?about(PlanPageProblem.failed, (pages, one) => "$pages couldn't be read."),
   ];

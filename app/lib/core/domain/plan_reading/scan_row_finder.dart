@@ -131,6 +131,10 @@ int _mostWrong(String label) => label.length <= ScanLimits.exactLetters
 /// It comes from how far apart the wording's ends are across the whole page,
 /// not from its widths: a recognized word is about a point narrower than its
 /// letters, which would make the page 1% too large.
+///
+/// A tick pulls the labels after it a few points, but most stay where they
+/// are, and the middle of many is one that did. Some of the form's pages have
+/// long wording only after boxes.
 ({double scale, double across})? scanScale(
   ScanFormRows form,
   List<PageLine> lines,
@@ -140,10 +144,7 @@ int _mostWrong(String label) => label.length <= ScanLimits.exactLetters
   for (final (r, row) in form.rows.indexed) {
     for (final (i, anchor) in row.anchors.indexed) {
       final label = form.wordings[r][i];
-      if (label.length < ScanLimits.scaleLetters ||
-          !form.isOnce(label) ||
-          // A tick pulls the labels after it.
-          row.boxes.any((box) => box.place!.left < anchor.place.left)) {
+      if (label.length < ScanLimits.scaleLetters || !form.isOnce(label)) {
         continue;
       }
       for (final (l, wording) in wordings.indexed) {
@@ -175,6 +176,18 @@ int _mostWrong(String label) => label.length <= ScanLimits.exactLetters
     scale: scale,
     across: _median([for (final end in ends) end.onForm - end.here * scale]),
   );
+}
+
+/// How many of the form's long labels are on [lines], wherever they are.
+int longLabelsOn(ScanFormRows form, List<PageLine> lines) {
+  final texts = [for (final line in lines) _Wording(line).text];
+  return [
+    for (final label in form.wordings.expand((row) => row))
+      if (label.length >= ScanLimits.scaleLetters &&
+          form.isOnce(label) &&
+          texts.any((text) => isLikeWording(label, text)))
+        label,
+  ].length;
 }
 
 _Like? _best(List<_Like> places) =>

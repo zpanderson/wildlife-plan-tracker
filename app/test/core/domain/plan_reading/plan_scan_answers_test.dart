@@ -1,6 +1,7 @@
 // The scan reader on what ML Kit read on drawn pages (S14-8; plan-reading
-// design 6.6 and section 9's bar). Its figures are printed: seed 801's pages
-// are the ones its numbers were set on, and seed 802's only checked them.
+// design 6.6 and section 9's bar). Its figures are printed; which seed is which
+// is in scan_fixtures.dart.
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -12,9 +13,13 @@ import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_reading_text
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_scan_answers.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_ticks.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/scan_boxes.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_reading/scan_page_words.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/scan_row_finder.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/scanned_page.dart';
+import 'package:wildlife_plan_tracker/core/report/pdf/pdf_report_renderer.dart';
 
+import '../../../support/forms/form_render_job.dart';
+import '../../../support/pdfium_words.dart';
 import '../../../support/plan_answer_fixtures.dart';
 import '../../../support/plan_pages/plan_page_layout.dart';
 import '../../../support/plan_pages/scan_figures.dart';
@@ -41,6 +46,26 @@ PageLine _typed(String text, int left, int top) {
           confidence: 0.9,
         ),
     ],
+  );
+}
+
+/// [text] as recognized on a page at 200 dots an inch, from [x] and over
+/// [baseline] in points.
+PageLine _word(String text, double x, double baseline) {
+  Point<int> at(double x, double y) =>
+      Point((x * 200 / 72).round(), (y * 200 / 72).round());
+  final right = x + text.length * 5;
+  final corners = [
+    at(x, baseline - 8.9),
+    at(right, baseline - 8.9),
+    at(right, baseline + 1.7),
+    at(x, baseline + 1.7),
+  ];
+  return PageLine(
+    text: text,
+    corners: corners,
+    confidence: 0.9,
+    words: [PageWord(text: text, corners: corners, confidence: 0.9)],
   );
 }
 
@@ -77,8 +102,7 @@ void main() {
     // The report quotes these.
     // ignore: avoid_print
     print(
-      'S14-8, seed $seed (${seed == tunedSeed ? 'tuned' : 'checked'}), '
-      '$name, $pages pages: $sum'
+      'S14-8, seed $seed, $name, $pages pages: $sum'
       '${[for (final wrong in sum.wrong) '\n  wrong: ${wrong.replaceAll('\n', ' / ')}'].join()}',
     );
     return sum;
@@ -87,7 +111,7 @@ void main() {
   bool isTilted(ScanPage page) =>
       page.tilt != 0 && page.shade == 0 && page.blur == 0;
 
-  for (final seed in [tunedSeed, checkedSeed]) {
+  for (final seed in [tunedSeed, checkedSeed, ...emulatorSeeds]) {
     test('S14-8 bar: on flat pages no box is wrong, at most 5% can\'t be '
         'told, and 80% of one-line values are exact (seed $seed)', () {
       final flat = figures(seed, 'flat', (page) => page.isFlat);
@@ -170,6 +194,29 @@ void main() {
         ),
       );
       expect(ticked, isTrue, reason: '$practice');
+    }
+  });
+
+  test('S14-8: any part of a page says how large the page is', () {
+    // On some pages every long label is after a box, whose tick pulls it.
+    for (final recording in scanRecordings.where((r) => r.page.isFlat)) {
+      final lines = scanLines(
+        recording.lines,
+        ScanFrame(turn: 0, scale: 72 / 200),
+        1,
+      );
+      final part = (lines.length * 0.4).round();
+      for (var first = 0; first + part <= lines.length; first += 7) {
+        final size = scanScale(
+          scanFormRows,
+          lines.sublist(first, first + part),
+        );
+        expect(
+          size?.scale,
+          closeTo(1, 0.02),
+          reason: '${recording.page} from line $first',
+        );
+      }
     }
   });
 
@@ -377,6 +424,61 @@ void main() {
         final page = readScannedPage(planForm, scanFormRows, picture, lines);
         expect(page.problem, PlanPageProblem.notTheForm);
       }
+    });
+
+    test('S14-8: a page with some of the form\'s wording that can\'t be '
+        'placed isn\'t called another form', () {
+      PlanPageProblem? withLabels(int count) => readScannedPage(
+        planForm,
+        scanFormRows,
+        picture,
+        typed([
+          for (var i = 0; i < 8; i++)
+            'Dear neighbor, the invented fence by the creek needs mending',
+          ...const [
+            'Prescribed control of vegetation',
+            'Riparian management and enhancement',
+            'Habitat Protection for species of concern',
+          ].take(count),
+        ]),
+      ).problem;
+      expect(withLabels(1), PlanPageProblem.notTheForm);
+      expect(withLabels(3), PlanPageProblem.unsure);
+    });
+
+    test('S14-8: no page of TPWD\'s annual report is read, though most have '
+        'the plan form\'s wording', () async {
+      final folder = Directory.systemTemp.createTempSync('pwd888');
+      addTearDown(() => folder.deleteSync(recursive: true));
+      final path = '${folder.path}/pwd888.pdf';
+      await const PdfReportRenderer().render(
+        formRenderJob({'pwd888.part1.owner_name': 'Pat Example'}),
+        path,
+      );
+      final pages = pdfiumWords(path);
+      expect(pages, hasLength(9));
+      PlanPageProblem? problem(
+        PdfiumPage page, {
+        String number = '888',
+        bool hasFoot = true,
+      }) => readScannedPage(planForm, scanFormRows, picture, [
+        for (final word in page.words)
+          if (hasFoot || word.y < 725)
+            _word(word.text.replaceAll('888', number), word.x, word.y),
+      ]).problem;
+      for (final (i, page) in pages.indexed) {
+        expect(problem(page), PlanPageProblem.notTheForm, reason: '${i + 1}');
+        // Its number was read, but not which.
+        if (i > 0) {
+          expect(
+            problem(page, number: '8B8'),
+            PlanPageProblem.unsure,
+            reason: '${i + 1}',
+          );
+        }
+      }
+      // The first page has its title too.
+      expect(problem(pages.first, hasFoot: false), PlanPageProblem.notTheForm);
     });
 
     test('S14-8: TPWD\'s annual report is told by its number', () {

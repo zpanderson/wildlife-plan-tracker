@@ -2,15 +2,15 @@
 // test stops at its time limit and says what it left out.
 //
 // Their answers are ones the scan reader's numbers were neither set on nor
-// checked on. Those, seeds 801 and 802, are recorded in
+// checked on. Those, seeds 801 to 804, are recorded in
 // `test/core/domain/plan_reading/fixtures/` (scan_fixtures.dart).
 import 'scan_recording.dart';
 
 /// Answers that mostly fit their lines, on the form's own ten pages.
-const _plain = (seed: 803, filled: 0.4, wrapping: 0.2, long: false);
+const _plain = (seed: 805, filled: 0.4, wrapping: 0.2, long: false);
 
 /// Long ones, which push the form down and onto more pages.
-const _pushed = (seed: 804, filled: 0.3, wrapping: 0.4, long: true);
+const _pushed = (seed: 806, filled: 0.3, wrapping: 0.4, long: true);
 
 final scanRecordingPages = [
   // Flat: every page of the form.

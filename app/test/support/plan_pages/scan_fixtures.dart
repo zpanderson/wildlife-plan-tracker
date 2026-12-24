@@ -4,7 +4,9 @@
 //
 // Seed 801's pages are the ones the reader's numbers were set on
 // (core/domain/plan_reading/scan_limits.dart), and seed 802's only checked
-// them. They came from a run of integration_test/text_recognition_test.dart.
+// them. Seeds 803 and 804 were first read by the emulator, where 803's page 4
+// showed how the page's size has to be told. They all came from runs of
+// integration_test/text_recognition_test.dart.
 import 'dart:io';
 
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_scan_answers.dart';
@@ -19,6 +21,7 @@ import 'scan_recording.dart';
 
 const tunedSeed = 801;
 const checkedSeed = 802;
+const emulatorSeeds = [803, 804];
 
 final scanRecordings = parseScanRecordings(
   File('test/core/domain/plan_reading/fixtures/scan_recordings.txt')

@@ -65,6 +65,7 @@ const _mark = 'X';
 
 const _unclear = ScannedPlanPage(problem: PlanPageProblem.unclear);
 const _notTheForm = ScannedPlanPage(problem: PlanPageProblem.notTheForm);
+const _unsure = ScannedPlanPage(problem: PlanPageProblem.unsure);
 
 /// Reads a page of the form from its [picture] and the [lines] recognized on
 /// it.
@@ -85,8 +86,10 @@ ScannedPlanPage readScannedPage(
   if (words.length < ScanLimits.wordsOnAPage) return _notTheForm;
   // Most of the form is 11 point type, whose words are about 10.6 high.
   var frame = ScanFrame(turn: scanTurn(lines), scale: 10.6 / height);
-  final size = scanScale(formRows, scanLines(lines, frame, 1));
-  if (size == null) return _notTheForm;
+  final placed = scanLines(lines, frame, 1);
+  if (_whoseNumber(placed) case final problem?) return problem;
+  final size = scanScale(formRows, placed);
+  if (size == null) return _notPlaced(formRows, placed);
   frame = ScanFrame(
     turn: frame.turn,
     scale: frame.scale * size.scale,
@@ -94,6 +97,41 @@ ScannedPlanPage readScannedPage(
   );
   return _PageReader(form, formRows, picture, frame, lines, confidence).read();
 }
+
+/// What a page with [lines] is when it can't be placed on the form. Only one
+/// with next to none of its wording is called another's.
+ScannedPlanPage _notPlaced(
+  ScanFormRows formRows,
+  List<page_lines.PageLine> lines,
+) => longLabelsOn(formRows, lines) < ScanLimits.labelsOfForm
+    ? _notTheForm
+    : _unsure;
+
+/// The number at the foot of the form's pages, and of the pages of TPWD's
+/// annual report, most of which have the same wording otherwise.
+final _number = scanWording('PWD 885-W7000');
+final _reportNumber = scanWording('PWD 888-W7000');
+final _reportTitle = scanWording(
+  'Wildlife Management Annual Report for the Year(s)',
+);
+
+/// Why a page with [lines] isn't read, by the form's number on it: null when
+/// it is this form's, or isn't there, as on a photo without the foot.
+ScannedPlanPage? _whoseNumber(List<page_lines.PageLine> lines) {
+  final texts = lines.map(_wordingOf);
+  if (texts.any(
+    (text) => text.contains(_reportNumber) || isLikeWording(_reportTitle, text),
+  )) {
+    return _notTheForm;
+  }
+  final number = texts.where((text) => isLikeWording(_number, text));
+  return number.isEmpty || number.any((text) => text.contains('pwd885'))
+      ? null
+      : _unsure;
+}
+
+String _wordingOf(page_lines.PageLine line) =>
+    scanWording([for (final letter in line.letters) letter.text].join());
 
 double _middle(List<double> values) {
   final sorted = [...values]..sort();
@@ -122,33 +160,28 @@ final class _PageReader {
 
   late final List<ScannedRow?> found = findScannedRows(formRows, lines);
 
-  /// [lines] without the form's number and the page's, under everything
-  /// else.
+  /// [lines] without the form's number and the page's, and any speck under
+  /// them.
   static List<page_lines.PageLine> _withoutFooter(
     List<page_lines.PageLine> lines,
-  ) => isLikeWording(scanWording('PWD 885-W7000'), _foot(lines))
-      ? lines.sublist(0, lines.length - 1)
-      : lines;
-
-  static String _foot(List<page_lines.PageLine> lines) => lines.isEmpty
-      ? ''
-      : scanWording([for (final l in lines.last.letters) l.text].join());
-
-  /// The number of TPWD's annual report, whose wording is partly the same.
-  static final _otherForm = scanWording('PWD 888');
+  ) {
+    final foot = lines.lastIndexWhere(
+      (line) => isLikeWording(_number, _wordingOf(line)),
+    );
+    return foot < lines.length - 3 || foot < 0 ? lines : lines.sublist(0, foot);
+  }
 
   ScannedPlanPage read() {
-    if (_foot(_all).contains(_otherForm)) return _notTheForm;
     final rows = formRows.rows;
     final here = [
       for (var r = 0; r < rows.length; r++)
         if (found[r] != null) r,
     ];
-    if (here.isEmpty) return _notTheForm;
+    if (here.isEmpty) return _notPlaced(formRows, lines);
     final (first, last) = (here.first, here.last);
-    final share = _wordingFound(first, last);
-    if (share < ScanLimits.wordingOfOther) return _notTheForm;
-    if (share < ScanLimits.wordingFound) return _unclear;
+    if (_wordingFound(first, last) < ScanLimits.wordingFound) {
+      return _notPlaced(formRows, lines);
+    }
     final boxes = <int, BoxInk>{};
     for (final r in here) {
       _readBoxes(r, boxes);
@@ -421,7 +454,7 @@ PlanReading _readJoined(
   bool any(PlanPageProblem problem) =>
       problems.any((page) => page.problem == problem);
   return PlanReading.notRead(
-    any(PlanPageProblem.unclear)
+    any(PlanPageProblem.unclear) || any(PlanPageProblem.unsure)
         ? PlanReadOutcome.unclear
         : any(PlanPageProblem.failed) || pages == 0
         ? PlanReadOutcome.unreadable

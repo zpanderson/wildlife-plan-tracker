@@ -3,6 +3,7 @@
 // plan", "Use these", and the wizard's "From your plan". Every answer is
 // invented.
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
@@ -28,12 +29,16 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/platform/page_pictures.dart';
 import 'package:wildlife_plan_tracker/core/platform/page_text_recognizer.dart';
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
+import 'package:wildlife_plan_tracker/core/reading/pdf_plan_reader.dart';
 import 'package:wildlife_plan_tracker/core/reading/plan_reader.dart';
 import 'package:wildlife_plan_tracker/core/reading/scan_reader.dart';
 import 'package:wildlife_plan_tracker/features/import/plan_reading_screen.dart';
 
 import '../../support/page_text_fakes.dart';
-import '../../support/plan_answer_fixtures.dart' show planForm, readWord;
+import '../../support/plan_answer_fixtures.dart'
+    show planForm, planLists, readWord;
+import '../../support/plan_pages/plan_page_layout.dart';
+import '../../support/plan_pages/plan_page_pdf.dart';
 import '../../support/plan_word_files.dart';
 import '../../support/test_app.dart';
 
@@ -61,6 +66,20 @@ final class _ScannedPdfReader implements PlanReader {
   @override
   Future<PlanReading> read(PlanSourceFile file) async =>
       const PlanReading.notRead(PlanReadOutcome.scan);
+}
+
+/// Gives what the app's own reader said of each PDF: its isolate never
+/// finishes under a widget test's clock.
+final class _GivenPdfReader implements PlanReader {
+  const _GivenPdfReader(this.readings);
+
+  final Map<String, PlanReading> readings;
+
+  @override
+  bool reads(PlanSourceFile file) => readings.containsKey(file.name);
+
+  @override
+  Future<PlanReading> read(PlanSourceFile file) async => readings[file.name]!;
 }
 
 final class _PagesPdf implements PdfPages {
@@ -560,6 +579,51 @@ void main() {
       await give(tester, recognizer, 2);
       expect(recognizer.asked, 4);
       expect(find.text("TPWD's plan form: 3 answers found"), findsOneWidget);
+    });
+
+    test('S14-8: a photo that can\'t be placed isn\'t read again', () {
+      const photo = (name: 'IMG_1.jpg', key: null);
+      List<PlanFileRef> waiting(PlanPageProblem problem) =>
+          PhotoPages(pages: {photo: ScannedPlanPage(problem: problem)})
+              .waiting([photo]);
+      expect(waiting(PlanPageProblem.unsure), isEmpty);
+      expect(waiting(PlanPageProblem.failed), [photo]);
+    });
+
+    testWidgets('S14-8: a PDF from a scanner offers to be read, however it '
+        'stores its pages', (tester) async {
+      final readings = await tester.runAsync(() async {
+        final folder = Directory.systemTemp.createTempSync('scanned');
+        final pages = layOutPlan(planForm, {
+          'part1.owner_name': 'Pat Example',
+        }, PlanPageFonts.fromFiles());
+        final reader = PdfPlanReader(
+          form: () async => planForm,
+          lists: () async => planLists,
+          today: () => DateTime(2026, 12, 24),
+          text: PdfiumPdfPages(cacheFolder: () async => folder),
+        );
+        final readings = <String, PlanReading>{};
+        for (final as in ScannedAs.values) {
+          final name = '${as.name}.pdf';
+          final file = File('${folder.path}/$name')
+            ..writeAsBytesSync(await planPagesPdf(pages, scannedAs: as));
+          readings[name] = await reader.read(
+            PlanSourceFile(name: name, path: file.path),
+          );
+        }
+        folder.deleteSync(recursive: true);
+        return readings;
+      });
+      _tall(tester, height: 2400);
+      final (:app, property: _, draft: _) = await _start(
+        files: [...readings!.keys],
+      );
+      await _openWizard(tester, app, [
+        planReadersProvider.overrideWithValue([_GivenPdfReader(readings)]),
+      ]);
+      expect(find.text('A scan'), findsNWidgets(ScannedAs.values.length));
+      expect(find.text(readThis), findsNWidgets(ScannedAs.values.length));
     });
 
     testWidgets('S14-8: when the recognizer fails, it can be tried again', (

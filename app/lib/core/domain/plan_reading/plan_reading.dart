@@ -23,7 +23,8 @@ enum PlanReadOutcome {
   unreadable,
 
   /// It is a scan the person asked to read, and none of its pages was clear
-  /// enough: [PlanReading.pagesNotRead] says which.
+  /// enough, or could be placed on the form: [PlanReading.pagesNotRead] says
+  /// which.
   unclear,
 
   /// It is another kind of file than its name says, such as rich text named

@@ -2,7 +2,7 @@
 /// D101), in points on TPWD's own page unless it says otherwise.
 ///
 /// They were set on ML Kit's reading of drawn pages of one set of invented
-/// answers, and checked on another's (`test/support/plan_pages/`). No page
+/// answers, and checked on others (`test/support/plan_pages/`). No page
 /// that was printed and scanned, or photographed, had been seen.
 library;
 
@@ -15,9 +15,9 @@ abstract final class ScanLimits {
   /// page's first and last lines of it.
   static const wordingFound = 0.6;
 
-  /// With less than this share of it, the page is another form's, which can
-  /// have some of the same wording.
-  static const wordingOfOther = 0.3;
+  /// A page without that is only another form's, or none, with fewer of the
+  /// form's long labels than this. The form's own pages have 14 or more.
+  static const labelsOfForm = 3;
 
   /// The lowest middle height of the page's words, in pixels.
   static const wordPixels = 14.0;

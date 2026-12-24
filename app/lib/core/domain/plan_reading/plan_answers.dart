@@ -54,8 +54,12 @@ enum PlanPageProblem {
   /// Too blurred, too small or too dark to be sure of.
   unclear,
 
-  /// It isn't a page of the form, or can't be told to be one.
+  /// It isn't a page of the form: it has next to none of its wording, or
+  /// says which other form it is.
   notTheForm,
+
+  /// It has some of the form's wording, but not enough to place it.
+  unsure,
 
   /// It couldn't be opened, or the recognizer didn't finish.
   failed,

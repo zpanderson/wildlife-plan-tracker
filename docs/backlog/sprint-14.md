@@ -59,7 +59,9 @@ says the same.
 
 **Under each file:** "TPWD's plan form: 41 answers found" with **Review them**; "A
 scan" with **Read this scan**; "Page 3 is too unclear to read. Retake it flat, in
-good light, filling the frame."; "This isn't TPWD's plan form, so the app can't
+good light, filling the frame."; "Page 3 couldn't be read. If it's a page of
+TPWD's plan form, retake it flat, in good light, filling the frame.", when it has
+some of the form's wording but can't be placed; "This isn't TPWD's plan form, so the app can't
 read it. It's kept with your plan."; "This file couldn't be read. It may be
 damaged or need a password. It's kept with your plan."; "TPWD's plan form: its
 answers couldn't be read. It's kept with your plan." with **Review them**, when
@@ -188,11 +190,25 @@ unticked: "These words may not be an answer."
 - `mayNotAnswer`: "etc." alone, and answers that start with "call" or "ask".
 - Fixtures: `test/core/domain/plan_reading/fixtures/scan_recordings.txt` (352 KB), all 37 recorded pages without what the reader doesn't use; the pictures are drawn again by the test.
 - Changed tests: S14-4's that pinned "can't read it yet" for scans, and About's list (one more paragraph).
-- Verify: `flutter test test/core/domain/plan_reading/plan_scan_answers_test.dart test/core/reading test/features/import/plan_reading_test.dart`. CI's emulator job now reads 30 pages of seeds 803 and 804, never seen, and fails if the bar isn't held; that run is still to come.
-- Not checked: a page that was printed and scanned or photographed, creased or curved paper, handwriting, a phone (Q301). Each photo is a file of its own, so it is read and reviewed on its own. A TIFF says it can't be read. A PDF whose scanner added its own text layer goes by S14-6's rules and may be called another form.
+- Verify: `flutter test test/core/domain/plan_reading/plan_scan_answers_test.dart test/core/reading test/features/import/plan_reading_test.dart`. CI's emulator job reads 30 pages of answers the reader hasn't seen, and fails if the bar isn't held.
+- Not checked: a page that was printed and scanned or photographed, creased or curved paper, handwriting, a phone (Q301). A TIFF says it can't be read.
 
 **S14-8, page photos** (Dev 6). `joinPhotos` (`plan_scan_answers.dart`) orders photos by the rows on them and makes photos of one page one: each answer from the clearer photo that has it (the recognizer's median confidence), and "check it" where they differ in more than capitals or spaces.
 `photoPagesProvider` keeps each photo's page in memory by its stored copy, so only new photos are read, and one the phone failed at again. `planSourcesProvider` gives the step and the wizard one reading for all photos. The file lines moved from `reading_card.dart` to `file_reading.dart`.
 Verify: `plan_scan_answers_test.dart`, `scan_reader_test.dart`, `plan_reading_test.dart`; pictures `s14-shots/scan-photo*`.
 Assumed: an unclear photo stays named, even when a clear one of its page is there, until it is replaced or removed, since its page isn't known.
-Not done: the test that a PDF v0.10.1 calls a scan offers "Read this scan"; it waits for that merge.
+A PDF that v0.10.1 calls a scan offers "Read this scan" (tested on all four of `ScannedAs`).
+
+**S14-8, after the emulator's run on 803 and 804** (Dev 6). It failed the bar: 803's page 4 was called another form. The page's size came only from long labels with no box before them, since a tick pulls a label; that page has none, nor does any page of 22 rows that starts at one of 14 of the form's rows. Now every long label counts, and the middle of them is right (within 2% on slices of 40% of every flat recorded page).
+
+| Pages | Boxes, before | Boxes, after | One-line, before | One-line, after |
+| --- | --- | --- | --- | --- |
+| 801 and 802, all | as above | the same | as above | the same |
+| 803, flat | 278 / 34 / 0 | 312 / 0 / 0 | 62 / 8 / 1 | 68 / 1 / 2 |
+| 803, tilted | 119 / 34 / 0 | 153 / 0 / 0 | 25 / 8 / 0 | 31 / 1 / 1 |
+| 804, flat | 106 / 0 / 0 | the same | 15 / 0 / 0 | the same |
+| 804, tilted | 104 / 1 / 0 | the same | 16 / 2 / 1 | 17 / 1 / 1 |
+
+- A page is only called another form when it has fewer than 3 of the form's long labels (its own pages have 14 or more), or the PWD-888's number or title. Between, it "couldn't be read" (`PlanPageProblem.unsure`).
+- The PWD-888's number is now found with a speck under it, which had let its page 1 be read. **Its pages 2 to 8 have the plan form's own wording: photographed without the foot, they are read as the plan's**, every answer unticked.
+- All 67 recordings are fixtures. The emulator now reads seeds 805 and 806, which the reader hasn't been run on.
