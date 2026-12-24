@@ -22,10 +22,27 @@ enum PlanTextOrder {
   byLine,
 }
 
-/// [pages] as a PDF.
+/// How a scanner stores a page's picture in a PDF (D14-3).
+enum ScannedAs {
+  /// One picture of the whole page.
+  whole,
+
+  /// One picture inside the page's margins.
+  inMargins,
+
+  /// Strips from the top to the bottom.
+  strips,
+
+  /// Only the parts with words on them.
+  patches,
+}
+
+/// [pages] as a PDF. With [scannedAs], its words are over pictures, as a
+/// scanner's own text is.
 Future<Uint8List> planPagesPdf(
   PlanPages pages, {
   PlanTextOrder order = PlanTextOrder.byCell,
+  ScannedAs? scannedAs,
 }) {
   final document = _FixedIdDocument();
   final fonts = <FormFontFile, PdfFont>{};
@@ -39,6 +56,15 @@ Future<Uint8List> planPagesPdf(
       ..setFillColor(PdfColors.black)
       ..setStrokeColor(PdfColors.black)
       ..setLineWidth(planLineWidth);
+    for (final at in _pictures(scannedAs, marks, pages.form.width, height)) {
+      final picture = PdfImage(
+        document,
+        image: Uint8List.fromList(List.filled(4 * 4 * 4, 255)),
+        width: 4,
+        height: 4,
+      );
+      canvas.drawImage(picture, at.left, at.bottom, at.width, at.height);
+    }
     for (final mark in order == PlanTextOrder.byCell ? marks : _byLine(marks)) {
       switch (mark) {
         case PlanText(:final text, :final x, :final baseline):
@@ -65,6 +91,32 @@ Future<Uint8List> planPagesPdf(
   }
   return document.save();
 }
+
+/// Where a scanner's pictures are on a page with [marks].
+List<PdfRect> _pictures(
+  ScannedAs? as,
+  List<PlanMark> marks,
+  double width,
+  double height,
+) => switch (as) {
+  null => const [],
+  ScannedAs.whole => [PdfRect(0, 0, width, height)],
+  ScannedAs.inMargins => [
+    PdfRect(width / 20, height / 20, width * 0.9, height * 0.87),
+  ],
+  ScannedAs.strips => [
+    for (var i = 0; i < 8; i++) PdfRect(0, height * i / 8, width, height / 8),
+  ],
+  ScannedAs.patches => [
+    for (final mark in marks.whereType<PlanText>())
+      PdfRect(
+        mark.x - 5,
+        height - mark.baseline - 4,
+        mark.text.length * mark.size,
+        mark.size + 6,
+      ),
+  ],
+};
 
 /// The boxes' borders and the blanks' rules, in points.
 const planLineWidth = 0.5;

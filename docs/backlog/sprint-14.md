@@ -27,6 +27,7 @@ files are fetched by `tool/forms/fetch_forms.py` and never committed.
 S14-1 to S14-4 are the Word path and can ship alone. If S14-8 misses its bar,
 S14-7 and S14-8 stay out (§6.8). **2026-12-23 (O98):** v0.10.0 ships the Word
 and PDF path; S14-7 and S14-8 stay on `sprint-14-scan` for the next version.
+**2026-12-24:** v0.10.1 fixes D14-3 (a scanner's hidden words read as typed).
 
 ## Texts (O95: "be clear to the user what the import is useful for and which formats actually work well")
 
