@@ -12,6 +12,7 @@ import '../../core/domain/plan_document.dart';
 import '../../core/domain/plan_reading/plan_reading_texts.dart';
 import '../../core/platform/plan_file_picker.dart';
 import '../../core/widgets/plan_files.dart';
+import 'file_reading.dart';
 import 'reading_card.dart';
 import 'wizard_layout.dart';
 import '../../core/widgets/destructive.dart';
@@ -211,6 +212,19 @@ class _AttachStepState extends ConsumerState<AttachStep> {
     if (documents.isEmpty) return _empty();
     return WizardStepBody.slivers(
       slivers: [
+        if (ref.watch(planPhotosProvider(_draftId)).length > 1)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            sliver: SliverToBoxAdapter(
+              child: PagePhotosCard(
+                key: const ValueKey('page-photos'),
+                versionId: _draftId,
+                propertyId: widget.draft.propertyId,
+                mode: widget.mode,
+                onUsed: widget.onUsed,
+              ),
+            ),
+          ),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           sliver: SliverReorderableList(
@@ -256,27 +270,28 @@ class _AttachStepState extends ConsumerState<AttachStep> {
           ),
         ),
       ],
-      actions: _actions(documents),
+      actions: _actions(),
     );
   }
 
   /// "Next"; while a file has answers nobody has looked at, the main button
   /// opens the first such file's instead, with "Next" beside it, so that
   /// going on without them is a choice (S14-4).
-  List<Widget> _actions(List<Document> documents) {
+  List<Widget> _actions() {
     final next = _busy ? null : _next;
-    for (final document in documents) {
-      if (document.deletedAt != null) continue;
-      final answered =
-          ref
-              .watch(planFileReadingProvider(planFileRef(document)))
-              .value
-              ?.answered ??
-          0;
+    final photos = ref.watch(photoPagesProvider(_draftId));
+    for (final source in ref.watch(planSourcesProvider(_draftId))) {
+      final answered = source.reading.value?.answered ?? 0;
       if (answered == 0) continue;
-      if (ref.watch(planFileReviewedProvider(document.id)).value != false) {
+      // Not before the last photo is read.
+      if (photos.reading != null && isPlanPhoto(source.documents.first)) {
         continue;
       }
+      final isNew = source.documents.any(
+        (document) =>
+            ref.watch(planFileReviewedProvider(document.id)).value == false,
+      );
+      if (!isNew) continue;
       return [
         Expanded(
           child: OverflowBar(
@@ -295,7 +310,7 @@ class _AttachStepState extends ConsumerState<AttachStep> {
                     : () => reviewPlanFile(
                         context,
                         ref,
-                        document: document,
+                        documents: source.documents,
                         propertyId: widget.draft.propertyId,
                         mode: widget.mode,
                         onUsed: widget.onUsed,
@@ -366,6 +381,7 @@ class _AttachStepState extends ConsumerState<AttachStep> {
             ),
           ),
           PlanFileLine(
+            versionId: _draftId,
             document: document,
             propertyId: widget.draft.propertyId,
             mode: widget.mode,

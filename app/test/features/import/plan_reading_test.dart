@@ -18,6 +18,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repo
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_answers.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_form_rows.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_reading.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_scan_answers.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/scanned_page.dart';
@@ -286,6 +287,8 @@ void main() {
 
   group('S14-8: a scan', () {
     const readThis = 'Read this scan';
+    late TestApp opened;
+    late PlanVersion draft;
 
     /// The Attach step with [files] and a scan reader that gives [answers],
     /// each page placed as [placed] says.
@@ -295,7 +298,8 @@ void main() {
       List<String> files = const ['Page 1.jpg'],
     }) async {
       _tall(tester, height: 1600);
-      final (:app, property: _, draft: _) = await _start(files: files);
+      final (:app, property: _, draft: version) = await _start(files: files);
+      (opened, draft) = (app, version);
       final recognizer = _WaitingRecognizer();
       final pictures = FakePagePictures();
       await _openWizard(tester, app, [
@@ -415,6 +419,147 @@ void main() {
       expect(find.text(readThis), findsNothing);
       await tapVisible(tester, find.text('Next'));
       expect(field('Plan start year'), findsOneWidget);
+    });
+
+    /// Answers for the next [count] photos.
+    Future<void> give(
+      WidgetTester tester,
+      _WaitingRecognizer recognizer,
+      int count,
+    ) async {
+      for (var i = 0; i < count; i++) {
+        recognizer.answer();
+        await tester.pumpAndSettle();
+      }
+    }
+
+    List<String> named(int count) => [
+      for (var n = 1; n <= count; n++) 'IMG_$n.jpg',
+    ];
+
+    /// Photo [n] of an invented plan: one row of the form each, the first
+    /// three with an answer.
+    ScannedPlanPage pageOf(int n) {
+      if (n > 3) return ScannedPlanPage(rows: (first: 60 + n, last: 60 + n));
+      final (key, answer) = const [
+        ('part1.owner_name', 'Pat Example'),
+        ('part2.total_acreage', '500'),
+        ('part2.high_fence.yes', 'X'),
+      ][n - 1];
+      final field = planForm.fieldByKey(key)!;
+      final row = planFormRows(planForm)
+          .indexWhere((row) => row.fields.contains(field));
+      return ScannedPlanPage(
+        fields: {field.number: answer},
+        rows: (first: row, last: row),
+      );
+    }
+
+    testWidgets('S14-8: ten photos are one tap, one line and one review', (
+      tester,
+    ) async {
+      final recognizer = await open(
+        tester,
+        (n) async => pageOf(n),
+        files: named(10),
+      );
+      expect(
+        find.text('10 page photos. The app reads them together, in any order.'),
+        findsOneWidget,
+      );
+      expect(find.text(readThis), findsNothing);
+      expect(recognizer.asked, 0);
+
+      await tapVisible(tester, find.text('Read these 10 photos'));
+      expect(find.text('Reading photo 1 of 10…'), findsOneWidget);
+      expect(find.text('Stop'), findsOneWidget);
+      await give(tester, recognizer, 9);
+      expect(find.text('Reading photo 10 of 10…'), findsOneWidget);
+      expect(find.text('Not read yet'), findsNothing);
+      expect(find.textContaining('Review'), findsNothing);
+      await give(tester, recognizer, 1);
+
+      expect(find.text("TPWD's plan form: 3 answers found"), findsOneWidget);
+      expect(find.text('Review them'), findsOneWidget);
+      await tapVisible(tester, find.text('Review 3 answers'));
+      expect(find.text('Owner: Pat Example'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      // Looked at once, for all of them.
+      expect(find.text('Review 3 answers'), findsNothing);
+      expect(recognizer.asked, 10);
+    });
+
+    testWidgets('S14-8: an unclear photo is named, and after a retake only '
+        'the new one is read', (tester) async {
+      final recognizer = await open(
+        tester,
+        (n) async => n == 2 ? unclear : pageOf(n == 4 ? 2 : n),
+        files: named(3),
+      );
+      await tapVisible(tester, find.text('Read these 3 photos'));
+      await give(tester, recognizer, 3);
+      expect(
+        find.textContaining(
+          '"IMG_2.jpg" is too unclear to read. Retake it flat, in good '
+          'light, filling the frame.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Too unclear to read. Replace it with a new photo.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('more photo'), findsNothing);
+      await tapVisible(tester, find.text('Review 2 answers'));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      final documents = await opened.planDocuments.documentsFor(draft.id);
+      await opened.importService.replaceFile(
+        draft.id,
+        documents[1].id,
+        pickedFile('IMG_4.jpg'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('too unclear'), findsNothing);
+      expect(find.textContaining("1 photo isn't read yet."), findsOneWidget);
+      expect(find.text('Not read yet'), findsOneWidget);
+      await tapVisible(tester, find.text('Read 1 more photo'));
+      expect(find.text('Reading photo 1 of 1…'), findsOneWidget);
+      await give(tester, recognizer, 1);
+      expect(recognizer.asked, 4);
+      expect(find.text("TPWD's plan form: 3 answers found"), findsOneWidget);
+      // There is something new to look at.
+      expect(find.text('Review 3 answers'), findsOneWidget);
+    });
+
+    testWidgets('S14-8: stopping keeps the photos read so far, and a second '
+        'photo joins the first', (tester) async {
+      final recognizer = await open(
+        tester,
+        (n) async => pageOf(n > 2 ? n - 1 : n),
+      );
+      await tapVisible(tester, find.text(readThis));
+      await give(tester, recognizer, 1);
+      expect(find.text("TPWD's plan form: 1 answer found"), findsOneWidget);
+
+      await opened.importService.attachFiles(draft.id, [
+        pickedFile('IMG_2.jpg'),
+        pickedFile('IMG_3.jpg'),
+      ]);
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('Read 2 more photos'));
+      await tapVisible(tester, find.text('Stop'));
+      recognizer.answer();
+      await tester.pumpAndSettle();
+      expect(find.textContaining("2 photos aren't read yet."), findsOneWidget);
+      expect(find.text('Review them'), findsOneWidget);
+
+      await tapVisible(tester, find.text('Read 2 more photos'));
+      await give(tester, recognizer, 2);
+      expect(recognizer.asked, 4);
+      expect(find.text("TPWD's plan form: 3 answers found"), findsOneWidget);
     });
 
     testWidgets('S14-8: when the recognizer fails, it can be tried again', (

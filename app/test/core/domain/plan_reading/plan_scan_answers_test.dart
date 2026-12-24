@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_answers.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_form.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_reading.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_reading_texts.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_scan_answers.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_ticks.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/scan_boxes.dart';
@@ -186,7 +187,7 @@ void main() {
     final plan = reading([flat(1), flat(2), blurred, flat(4)]);
     expect(plan.outcome, PlanReadOutcome.read);
     expect(plan.pagesNotRead, [
-      (page: 3, of: 4, problem: PlanPageProblem.unclear),
+      (page: 3, of: 4, problem: PlanPageProblem.unclear, photo: null),
     ]);
     // The app can't know what was on it.
     expect([...plan.partsNotRead, ...plan.partsPartlyRead], isNotEmpty);
@@ -206,6 +207,133 @@ void main() {
       twice.loose.map((l) => l.text),
       contains('Eastern bluebird, wood duck'),
     );
+  });
+
+  group('S14-8: photos of a plan\'s pages', () {
+    PlanPhoto photo(String name, ScannedPlanPage page) =>
+        (name: name, page: page);
+    Map<int, String> fields(List<PlanPhoto> photos) => {
+      for (final answer in joinPhotos(planForm, photos).fields)
+        answer.number: answer.text,
+    };
+    List<PlanPhoto> all(Iterable<int> numbers) => [
+      for (final n in numbers) photo('$n.jpg', flat(n)),
+    ];
+
+    test('S14-8: in any order they are the same plan', () {
+      final inOrder = fields(all([for (var n = 1; n <= 10; n++) n]));
+      expect(inOrder.length, greaterThan(450));
+      expect(fields(all([7, 2, 10, 1, 5, 9, 3, 8, 6, 4])), inOrder);
+      expect(inOrder, {
+        for (final answer in joinScannedPages(planForm, [
+          for (var n = 1; n <= 10; n++) flat(n),
+        ]).fields)
+          answer.number: answer.text,
+      });
+    });
+
+    test('S14-8: a page photographed twice is there once, from the clearer '
+        'photo', () {
+      final tilted = read.entries
+          .singleWhere(
+            (e) => '${e.key.page}' == 'seed $tunedSeed page 6, tilt 4.0',
+          )
+          .value;
+      final clear = flat(6);
+      expect(clear.clarity, isNot(tilted.clarity));
+      final better = clear.clarity > tilted.clarity ? clear : tilted;
+      for (final photos in [
+        [photo('a', clear), photo('b', tilted)],
+        [photo('b', tilted), photo('a', clear)],
+      ]) {
+        final joined = joinPhotos(planForm, photos);
+        final texts = {for (final f in joined.fields) f.number: f.text};
+        expect(texts.length, joined.fields.length);
+        better.fields.forEach((number, text) {
+          if (text.isNotEmpty) expect(texts[number], text);
+        });
+        expect(joined.fields.length, greaterThanOrEqualTo(60));
+      }
+    });
+
+    ScannedPlanPage page(
+      Map<String, String> answers, {
+      double clarity = 0.9,
+      ({int first, int last}) rows = (first: 0, last: 20),
+    }) => ScannedPlanPage(
+      fields: {
+        for (final MapEntry(:key, :value) in answers.entries)
+          planForm.fieldByKey(key)!.number: value,
+      },
+      rows: rows,
+      clarity: clarity,
+    );
+
+    test('S14-8: where two photos of a page differ, the answer says to '
+        'check it, and nothing is lost', () {
+      final soft = page({
+        'part2.total_acreage': '2125',
+        'part2.high_fence.yes': 'X',
+        'part1.owner_name': 'PAT  Example',
+        'part1.tract_name': 'North',
+      }, clarity: 0.8);
+      final sharp = page({
+        'part2.total_acreage': '212.5',
+        'part2.high_fence.yes': '',
+        'part1.owner_name': 'Pat Example',
+      });
+      final plan = readPhotographedPlan(
+        planForm,
+        [photo('soft.jpg', soft), photo('sharp.jpg', sharp)],
+        lists: planLists,
+        today: DateTime(2026, 12, 24),
+      );
+      final values = {
+        for (final value in plan.values) value.target: (value.value, value.why),
+      };
+      const differ =
+          'Two photos of this page give different answers. Check it against '
+          'your plan.';
+      const picture = 'Read from a picture. Check it against your plan.';
+      expect(values[PlanField.propertyTotalAcres], ('212.5', differ));
+      // Ticked in one photo only: kept, to look at.
+      expect(values[PlanField.propertyHighFence]!.$2, differ);
+      // Only capitals and spaces differ.
+      expect(values[PlanField.ownerName], ('Pat Example', picture));
+      // Only one photo could tell.
+      expect(values[PlanField.propertyName], ('North', picture));
+    });
+
+    test('S14-8: a photo of the next page is not another of this one', () {
+      final joined = joinPhotos(planForm, [
+        photo('2', page({}, rows: (first: 20, last: 45))),
+        photo('1', page({'part1.owner_name': 'Pat Example'})),
+      ]);
+      expect(joined.disagreeing, isEmpty);
+      expect(joined.fields.single.text, 'Pat Example');
+    });
+
+    test('S14-8: a photo that wasn\'t read is named', () {
+      final plan = readPhotographedPlan(
+        planForm,
+        [
+          ...all([1, 2]),
+          photo('IMG_3.jpg', read[scanRecording(tunedSeed, 3, blur: 1)]!),
+          photo(
+            'map.jpg',
+            const ScannedPlanPage(problem: PlanPageProblem.notTheForm),
+          ),
+        ],
+        lists: planLists,
+        today: DateTime(2026, 12, 24),
+      );
+      expect(plan.outcome, PlanReadOutcome.read);
+      expect(pagesNotReadTexts(plan.pagesNotRead), [
+        '"IMG_3.jpg" is too unclear to read. Retake it flat, in good light, '
+            'filling the frame.',
+        '"map.jpg" doesn\'t look like TPWD\'s plan form, so it wasn\'t read.',
+      ]);
+    });
   });
 
   test('S14-8: why nothing was read, when no page was', () {

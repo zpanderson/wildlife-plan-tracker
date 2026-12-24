@@ -79,8 +79,31 @@ const readingFileText = 'Reading this file…';
 /// while it is, and the button that stops it.
 const readScanLabel = 'Read this scan';
 const stopReadingLabel = 'Stop';
-String readingPageText(int page, int of) =>
-    of == 1 ? 'Reading this page…' : 'Reading page $page of $of…';
+String readingPageText(int page, int of) => 'Reading page $page of $of…';
+
+/// The same for a plan's page photos, [total] of them, which are read
+/// together: before any is read, when some are not, and while they are.
+String pagePhotosText(int total) =>
+    '$total page photos. The app reads them together, in any order.';
+String photosWaitingText(int waiting) => waiting == 1
+    ? "1 photo isn't read yet."
+    : "$waiting photos aren't read yet.";
+String readPhotosLabel(int waiting, int total) => total == 1
+    ? readScanLabel
+    : waiting == total
+    ? 'Read these $total photos'
+    : 'Read $waiting more ${waiting == 1 ? 'photo' : 'photos'}';
+String readingPhotoText(int photo, int of, int total) =>
+    total == 1 ? 'Reading this page…' : 'Reading photo $photo of $of…';
+
+/// The line under one of several photos: only what is to be done about it.
+const photoNotReadYetText = 'Not read yet';
+String photoProblemText(PlanPageProblem problem) => switch (problem) {
+  PlanPageProblem.unclear =>
+    'Too unclear to read. Replace it with a new photo.',
+  PlanPageProblem.notTheForm => "Not a page of TPWD's plan form",
+  PlanPageProblem.failed => "Couldn't be read",
+};
 
 /// The button under a plan form that was read.
 const reviewReadingLabel = 'Review them';
@@ -115,6 +138,8 @@ List<String> pagesNotReadTexts(List<PlanPageNotRead> pages) {
     return text(
       these.first.of == 1
           ? 'This page'
+          : these.first.photo != null
+          ? joinWithAnd([for (final page in these) '"${page.photo}"'])
           : '${one ? 'Page' : 'Pages'} '
                 '${joinWithAnd([for (final page in these) '${page.page}'])}',
       one,

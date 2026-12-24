@@ -64,6 +64,16 @@ damaged or need a password. It's kept with your plan."; "TPWD's plan form: its
 answers couldn't be read. It's kept with your plan." with **Review them**, when
 there are only words the app couldn't place. None of them stops Next.
 
+**Two or more page photos** are read together, from one card above the files: "10
+page photos. The app reads them together, in any order." with **Read these 10
+photos**; "Reading photo 4 of 10…" with **Stop**; then the plan's one line, with
+"IMG_2.jpg" is too unclear to read. Retake it flat, in good light, filling the
+frame." and **Review them**. After a retake or an added photo: "1 photo isn't read
+yet." with **Read 1 more photo**. Under a photo, only what is to be done about it:
+"Too unclear to read. Replace it with a new photo.", "Not a page of TPWD's plan
+form", "Couldn't be read" or "Not read yet". Where two photos of a page differ:
+"Two photos of this page give different answers. Check it against your plan."
+
 **The bottom of the step.** While a file has answers nobody has looked at, the
 filled button is **Review 41 answers** (the first such file's), with **Next** as a
 text button. Once they've been looked at, Next is the filled button.
@@ -179,3 +189,9 @@ unticked: "These words may not be an answer."
 - Changed tests: S14-4's that pinned "can't read it yet" for scans, and About's list (one more paragraph).
 - Verify: `flutter test test/core/domain/plan_reading/plan_scan_answers_test.dart test/core/reading test/features/import/plan_reading_test.dart`. CI's emulator job now reads 30 pages of seeds 803 and 804, never seen, and fails if the bar isn't held; that run is still to come.
 - Not checked: a page that was printed and scanned or photographed, creased or curved paper, handwriting, a phone (Q301). Each photo is a file of its own, so it is read and reviewed on its own. A TIFF says it can't be read. A PDF whose scanner added its own text layer goes by S14-6's rules and may be called another form.
+
+**S14-8, page photos** (Dev 6). `joinPhotos` (`plan_scan_answers.dart`) orders photos by the rows on them and makes photos of one page one: each answer from the clearer photo that has it (the recognizer's median confidence), and "check it" where they differ in more than capitals or spaces.
+`photoPagesProvider` keeps each photo's page in memory by its stored copy, so only new photos are read, and one the phone failed at again. `planSourcesProvider` gives the step and the wizard one reading for all photos. The file lines moved from `reading_card.dart` to `file_reading.dart`.
+Verify: `plan_scan_answers_test.dart`, `scan_reader_test.dart`, `plan_reading_test.dart`; pictures `s14-shots/scan-photo*`.
+Assumed: an unclear photo stays named, even when a clear one of its page is there, until it is replaced or removed, since its page isn't known.
+Not done: the test that a PDF v0.10.1 calls a scan offers "Read this scan"; it waits for that merge.

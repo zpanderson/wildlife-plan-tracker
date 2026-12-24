@@ -4,6 +4,8 @@
 /// is ticked, and what else was recognized in a blank's place is its answer.
 library;
 
+import 'dart:math' as math;
+
 import 'page_lines.dart' as page_lines;
 import 'plan_answer_reader.dart';
 import 'plan_answers.dart';
@@ -28,6 +30,7 @@ final class ScannedPlanPage {
     this.goesOn = false,
     this.blankInk = const {},
     this.loose = const [],
+    this.clarity = 0,
   });
 
   /// Null when it was read.
@@ -51,6 +54,10 @@ final class ScannedPlanPage {
   final Map<int, double> blankInk;
 
   final List<PlanLooseText> loose;
+
+  /// How sure the recognizer was of the page's words, from 0 to 1: of two
+  /// photos of a page, the higher is the clearer.
+  final double clarity;
 }
 
 /// A mark in a box: which letter it is isn't known, only that there is one.
@@ -85,7 +92,7 @@ ScannedPlanPage readScannedPage(
     scale: frame.scale * size.scale,
     across: size.across,
   );
-  return _PageReader(form, formRows, picture, frame, lines).read();
+  return _PageReader(form, formRows, picture, frame, lines, confidence).read();
 }
 
 double _middle(List<double> values) {
@@ -100,12 +107,14 @@ final class _PageReader {
     this.picture,
     this.frame,
     List<PageLine> recognized,
+    this.clarity,
   ) : _all = scanLines(recognized, frame, 1);
 
   final PlanForm form;
   final ScanFormRows formRows;
   final PagePicture picture;
   final ScanFrame frame;
+  final double clarity;
 
   /// Every line, and those over the footer.
   final List<page_lines.PageLine> _all;
@@ -193,6 +202,7 @@ final class _PageReader {
     return ScannedPlanPage(
       fields: fields,
       boxes: boxes,
+      clarity: clarity,
       rows: (first: first, last: last),
       goesOn: kept.lines.any(
         (line) =>
@@ -379,23 +389,130 @@ PlanReading readScannedPlan(
   List<ScannedPlanPage> pages, {
   required PlanLists lists,
   required DateTime today,
-}) {
-  final answers = joinScannedPages(form, pages);
+}) => _readJoined(form, joinScannedPages(form, pages), pages.length, (
+  lists: lists,
+  today: today,
+));
+
+/// A photo of a page of the form, by its name.
+typedef PlanPhoto = ({String name, ScannedPlanPage page});
+
+/// What the [photos] of a plan's pages, in any order, say together.
+PlanReading readPhotographedPlan(
+  PlanForm form,
+  List<PlanPhoto> photos, {
+  required PlanLists lists,
+  required DateTime today,
+}) => _readJoined(form, joinPhotos(form, photos), photos.length, (
+  lists: lists,
+  today: today,
+));
+
+PlanReading _readJoined(
+  PlanForm form,
+  PlanAnswers answers,
+  int pages,
+  ({PlanLists lists, DateTime today}) known,
+) {
   final problems = answers.pagesNotRead;
-  if (problems.length < pages.length) {
-    return readPlan(form, answers, lists: lists, today: today);
+  if (problems.length < pages) {
+    return readPlan(form, answers, lists: known.lists, today: known.today);
   }
   bool any(PlanPageProblem problem) =>
       problems.any((page) => page.problem == problem);
   return PlanReading.notRead(
     any(PlanPageProblem.unclear)
         ? PlanReadOutcome.unclear
-        : any(PlanPageProblem.failed) || pages.isEmpty
+        : any(PlanPageProblem.failed) || pages == 0
         ? PlanReadOutcome.unreadable
         : PlanReadOutcome.otherForm,
     pagesNotRead: problems,
   );
 }
+
+/// The form's fields on [photos] as one plan's answers. Which page each is
+/// comes from what is on it, and photos of one page count as one.
+PlanAnswers joinPhotos(PlanForm form, List<PlanPhoto> photos) {
+  final clearest = [
+    for (final (name: _, :page) in photos)
+      if (page.rows != null) page,
+  ]..sort((a, b) => b.clarity.compareTo(a.clarity));
+  final samePage = <List<ScannedPlanPage>>[];
+  for (final page in clearest) {
+    final same = samePage
+        .where((others) => _areOnePage(others.first.rows!, page.rows!))
+        .firstOrNull;
+    same == null ? samePage.add([page]) : same.add(page);
+  }
+  final disagreeing = <int>{};
+  final pages = [for (final same in samePage) _asOnePage(same, disagreeing)]
+    ..sort((a, b) => a.rows!.first.compareTo(b.rows!.first));
+  final answers = joinScannedPages(form, [
+    ...pages,
+    for (final (name: _, :page) in photos)
+      if (page.rows == null) page,
+  ]);
+  return PlanAnswers(
+    readBy: answers.readBy,
+    fields: answers.fields,
+    loose: answers.loose,
+    elsewhere: answers.elsewhere,
+    disagreeing: disagreeing,
+    pagesNotRead: [
+      for (final (i, (:name, :page)) in photos.indexed)
+        if (page.problem case final problem?)
+          (page: i + 1, of: photos.length, problem: problem, photo: name),
+    ],
+  );
+}
+
+typedef _Rows = ({int first, int last});
+
+/// Whether rows [a] and [b] are of one page: most of the shorter are in
+/// both. Two pages that follow each other share a row or two at most, where
+/// the last or first of one was taken for another's.
+bool _areOnePage(_Rows a, _Rows b) {
+  final both = math.min(a.last, b.last) - math.max(a.first, b.first) + 1;
+  final shorter = math.min(a.last - a.first, b.last - b.first) + 1;
+  return both * 2 > shorter;
+}
+
+/// Photos of one page, the clearest first, as one: each answer from the
+/// clearest that has it. Adds to [disagreeing] the fields they differ on; an
+/// answer that only one of them has is kept, so that it is looked at.
+ScannedPlanPage _asOnePage(List<ScannedPlanPage> photos, Set<int> disagreeing) {
+  if (photos.length == 1) return photos.single;
+  final clearest = photos.first;
+  final fields = <int, String>{};
+  for (final number in {for (final photo in photos) ...photo.fields.keys}) {
+    final texts = [for (final photo in photos) ?photo.fields[number]];
+    if (texts.map(_asSaid).toSet().length > 1) disagreeing.add(number);
+    fields[number] = texts.firstWhere(
+      (text) => text.isNotEmpty,
+      orElse: () => '',
+    );
+  }
+  final last = photos.reduce((a, b) => b.rows!.last > a.rows!.last ? b : a);
+  return ScannedPlanPage(
+    fields: fields,
+    rows: (
+      first: photos.map((photo) => photo.rows!.first).reduce(math.min),
+      last: last.rows!.last,
+    ),
+    goesOn: last.goesOn,
+    clarity: clearest.clarity,
+    loose: [
+      for (final text in clearest.loose)
+        // Another photo could tell what it answers.
+        if (_asSaid(text.text) != _asSaid(fields[text.after] ?? '')) text,
+    ],
+  );
+}
+
+/// [text] without what two readings of the same words can differ in, their
+/// capitals and spaces. Not their points: "2.4" isn't "24".
+String _asSaid(String text) =>
+    text.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
 
 /// The form's fields on [pages], a file's in order, as one plan's answers.
 ///
@@ -454,7 +571,7 @@ PlanAnswers joinScannedPages(PlanForm form, List<ScannedPlanPage> pages) {
     pagesNotRead: [
       for (final (i, page) in pages.indexed)
         if (page.problem case final problem?)
-          (page: i + 1, of: pages.length, problem: problem),
+          (page: i + 1, of: pages.length, problem: problem, photo: null),
     ],
   );
 }

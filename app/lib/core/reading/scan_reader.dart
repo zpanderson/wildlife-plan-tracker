@@ -59,7 +59,8 @@ Future<ScannedPlanPage> placeScannedPage(
   () => readScannedPage(form, ScanFormRows(form), picture, lines),
 );
 
-/// Reads a scan's pages one after the other, keeping no picture.
+/// Reads a scan's pages one after the other, keeping no picture: a PDF's
+/// together, and a photo's on its own.
 final class ScanReader {
   ScanReader({
     required this.form,
@@ -85,23 +86,32 @@ final class ScanReader {
   /// more memory than the phone has.
   Future<void> _last = Future.value();
 
-  /// What [file] says, or null once [isStopped]. [onPage] is given each page
-  /// as it starts, and how many there are. Never throws.
+  /// The page on the photo [file], or null once [isStopped]. Never throws.
+  Future<ScannedPlanPage?> readPhoto(
+    PlanSourceFile file, {
+    required bool Function() isStopped,
+  }) => _alone(() async {
+    if (isStopped()) return null;
+    try {
+      return await _page(await form(), await photos.photo(file.path));
+    } on Object {
+      return _failed;
+    }
+  });
+
+  /// What the PDF [file] says, or null once [isStopped]. [onPage] is given
+  /// each page as it starts, and how many there are. Never throws.
   Future<PlanReading?> read(
     PlanSourceFile file, {
     required void Function(int page, int of) onPage,
     required bool Function() isStopped,
   }) async {
     try {
-      final isPhoto = isPagePhoto(file.name);
-      var count = 1;
-      if (!isPhoto) {
-        final counted = await pdfPages.count(file.path);
-        if (counted is! PdfPagesCounted) {
-          return const PlanReading.notRead(PlanReadOutcome.unreadable);
-        }
-        count = counted.pages.clamp(0, PlanTextLimits.pagesRead);
+      final counted = await pdfPages.count(file.path);
+      if (counted is! PdfPagesCounted) {
+        return const PlanReading.notRead(PlanReadOutcome.unreadable);
       }
+      final count = counted.pages.clamp(0, PlanTextLimits.pagesRead);
       final form = await this.form();
       final pages = <ScannedPlanPage>[];
       for (var number = 1; number <= count; number++) {
@@ -110,12 +120,7 @@ final class ScanReader {
         pages.add(
           await _alone(() async {
             if (isStopped()) return _failed;
-            return _page(
-              form,
-              isPhoto
-                  ? await photos.photo(file.path)
-                  : await pdfPictures.pdfPage(file.path, number),
-            );
+            return _page(form, await pdfPictures.pdfPage(file.path, number));
           }),
         );
       }

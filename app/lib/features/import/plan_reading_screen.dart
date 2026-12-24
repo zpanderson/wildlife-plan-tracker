@@ -38,7 +38,8 @@ import '../../core/widgets/system_bar.dart';
 import 'wizard_draft.dart';
 
 /// "From your plan" (S14-4; plan-reading design 6.1; D94, D96): every
-/// value the attached file [documentId] gives, grouped as the wizard's
+/// value the attached file [documentId] gives, or all the page photos when
+/// it is one, grouped as the wizard's
 /// steps are, each with the plan's words and where they are on the form.
 /// "Use these" saves the ticked ones and pops with what was saved; until
 /// then nothing is.
@@ -66,6 +67,8 @@ class PlanReadingScreen extends ConsumerWidget {
     if (documents != null && document == null) return const _Message();
     final reading = document == null
         ? null
+        : isPlanPhoto(document)
+        ? ref.watch(planPhotosReadingProvider(draftId!))
         : ref.watch(planFileReadingProvider(planFileRef(document)));
     if (reading != null && (reading.hasValue || reading.hasError)) {
       if (reading.value?.outcome != PlanReadOutcome.read) {

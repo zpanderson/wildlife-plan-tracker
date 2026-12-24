@@ -8,10 +8,12 @@ import '../data/mappers.dart';
 import '../data/providers.dart';
 import '../data/repositories/local_settings_repository.dart';
 import '../data/watch_providers.dart';
+import '../domain/plan_reading/plan_answers.dart' show PlanPageProblem;
 import '../domain/plan_reading/plan_form.dart';
 import '../domain/plan_reading/plan_proposals.dart';
 import '../domain/plan_reading/plan_reading.dart';
 import '../domain/plan_reading/plan_says.dart';
+import '../domain/plan_reading/plan_scan_answers.dart';
 import '../domain/plan_reading/word_fields.dart';
 import '../platform/file_store.dart';
 import '../platform/page_pictures.dart' show photoPagePicturesProvider;
@@ -108,7 +110,7 @@ final class ScanWasRead extends ScanReading {
   final PlanReading reading;
 }
 
-/// Reads an attached scan when [start] is called, never by itself (S14-8;
+/// Reads an attached PDF's scan when [start] is called, never by itself (S14-8;
 /// D98). What it said is kept until the app closes, and never stored (D95).
 class ScanReadingNotifier extends Notifier<ScanReading> {
   ScanReadingNotifier(this.file);
@@ -204,16 +206,178 @@ final planFileReviewedProvider = StreamProvider.autoDispose
       retry: noRetry,
     );
 
+/// A plan version's page photos: the pages read from them, by photo, and
+/// which is being read.
+final class PhotoPages {
+  const PhotoPages({this.pages = const {}, this.reading});
+
+  final Map<PlanFileRef, ScannedPlanPage> pages;
+
+  /// Photo [photo] of the [of] being read now, or null.
+  final ({int photo, int of})? reading;
+
+  /// Those of [photos] that reading would read: a photo that was read isn't
+  /// read again, unless the phone failed at it.
+  List<PlanFileRef> waiting(Iterable<PlanFileRef> photos) => [
+    for (final photo in photos)
+      if (pages[photo] == null ||
+          pages[photo]!.problem == PlanPageProblem.failed)
+        photo,
+  ];
+}
+
+/// Reads a plan version's page photos when [start] is called, never by
+/// itself (D98). Each photo's page is kept until the app closes and never
+/// stored (D95), so after one is added or replaced only that one is read.
+class PhotoPagesNotifier extends Notifier<PhotoPages> {
+  PhotoPagesNotifier(this.versionId);
+
+  final String versionId;
+  var _run = 0;
+
+  @override
+  PhotoPages build() => const PhotoPages();
+
+  /// Reads those of [photos] that weren't.
+  Future<void> start(List<PlanFileRef> photos) async {
+    if (state.reading != null) return;
+    final run = ++_run;
+    bool isStopped() => !ref.mounted || run != _run;
+    final waiting = state.waiting(photos);
+    for (final (i, photo) in waiting.indexed) {
+      state = PhotoPages(
+        pages: state.pages,
+        reading: (photo: i + 1, of: waiting.length),
+      );
+      final page = await _read(photo, isStopped);
+      if (isStopped() || page == null) return;
+      state = PhotoPages(
+        pages: {...state.pages, photo: page},
+        reading: state.reading,
+      );
+    }
+    state = PhotoPages(pages: state.pages);
+  }
+
+  Future<ScannedPlanPage?> _read(
+    PlanFileRef photo,
+    bool Function() isStopped,
+  ) async {
+    const failed = ScannedPlanPage(problem: PlanPageProblem.failed);
+    final key = photo.key;
+    if (key == null) return failed;
+    try {
+      final copy = await ref.read(fileStoreProvider).open(key);
+      return await ref
+          .read(scanReaderProvider)
+          .readPhoto(
+            PlanSourceFile(name: photo.name, path: copy.path),
+            isStopped: isStopped,
+          );
+    } on Object {
+      return failed;
+    }
+  }
+
+  /// Stops, keeping the photos read so far.
+  void stop() {
+    if (state.reading == null) return;
+    _run++;
+    state = PhotoPages(pages: state.pages);
+  }
+}
+
+final photoPagesProvider =
+    NotifierProvider.family<PhotoPagesNotifier, PhotoPages, String>(
+      PhotoPagesNotifier.new,
+    );
+
+/// Whether [document] is a page's photo that is there to read.
+bool isPlanPhoto(Document document) =>
+    document.deletedAt == null && isPagePhoto(document.fileName);
+
+/// The plan version's page photos, in their order.
+final planPhotosProvider = Provider.autoDispose.family<List<Document>, String>(
+  (ref, versionId) => [
+    ...?ref.watch(planDocumentsProvider(versionId)).value?.where(isPlanPhoto),
+  ],
+);
+
+/// Those of [photos] that were read, whatever came of it.
+List<Document> readPlanPhotos(List<Document> photos, PhotoPages pages) {
+  final waiting = {...pages.waiting(photos.map(planFileRef))};
+  return [
+    for (final photo in photos)
+      if (!waiting.contains(planFileRef(photo))) photo,
+  ];
+}
+
+/// What the plan version's page photos that were read say together: a scan
+/// until one is, and null without photos.
+final planPhotosReadingProvider = FutureProvider.autoDispose
+    .family<PlanReading?, String>((ref, versionId) async {
+      final photos = ref.watch(planPhotosProvider(versionId));
+      final pages = ref.watch(
+        photoPagesProvider(versionId).select((photos) => photos.pages),
+      );
+      if (photos.isEmpty) return null;
+      final read = [
+        for (final photo in photos)
+          if (pages[planFileRef(photo)] case final page?)
+            (name: photo.title, page: page),
+      ];
+      if (read.isEmpty) return const PlanReading.notRead(PlanReadOutcome.scan);
+      return readPhotographedPlan(
+        await ref.read(planFormProvider.future),
+        read,
+        lists: await _lists(ref),
+        today: ref.read(todayProvider),
+      );
+    }, retry: noRetry);
+
+/// What is read as one, a file or a version's page photos, with the files it
+/// was read from: a photo that isn't read yet isn't one.
+typedef PlanSource = ({
+  List<Document> documents,
+  AsyncValue<PlanReading?> reading,
+});
+
+/// The plan version's sources, in the order of their first files.
+final planSourcesProvider = Provider.autoDispose
+    .family<List<PlanSource>, String>((ref, versionId) {
+      final photos = ref.watch(planPhotosProvider(versionId));
+      final read = readPlanPhotos(
+        photos,
+        ref.watch(photoPagesProvider(versionId)),
+      );
+      return [
+        for (final document
+            in ref.watch(planDocumentsProvider(versionId)).value ??
+                const <Document>[])
+          if (document.deletedAt != null)
+            ...const <PlanSource>[]
+          else if (!isPlanPhoto(document))
+            (
+              documents: [document],
+              reading: ref.watch(
+                planFileReadingProvider(planFileRef(document)),
+              ),
+            )
+          else if (document.id == photos.first.id)
+            (
+              documents: read.isEmpty ? photos : read,
+              reading: ref.watch(planPhotosReadingProvider(versionId)),
+            ),
+      ];
+    });
+
 /// What the plan version's attached files say, for the wizard's "From your
 /// plan": the ones that were read so far.
 final planSaysProvider = Provider.autoDispose.family<PlanSays, String>(
   (ref, versionId) => PlanSays([
-    for (final document
-        in ref.watch(planDocumentsProvider(versionId)).value ??
-            const <Document>[])
-      if (document.deletedAt == null)
-        if (ref.watch(planFileReadingProvider(planFileRef(document))).value
-            case final reading? when reading.outcome == PlanReadOutcome.read)
-          reading,
+    for (final source in ref.watch(planSourcesProvider(versionId)))
+      if (source.reading.value case final reading?
+          when reading.outcome == PlanReadOutcome.read)
+        reading,
   ]),
 );

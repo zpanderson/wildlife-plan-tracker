@@ -27,6 +27,7 @@ final class PlacedAnswers {
     this.loose = const [],
     this.partsNotRead = const [],
     this.elsewhere = const {},
+    this.disagreeing = const {},
   });
 
   /// Form field number to what is in it, trimmed; blank when it is empty. A
@@ -43,6 +44,9 @@ final class PlacedAnswers {
 
   /// The fields that aren't in the file at all: [PlanAnswers.elsewhere].
   final Set<int> elsewhere;
+
+  /// [PlanAnswers.disagreeing].
+  final Set<int> disagreeing;
 }
 
 /// The [answers] by [form]'s own field numbers, or null when a Word file's
@@ -58,6 +62,7 @@ PlacedAnswers _placeFound(PlanForm form, PlanAnswers answers) {
   final count = form.fields.length;
   return PlacedAnswers(
     elsewhere: answers.elsewhere,
+    disagreeing: answers.disagreeing,
     texts: {
       for (final answer in answers.fields)
         if (answer.number >= 1 && answer.number <= count)

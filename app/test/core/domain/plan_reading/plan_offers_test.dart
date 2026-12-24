@@ -405,7 +405,12 @@ void main() {
               pagesNotRead: [
                 for (final (i, problem) in pages.indexed)
                   if (problem != null)
-                    (page: i + 1, of: pages.length, problem: problem),
+                    (
+                      page: i + 1,
+                      of: pages.length,
+                      problem: problem,
+                      photo: null,
+                    ),
               ],
             ),
           );

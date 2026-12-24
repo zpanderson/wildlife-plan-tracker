@@ -94,24 +94,32 @@ void main() {
     expect(reading.readBy, PlanReadBy.scan);
     expect(reading.answered, greaterThan(20));
     expect(reading.pagesNotRead, [
-      (page: 3, of: 3, problem: PlanPageProblem.unclear),
+      (page: 3, of: 3, problem: PlanPageProblem.unclear, photo: null),
     ]);
   });
 
-  test('S14-8: a photo is one page', () async {
-    final pictures = FakePagePictures();
-    final pages = <(int, int)>[];
-    final reading = await _read(
-      _reader(
-        pictures: pictures,
-        recognizer: FakePageTextRecognizer(const [_empty]),
+  test('S14-8: a photo is one page, which never throws', () async {
+    Future<PlanPageProblem?> problem(
+      PageTextResult text, [
+      PagePictureResult? picture,
+    ]) async {
+      final reader = _reader(
+        pictures: FakePagePictures({1: ?picture}),
+        recognizer: FakePageTextRecognizer([text]),
+      );
+      final page = await reader.readPhoto(_photo, isStopped: () => false);
+      return page!.problem;
+    }
+
+    expect(await problem(_empty), PlanPageProblem.notTheForm);
+    expect(await problem(const PageTextNotRead('no')), PlanPageProblem.failed);
+    expect(
+      await problem(
+        _empty,
+        const PageNotPictured(PageNotPicturedReason.damaged),
       ),
-      _photo,
-      onPage: (page, of) => pages.add((page, of)),
+      PlanPageProblem.failed,
     );
-    expect(pages, [(1, 1)]);
-    expect(pictures.asked, [1]);
-    expect(reading!.outcome, PlanReadOutcome.otherForm);
   });
 
   test('S14-8: a photo reader only says that a photo is a scan', () async {
@@ -162,10 +170,11 @@ void main() {
     // Placing the page fails: nothing is thrown.
     final broken = await _read(
       _reader(
+        pages: 1,
         recognizer: FakePageTextRecognizer(const [_empty]),
         placePage: (_, _, _) async => throw StateError('no'),
       ),
-      _photo,
+      _pdf,
     );
     expect(broken!.outcome, PlanReadOutcome.unreadable);
   });
@@ -198,7 +207,10 @@ void main() {
       recognizer: slow,
       placePage: (_, _, _) async => const ScannedPlanPage(),
     );
-    final both = [_read(reader, _photo), _read(reader, _photo)];
+    final both = [
+      for (var i = 0; i < 2; i++)
+        reader.readPhoto(_photo, isStopped: () => false),
+    ];
     await pumpEventQueue();
     expect(pictures.asked, hasLength(1));
     slow.waiting.first.complete(_empty);

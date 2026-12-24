@@ -36,6 +36,9 @@ final class PlanLists {
 /// Why a value doesn't start ticked, as the screen says it.
 abstract final class ReadDoubts {
   static const fromPicture = 'Read from a picture. Check it against your plan.';
+  static const photosDisagree =
+      'Two photos of this page give different answers. Check it against your '
+      'plan.';
   static const severalLines =
       'This answer runs over several lines, so a word may be missing.';
   static const besideOther =
@@ -223,6 +226,9 @@ final class _Proposals {
 
   /// Why nothing read from [answer] starts ticked, or null.
   String? _doubt(_Filled answer) {
+    if (placed.disagreeing.contains(answer.field.number)) {
+      return ReadDoubts.photosDisagree;
+    }
     if (readBy == PlanReadBy.scan) return ReadDoubts.fromPicture;
     if (placed.besideOther.contains(answer.field.number)) {
       return ReadDoubts.besideOther;

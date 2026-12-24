@@ -61,8 +61,14 @@ enum PlanPageProblem {
   failed,
 }
 
-/// Page [page], from 1, of a scan's [of], that nothing was read from.
-typedef PlanPageNotRead = ({int page, int of, PlanPageProblem problem});
+/// Page [page], from 1, of a scan's [of], that nothing was read from. For
+/// one of several photos, [photo] is its name.
+typedef PlanPageNotRead = ({
+  int page,
+  int of,
+  PlanPageProblem problem,
+  String? photo,
+});
 
 /// A filled form's answers.
 final class PlanAnswers {
@@ -73,6 +79,7 @@ final class PlanAnswers {
     this.loose = const [],
     this.elsewhere = const {},
     this.pagesNotRead = const [],
+    this.disagreeing = const {},
   });
 
   /// A Word file's fields and the wording between them (S14-2).
@@ -110,4 +117,8 @@ final class PlanAnswers {
 
   /// A scan's pages that nothing was read from.
   final List<PlanPageNotRead> pagesNotRead;
+
+  /// The numbers of the form's fields that two photos of one page give
+  /// different answers for. [fields] has the clearer photo's.
+  final Set<int> disagreeing;
 }
