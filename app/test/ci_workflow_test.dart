@@ -429,6 +429,7 @@ void main() {
         for (final lost in [
           'Failed to start Dart Development Service',
           "Instance of 'VmServiceDisappearedException'",
+          'getVersion: (-32000) Service connection disposed',
         ]) {
           expect(await tried('  Failed to load "/a_test.dart": $lost'), (0, 2));
         }
