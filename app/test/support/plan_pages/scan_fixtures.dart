@@ -8,6 +8,8 @@
 // showed how the page's size has to be told. They all came from runs of
 // integration_test/text_recognition_test.dart.
 import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_scan_answers.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/scan_row_finder.dart';
@@ -85,3 +87,45 @@ ScanFigures recordingFigures(
   recording.page.number,
   read,
 );
+
+/// [picture] and [lines] as they are when the page is turned clockwise by
+/// [quarters] quarter turns: the words as they were read upright, at the
+/// turned places.
+({PagePicture picture, List<PageLine> lines}) turnedPage(
+  PagePicture picture,
+  List<PageLine> lines,
+  int quarters,
+) {
+  if (quarters == 0) return (picture: picture, lines: lines);
+  final PagePicture(:width, :height) = picture;
+  final from = Uint32List.sublistView(picture.bgra);
+  final to = Uint32List(from.length);
+  for (var y = 0; y < height; y++) {
+    for (var x = 0; x < width; x++) {
+      to[x * height + height - 1 - y] = from[y * width + x];
+    }
+  }
+  List<Point<int>> turned(List<Point<int>> corners) => [
+    for (final corner in corners) Point(height - corner.y, corner.x),
+  ];
+  return turnedPage(
+    PagePicture(width: height, height: width, bgra: Uint8List.sublistView(to)),
+    [
+      for (final line in lines)
+        PageLine(
+          text: line.text,
+          corners: turned(line.corners),
+          confidence: line.confidence,
+          words: [
+            for (final word in line.words)
+              PageWord(
+                text: word.text,
+                corners: turned(word.corners),
+                confidence: word.confidence,
+              ),
+          ],
+        ),
+    ],
+    quarters - 1,
+  );
+}

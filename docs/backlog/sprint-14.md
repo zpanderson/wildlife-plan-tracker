@@ -20,7 +20,7 @@ files are fetched by `tool/forms/fetch_forms.py` and never committed.
 | S14-5 Test pages drawn from the data file | M | §6.7 | Dev 6 | S14-1 | Done |
 | S14-6 PDF text by place | L | §6.5; D100 | Dev 8 | S14-3, S14-5 | Done |
 | S14-7 Page pictures and the text recognizer | M | §6.6, 6.7; D98, O96 | Dev 6 | none (its notice is S14-4's) | Done |
-| S14-8 Reading a scan | L | §6.6; D101 | Dev 6 | S14-6, S14-7 | Done (D14-5, D14-6 open, minor) |
+| S14-8 Reading a scan | L | §6.6; D101 | Dev 6 | S14-6, S14-7 | Ready for QA (D14-5, D14-6 fixed) |
 | S14-9 What works, from the measurements | S | §2, 6.8 | Main session | all | Failed QA (D14-7) |
 | S14-10 A note when the map has fewer than last year's answer | S | D13-1; NFR-15 | Main session | none | Done |
 
@@ -59,7 +59,10 @@ recognition, which sends Google usage statistics but never your plan." About
 says the same.
 
 **Under each file:** "TPWD's plan form: 41 answers found" with **Review them**; "A
-scan" with **Read this scan**; "Page 3 is too unclear to read. Retake it flat, in
+scan" with **Read this scan**; "A page photo" with **Read this photo**; "Reading
+page 3 of 10…" with **Stop**, which keeps the pages read: "6 pages aren't read
+yet." with **Read the other 6 pages**; "This page looks turned. Turn it the right
+way up and add it again."; "Page 3 is too unclear to read. Retake it flat, in
 good light, filling the frame."; "Page 3 couldn't be read. If it's a page of
 TPWD's plan form, retake it flat, in good light, filling the frame.", when it has
 some of the form's wording but can't be placed; "This isn't TPWD's plan form, so the app can't
@@ -74,13 +77,17 @@ photos**; "Reading photo 4 of 10…" with **Stop**; then the plan's one line, wi
 "IMG_2.jpg" is too unclear to read. Retake it flat, in good light, filling the
 frame." and **Review them**. After a retake or an added photo: "1 photo isn't read
 yet." with **Read 1 more photo**. Under a photo, only what is to be done about it:
-"Too unclear to read. Replace it with a new photo.", "Not a page of TPWD's plan
+"Too unclear to read. Replace it with a new photo.", "Looks turned. Turn it the
+right way up and add it again.", "Not a page of TPWD's plan
 form", "Couldn't be read" or "Not read yet". Where two photos of a page differ:
 "Two photos of this page give different answers. Check it against your plan."
 
 **The bottom of the step.** While a file has answers nobody has looked at, the
 filled button is **Review 41 answers** (the first such file's), with **Next** as a
-text button. Once they've been looked at, Next is the filled button.
+text button. Next, while a scan or photo hasn't been read, stopped or gone on
+without, it is **Read this scan**, **Read this photo** or **Read these 10
+photos**, under the Google notice. With large text on a small screen that button
+and the notice stay under the file. Otherwise Next is the filled button.
 
 **The screen, "From your plan".** First, never folded, **Couldn't be read**: "The app
 couldn't tell where these belong. Check that part of your plan and enter them
@@ -213,3 +220,9 @@ A PDF that v0.10.1 calls a scan offers "Read this scan" (tested on all four of `
 - A page is only called another form when it has fewer than 3 of the form's long labels (its own pages have 14 or more), or the PWD-888's number or title. Between, it "couldn't be read" (`PlanPageProblem.unsure`).
 - The PWD-888's number is now found with a speck under it, which had let its page 1 be read. **Its pages 2 to 8 have the plan form's own wording: photographed without the foot, they are read as the plan's**, every answer unticked.
 - All 67 recordings are fixtures. The emulator now reads seeds 805 and 806, which the reader hasn't been run on.
+
+**S14-8, QA's round 3** (Dev 6): D14-5, D14-6 and its three confusing spots.
+- D14-5: `scanTurn` finds which of the four ways the words run; no clear way (under 70% of their length) is `PlanPageProblem.turned`. Recorded pages turned by hand read as upright ones do. The emulator reads four turned pages of seeds 807 and 808, which the reader hasn't been run on, and prints what ML Kit gave ("S14-8 turned"); until then nobody knows how it gives turned words.
+- D14-6: the progress and Stop come into view when reading starts. The step's main button reads the first unread scan or photos (`_waiting`, `attach_step.dart`); Stop or Next makes Next the main one again until the app closes (`scansPassedProvider`).
+- Stop on a PDF keeps its pages, in memory like all scan readings, and reading goes on at the next page; answers from then on are asked about again.
+- Verify: `plan_scan_answers_test.dart`, `plan_reading_test.dart`, `file_reading_qa_test.dart`, `scan_reader_qa_test.dart`; pictures `s14-shots/scan-fix-*`.

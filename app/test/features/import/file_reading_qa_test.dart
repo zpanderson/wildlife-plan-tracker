@@ -396,7 +396,7 @@ void main() {
   ]) {
     for (final (what, files, label) in [
       ('one scan', ['Plan.pdf'], 'Read this scan'),
-      ('one photo', ['IMG_1.jpg'], 'Read this scan'),
+      ('one photo', ['IMG_1.jpg'], 'Read this photo'),
       (
         'ten photos',
         [for (var n = 1; n <= 10; n++) 'IMG_$n.jpg'],
@@ -421,18 +421,37 @@ void main() {
           await tapVisible(tester, find.text('Stop'));
           await next(tester);
         }
-        final button = find.widgetWithText(TextButton, label);
+        // The main button, or after Stop the one under the files.
+        final button = find.ancestor(
+          of: find.text(label),
+          matching: find.bySubtype<ButtonStyleButton>(),
+        );
+        expect(
+          tester.widget(button),
+          label == 'Read 1 more photo'
+              ? isA<TextButton>()
+              : isA<FilledButton>(),
+        );
         // From the top, down until the button is just in.
         final list = find.byType(Scrollable).first;
         await tester.drag(list, const Offset(0, 9000));
         await tester.pumpAndSettle();
-        await tester.scrollUntilVisible(button, 40, scrollable: list);
-        await Scrollable.ensureVisible(tester.element(button), alignment: 1);
+        final isInBar = find
+            .descendant(of: list, matching: button)
+            .evaluate()
+            .isEmpty;
+        // In the bar unless the text is large and the screen small.
+        if (label != 'Read 1 more photo') expect(isInBar, textScale == 1);
+        if (!isInBar) {
+          await Scrollable.ensureVisible(tester.element(button), alignment: 1);
+        }
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         final notice = tester.getRect(find.text(_notice));
         final read = tester.getRect(button);
-        final view = tester.getRect(list);
+        final view = isInBar ? Offset.zero & screen : tester.getRect(list);
+        // There is room left for the files.
+        expect(tester.getSize(list).height, greaterThan(screen.height * 0.4));
         expect(notice.bottom, lessThanOrEqualTo(read.top));
         expect(notice.top, greaterThanOrEqualTo(view.top));
         expect(read.bottom, lessThanOrEqualTo(view.bottom + 0.01));
@@ -449,30 +468,49 @@ void main() {
     }
   }
 
-  testWidgets('QA S14-8 D14-6 (as built): at 320 dp and 2.0x text, tapping '
-      '"Read these 10 photos" leaves "Reading photo 1 of 10…" and Stop above '
-      'what is in view', (tester) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await open(
-      tester,
+  for (final (what, files, label, progress) in [
+    (
+      'ten photos',
       [for (var n = 1; n <= 10; n++) 'IMG_$n.jpg'],
-      plan,
-      screen: const Size(320, 640),
-    );
-    final button = find.widgetWithText(TextButton, 'Read these 10 photos');
-    // No further than the button needs.
-    await Scrollable.ensureVisible(tester.element(button), alignment: 1);
-    await tester.pumpAndSettle();
-    await tester.tap(button);
-    await tester.pumpAndSettle();
-    expect(recognizer.asked, 1);
-    expect(find.text('Stop').hitTestable(), findsNothing);
-    expect(find.text('IMG_1.jpg').hitTestable(), findsOneWidget);
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 9000));
-    await tester.pumpAndSettle();
-    expect(find.text('Stop').hitTestable(), findsOneWidget);
-  });
+      'Read these 10 photos',
+      'Reading photo 1 of 10…',
+    ),
+    (
+      'a scan under other files',
+      [for (var n = 1; n <= 9; n++) 'Map $n.tiff', 'Plan.pdf'],
+      'Read this scan',
+      'Reading page 1 of 10…',
+    ),
+  ]) {
+    for (final textScale in [1.0, 2.0]) {
+      testWidgets('QA S14-8 D14-6: at 320 dp and ${textScale}x text, reading '
+          '$what brings the page being read and Stop into view, from either '
+          'button', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await open(tester, files, plan, screen: const Size(320, 640));
+        for (final button in [FilledButton, TextButton]) {
+          final read = find.widgetWithText(button, label, skipOffstage: false);
+          final list = find.byType(Scrollable).first;
+          if (find
+              .descendant(of: list, matching: read, skipOffstage: false)
+              .evaluate()
+              .isNotEmpty) {
+            // No further than the button needs.
+            await Scrollable.ensureVisible(tester.element(read), alignment: 1);
+            await tester.pumpAndSettle();
+          }
+          await tester.tap(read);
+          await tester.pumpAndSettle();
+          expect(find.text(progress).hitTestable(), findsOneWidget);
+          expect(find.text('Stop').hitTestable(), findsOneWidget);
+          await tester.tap(find.text('Stop'));
+          await next(tester);
+        }
+        expect(recognizer.asked, 2);
+      });
+    }
+  }
 }
 
 final class _AnyPdf extends FakePdfPages {

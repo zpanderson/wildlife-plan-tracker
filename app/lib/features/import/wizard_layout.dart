@@ -11,7 +11,8 @@ class WizardStepBody extends StatelessWidget {
 
   /// A step whose scrolling part is [slivers], e.g. a list that can be
   /// reordered by dragging and scrolls while a row is dragged. The slivers
-  /// bring their own padding.
+  /// bring their own padding, and are short enough to be built whole, so that
+  /// any part can be brought into view.
   const WizardStepBody.slivers({
     super.key,
     required List<Widget> this.slivers,
@@ -29,7 +30,10 @@ class WizardStepBody extends StatelessWidget {
       children: [
         Expanded(
           child: slivers != null
-              ? CustomScrollView(slivers: slivers)
+              ? CustomScrollView(
+                  scrollCacheExtent: const ScrollCacheExtent.pixels(100000),
+                  slivers: slivers,
+                )
               : SingleChildScrollView(
                   padding: const EdgeInsets.all(16),
                   child: Column(

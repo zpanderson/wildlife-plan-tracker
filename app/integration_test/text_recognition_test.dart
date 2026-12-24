@@ -198,6 +198,7 @@ void main() {
     final notRead = <String>[];
     final flat = ScanFigures();
     final others = ScanFigures();
+    final turned = ScanFigures();
     var blurred = 0;
     var recorded = 0;
     for (final (index, page) in scanRecordingPages.indexed) {
@@ -252,6 +253,15 @@ void main() {
               },
             ),
           ).forEach(debugPrint);
+          // Nobody knew how ML Kit gives the words of a turned page.
+          if (page.isTurned) {
+            for (final line in lines.take(12)) {
+              debugPrint(
+                'S14-8 turned: $page: $line, words '
+                '${[for (final word in line.words) '$word'].join(', ')}',
+              );
+            }
+          }
           recorded++;
           final read = await placeScannedPage(form, pixels, lines);
           if (page.blur >= 0.8) {
@@ -265,7 +275,12 @@ void main() {
             'S14-8 figures: $page: ${read.problem ?? figures}'
             '${[for (final wrong in figures.wrong) '\nS14-8 wrong: ${wrong.replaceAll('\n', ' / ')}'].join()}',
           );
-          (page.isFlat ? flat : others).add(figures);
+          (page.isFlat
+                  ? flat
+                  : page.isTurned
+                  ? turned
+                  : others)
+              .add(figures);
       }
     }
     debugPrint(
@@ -274,11 +289,19 @@ void main() {
     );
     debugPrint('S14-8 figures: all flat pages: $flat');
     debugPrint('S14-8 figures: all tilted, shaded or soft pages: $others');
+    debugPrint('S14-8 figures: all turned pages: $turned');
     await debugPrintDone;
     expect(notRead, isEmpty);
-    expect(flat.boxes.wrong + others.boxes.wrong, 0);
+    expect(flat.boxes.wrong + others.boxes.wrong + turned.boxes.wrong, 0);
     expect(flat.boxes.unread, lessThanOrEqualTo(flat.boxes.all * 0.05));
     expect(flat.oneLine.right, greaterThanOrEqualTo(flat.oneLine.all * 0.8));
+    // A turned page reads as an upright one does (D14-5).
+    expect(turned.boxes.unread, lessThanOrEqualTo(turned.boxes.all * 0.05));
+    expect(
+      turned.oneLine.right,
+      greaterThanOrEqualTo(turned.oneLine.all * 0.8),
+    );
+    expect(turned.boxes.all, greaterThan(100));
     expect(flat.boxes.all, greaterThan(200));
     expect(others.boxes.all, greaterThan(200));
     expect(blurred, greaterThan(0));

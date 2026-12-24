@@ -46,6 +46,9 @@ final class ScanPage {
   final double shade;
   final double blur;
 
+  /// On its side or upside down.
+  bool get isTurned => tilt.abs() > 45;
+
   bool get isFlat => tilt == 0 && shade == 0 && blur == 0 && dpi == 200;
 
   @override

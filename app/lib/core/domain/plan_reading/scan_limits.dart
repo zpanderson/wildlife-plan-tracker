@@ -35,6 +35,10 @@ abstract final class ScanLimits {
   /// A page with fewer words found than this has nothing to go by.
   static const wordsOnAPage = 25;
 
+  /// The share of a page's lines, by their length, that have to run the same
+  /// way, up, down or across, to say which way up the page is.
+  static const oneWay = 0.7;
+
   // --- Words to lines.
 
   /// A recognized word's middle is this far over its baseline, whatever its

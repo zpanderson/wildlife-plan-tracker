@@ -83,18 +83,23 @@ const readingFileText = 'Reading this file…';
 /// The button under a scan, which is only read when it is tapped, the line
 /// while it is, and the button that stops it.
 const readScanLabel = 'Read this scan';
+String readOtherPagesLabel(int left) =>
+    left == 1 ? 'Read the other page' : 'Read the other $left pages';
+String pagesWaitingText(int left) =>
+    left == 1 ? "1 page isn't read yet." : "$left pages aren't read yet.";
 const stopReadingLabel = 'Stop';
 String readingPageText(int page, int of) => 'Reading page $page of $of…';
 
 /// The same for a plan's page photos, [total] of them, which are read
 /// together: before any is read, when some are not, and while they are.
-String pagePhotosText(int total) =>
-    '$total page photos. The app reads them together, in any order.';
+String pagePhotosText(int total) => total == 1
+    ? 'A page photo'
+    : '$total page photos. The app reads them together, in any order.';
 String photosWaitingText(int waiting) => waiting == 1
     ? "1 photo isn't read yet."
     : "$waiting photos aren't read yet.";
 String readPhotosLabel(int waiting, int total) => total == 1
-    ? readScanLabel
+    ? 'Read this photo'
     : waiting == total
     ? 'Read these $total photos'
     : 'Read $waiting more ${waiting == 1 ? 'photo' : 'photos'}';
@@ -106,6 +111,8 @@ const photoNotReadYetText = 'Not read yet';
 String photoProblemText(PlanPageProblem problem) => switch (problem) {
   PlanPageProblem.unclear =>
     'Too unclear to read. Replace it with a new photo.',
+  PlanPageProblem.turned =>
+    'Looks turned. Turn it the right way up and add it again.',
   PlanPageProblem.notTheForm => "Not a page of TPWD's plan form",
   PlanPageProblem.unsure || PlanPageProblem.failed => "Couldn't be read",
 };
@@ -157,6 +164,13 @@ List<String> pagesNotReadTexts(List<PlanPageNotRead> pages) {
       (pages, one) =>
           '$pages ${one ? 'is' : 'are'} too unclear to read. Retake '
           '${one ? 'it' : 'them'} flat, in good light, filling the frame.',
+    ),
+    ?about(
+      PlanPageProblem.turned,
+      (pages, one) =>
+          '$pages ${one ? 'looks' : 'look'} turned. Turn '
+          '${one ? 'it' : 'them'} the right way up and add '
+          '${one ? 'it' : 'them'} again.',
     ),
     ?about(
       PlanPageProblem.notTheForm,
