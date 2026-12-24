@@ -36,7 +36,7 @@ const _noAnswerStarts = [
   'see', 'please see', 'pls see', 'same', 'the same', 'ditto', 'refer', //
   'please refer', 'as above', 'as before', 'as attached', 'as shown',
   'above', 'below', 'attached', 'enclosed', 'per attached', //
-  'per the attached', 'on file',
+  'per the attached', 'on file', 'call', 'ask',
 ];
 
 final _noAnswers = [for (final start in _noAnswerStarts) start.split(' ')];
@@ -45,8 +45,8 @@ final _answerWord = RegExp(r'[\p{L}\p{N}]+', unicode: true);
 
 /// Whether [text] may be no answer (D14-1): it [saysNothing], has no letter
 /// or digit, or starts as one of the words above does, whatever the case
-/// and the punctuation. "None known" and "(see attached)" are; "Noneman"
-/// isn't.
+/// and the punctuation. "None known", "(see attached)" and "call Ann" are;
+/// "Noneman" isn't. Nor is "etc." on its own, as a list can end.
 bool mayNotAnswer(String text) {
   if (isTick(text)) return false;
   if (saysNothing(text)) return true;
@@ -57,6 +57,7 @@ bool mayNotAnswer(String text) {
       word[0]!,
   ];
   return words.isEmpty ||
+      words.length == 1 && words.single == 'etc' ||
       _noAnswers.any(
         (start) =>
             start.length <= words.length &&

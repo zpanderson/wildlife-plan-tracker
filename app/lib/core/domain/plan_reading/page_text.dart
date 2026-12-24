@@ -23,8 +23,9 @@ final class PageText {
   /// one answer.
   final List<PageLetter> letters;
 
-  /// Whether a picture covers the page. Its text, if it has any, is then
-  /// what a scanner made of the picture.
+  /// Whether the page is a picture: one covers it, or most of its letters
+  /// are on pictures. Its text, if it has any, is then what a scanner made of
+  /// the picture.
   final bool isPicture;
 }
 

@@ -267,14 +267,34 @@ final class PdfiumPdfPages implements PdfPages, PdfText {
     if (letters.length != places.length) {
       throw const FormatException('Letters without places');
     }
-    final covered = [
-      for (final image in await page.loadImages())
-        image.bounds.width * image.bounds.height,
-    ].fold(0.0, (most, area) => area > most ? area : most);
+    final pictures = [
+      for (final image in await page.loadImages()) image.bounds,
+    ];
+    // Many scanners store a page as strips or patches, none of them large,
+    // with the words they read unseen on top (D14-3).
+    var written = 0;
+    var onPictures = 0;
+    for (final (i, letter) in letters.indexed) {
+      if (String.fromCharCode(letter).trim().isEmpty) continue;
+      written++;
+      final x = (places[i].left + places[i].right) / 2;
+      final y = (places[i].top + places[i].bottom) / 2;
+      if (pictures.any(
+        (at) => x >= at.left && x <= at.right && y >= at.bottom && y <= at.top,
+      )) {
+        onPictures++;
+      }
+    }
     return PageText(
       width: width,
       height: height,
-      isPicture: covered >= width * height * PlanTextLimits.pictureCover,
+      isPicture:
+          pictures.any(
+            (at) =>
+                at.width * at.height >=
+                width * height * PlanTextLimits.pictureCover,
+          ) ||
+          onPictures > written * PlanTextLimits.lettersOnPictures,
       letters: [
         for (final (i, letter) in letters.indexed)
           PageLetter(
