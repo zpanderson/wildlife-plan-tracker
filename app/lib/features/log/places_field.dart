@@ -21,7 +21,7 @@ class PlacesField extends StatelessWidget {
     required this.onChoose,
     required this.decoration,
     this.advice = const [],
-    this.addPlace,
+    required this.addPlace,
     this.added = const [],
     this.follows = false,
     this.amount,
@@ -52,9 +52,9 @@ class PlacesField extends StatelessWidget {
   /// For each place that wasn't on the map that day.
   final List<Advice> advice;
 
-  /// "Add a box here" (S12-3), shown while none is on the map; null for
-  /// areas and lines.
-  final Widget? addPlace;
+  /// "Add a box here" (S12-3) or "Draw a food plot" (S15-2), shown while
+  /// none is on the map.
+  final Widget addPlace;
 
   /// The names of the places added from this form: they are saved whatever
   /// becomes of the entry.
@@ -117,11 +117,7 @@ class PlacesField extends StatelessWidget {
           ),
         ),
         for (final a in advice) line(AdviceView(a)),
-        if (!onMap) ...[
-          if (words.drawIt case final drawIt?)
-            line(Text(drawIt, style: theme.secondaryText)),
-          ?addPlace,
-        ],
+        if (!onMap) addPlace,
         if (unmeasured.isNotEmpty)
           line(
             Text(

@@ -147,7 +147,7 @@ void main() {
       ('Description', (t) => typeIn(t, 'Description', 'Trough checks')),
       ('Target amount', (t) => typeIn(t, 'Target amount', '14')),
       ('Unit', (t) => choose<PracticeUnit>(t, 'Unit', 'acres')),
-      ('Area or location', (t) => typeIn(t, 'Area or location', 'Creek')),
+      ("In the plan's words", (t) => typeIn(t, "In the plan's words", 'Creek')),
       ('Window starts', (t) => choose<int>(t, 'Window starts', 'Apr')),
       ('Window ends', (t) => choose<int>(t, 'Window ends', 'Oct')),
       ('Frequency', (t) => choose<FrequencyKind>(t, 'Frequency', 'Monthly')),
@@ -236,7 +236,7 @@ void main() {
       }
       await tapVisible(tester, find.text('Prescribed burning'));
       expect(appBarText('Edit practice'), findsOneWidget);
-      await typeIn(tester, 'Area or location', 'East pasture');
+      await typeIn(tester, "In the plan's words", 'East pasture');
       await systemBackSettled(tester);
       expect(discardChangesDialog, findsOneWidget);
       await discardChanges(tester);
@@ -249,7 +249,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tapVisible(tester, find.text('Prescribed burning'));
-      await typeIn(tester, 'Area or location', 'East pasture');
+      await typeIn(tester, "In the plan's words", 'East pasture');
       await saveEditor(tester);
       expect(find.byType(AlertDialog), findsNothing, reason: 'Save never asks');
       expect(editor, findsNothing);
@@ -300,7 +300,7 @@ void main() {
         expect(editor, findsOneWidget);
         expect(textIn(tester, 'Description'), 'Trough checks');
         expect(textIn(tester, 'Target amount'), '12');
-        expect(textIn(tester, 'Area or location'), 'Liberty Pasture');
+        expect(textIn(tester, "In the plan's words"), 'Liberty Pasture');
         expect(textIn(tester, 'Times a year'), '4');
         expect(chosen<int>(tester, 'Window starts'), 4);
         expect(chipSelectedYears(tester), [2025, 2026, 2027]);

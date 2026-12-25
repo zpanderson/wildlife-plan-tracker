@@ -4,6 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/count_word.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/feature_details.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/drawing.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
@@ -47,14 +48,12 @@ MapFeatureInfo _place(
   String name,
   MapFeatureType type, {
   Geometry? shape,
-  String? practiceKey,
   List<(DateTime?, Geometry?)>? was,
 }) => MapFeatureInfo(
   id: name,
   type: type,
   name: name,
   geometry: shape ?? PointGeometry(GeoPoint(30, -98)),
-  practiceKey: practiceKey,
   placements: was == null
       ? null
       : [
@@ -182,7 +181,6 @@ void main() {
         'others, those not there that day and the deleted', () {
       final groups = placeGroups(
         places: _boxes,
-        practiceKey: 'p1',
         date: _day,
         live: [
           for (final n in [10, 2, 1]) _place('Box $n', MapFeatureType.nestBox),
@@ -205,31 +203,66 @@ void main() {
       expect(names(groups.deleted), ['Box 9']);
     });
 
-    test('S12-2: places tied to the practice lead, then the types in the '
-        "file's order", () {
+    test('S12-2: the practice\'s types are in the file\'s order', () {
+      // S15-10 (2026-12-25): was with S15-4's order for the places used,
+      // which are a group of their own now.
       final groups = placeGroups(
         places: PracticePlaces(
           types: const [MapFeatureType.pasture, MapFeatureType.foodPlot],
           measure: PlaceMeasure.acres,
         ),
-        practiceKey: 'p1',
         date: _day,
         live: [
           _place('A plot', MapFeatureType.foodPlot, shape: _square(.001)),
           _place('B pasture', MapFeatureType.pasture, shape: _square(.001)),
+        ],
+      );
+      expect(groups.offered.map((p) => p.name), ['B pasture', 'A plot']);
+      expect(groups.forPractice, isEmpty);
+    });
+
+    test('S15-10: the places chosen for the practice are a group of their '
+        'own, whatever their type, its types first; one not there that day '
+        'stays with those not there', () {
+      final groups = placeGroups(
+        places: _boxes,
+        used: {'Box 10', 'Box 2', 'Gate', 'Box 4'},
+        date: _day,
+        live: [
+          for (final n in [10, 2, 1]) _place('Box $n', MapFeatureType.nestBox),
+          _place('Gate', MapFeatureType.gate),
+          _place('Barn gate', MapFeatureType.gate),
           _place(
-            'C plot',
-            MapFeatureType.foodPlot,
-            shape: _square(.001),
-            practiceKey: 'p1',
+            'Box 4',
+            MapFeatureType.nestBox,
+            was: [(DateTime.utc(2026, 7, 1), PointGeometry(GeoPoint(30, -98)))],
           ),
         ],
       );
-      expect(groups.offered.map((p) => p.name), [
-        'C plot',
-        'B pasture',
-        'A plot',
-      ]);
+      List<String> names(List<MapFeatureInfo> places) => [
+        for (final place in places) place.name,
+      ];
+      expect(names(groups.forPractice), ['Box 2', 'Box 10', 'Gate']);
+      expect(names(groups.offered), ['Box 1']);
+      expect(names(groups.other), ['Barn gate']);
+      expect(names(groups.notThere), ['Box 4']);
+    });
+
+    test('S15-10: a practice that names no types has its chosen places, and '
+        'every other place by name', () {
+      final groups = placeGroups(
+        places: PracticePlaces(types: const []),
+        used: {'Tank'},
+        date: _day,
+        live: [
+          _place('Gate', MapFeatureType.gate),
+          _place('Tank', MapFeatureType.waterSource),
+          _place('Box 1', MapFeatureType.nestBox),
+        ],
+      );
+      expect(groups.forPractice.map((p) => p.name), ['Tank']);
+      expect(groups.offered, isEmpty);
+      expect(groups.other.map((p) => p.name), ['Box 1', 'Gate']);
     });
 
     test('S12-2: nearest first goes by where each place is', () {
@@ -286,6 +319,20 @@ void main() {
       );
     });
 
+    test('S15-10: the fold after "For this practice" is named for the '
+        'others; a practice that names no types picks "Places", and any '
+        'place is one', () {
+      final plots = words([MapFeatureType.foodPlot], PlaceMeasure.acres);
+      final none = words([], null);
+      expect(plots.otherLabel, 'Other food plots');
+      expect(plots.canAdd, isTrue);
+      expect(plots.picks(_place('Gate', MapFeatureType.gate)), isFalse);
+      expect(none.rowLabel, 'Places on the map');
+      expect(none.chooseTitle, 'Choose places');
+      expect(none.canAdd, isFalse);
+      expect(none.picks(_place('Gate', MapFeatureType.gate)), isTrue);
+    });
+
     test('S12-2: how many are chosen, and their amount', () {
       final boxes = words(
         [MapFeatureType.nestBox],
@@ -321,21 +368,30 @@ void main() {
       },
     );
 
-    test('S12-2, S12-3: with none on the map, areas and lines say to draw '
-        'them; points are added here', () {
+    test('S15-2: areas and lines are drawn, points are added here; with none '
+        'there that day the row says so', () {
       final plots = words([MapFeatureType.foodPlot], PlaceMeasure.acres);
       final fence = words([MapFeatureType.fence], PlaceMeasure.miles);
-      expect(plots.drawIt, 'Draw it on the Map tab, or type the acres now.');
-      expect(fence.drawIt, 'Draw it on the Map tab, or type the miles now.');
-      expect(plots.addedType, isNull);
-      expect(fence.addedType, isNull);
+      final any = words(
+        PracticePlaces.any(GeometryKind.area).types,
+        PlaceMeasure.acres,
+      );
+      expect(
+        (plots.drawn, plots.addedType, plots.addLabel),
+        (DrawingTarget.area, MapFeatureType.foodPlot, 'Draw a food plot'),
+      );
+      expect(
+        (fence.drawn, fence.addLabel),
+        (DrawingTarget.line, 'Draw a fence'),
+      );
+      expect(any.addLabel, 'Draw an area');
+      expect(plots.newName(['Food plot 2']), 'Food plot 3');
       final boxes = words(
         [MapFeatureType.nestBox],
         PlaceMeasure.count,
         word: box,
       );
-      expect(boxes.drawIt, isNull);
-      expect(boxes.addedType, MapFeatureType.nestBox);
+      expect((boxes.drawn, boxes.addedType), (null, MapFeatureType.nestBox));
       expect(
         boxes.chosenText(chosen: 0, offered: 0, some: true),
         'None there on that date',
@@ -345,7 +401,7 @@ void main() {
     test('S12-3: "Add a box here", in the plan\'s word when they are counted, '
         'else the map\'s', () {
       expect(
-        words([MapFeatureType.nestBox], PlaceMeasure.count, word: box).addHere,
+        words([MapFeatureType.nestBox], PlaceMeasure.count, word: box).addLabel,
         'Add a box here',
       );
       expect(
@@ -353,7 +409,7 @@ void main() {
           [MapFeatureType.waterSource],
           PlaceMeasure.count,
           word: const CountWord(one: 'overflow', other: 'overflows'),
-        ).addHere,
+        ).addLabel,
         'Add an overflow here',
       );
       // "checks" counts checks, not water sources.
@@ -362,16 +418,16 @@ void main() {
           [MapFeatureType.waterSource],
           null,
           word: const CountWord(one: 'check', other: 'checks'),
-        ).addHere,
+        ).addLabel,
         'Add a water source here',
       );
-      expect(words([MapFeatureType.trap], null).addHere, 'Add a trap here');
+      expect(words([MapFeatureType.trap], null).addLabel, 'Add a trap here');
       expect(
         words(
           PracticePlaces.any(GeometryKind.point).types,
           PlaceMeasure.count,
           word: const CountWord(one: 'snag', other: 'snags'),
-        ).addHere,
+        ).addLabel,
         'Add a snag here',
       );
     });

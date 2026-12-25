@@ -10,12 +10,20 @@
 /// never compared (overview design 5.1).
 library;
 
+import 'formatting.dart' show cappedList;
 import 'photos/photo_messages.dart' show discardLabel, keepEditingLabel;
 
 /// The texts of "Discard changes?" (S04-19 AC2).
 abstract final class DiscardTexts {
   static const title = 'Discard changes?';
   static const text = "What you changed here won't be saved.";
+
+  /// [text], and that the [places] added to the map meanwhile stay there
+  /// (S15-6, S15-7; D103).
+  static String withPlaces(String text, List<String> places) => places.isEmpty
+      ? text
+      : '$text ${cappedList(places)} '
+            '${places.length == 1 ? 'stays' : 'stay'} on the map.';
   static const keepEditing = keepEditingLabel;
   static const discard = discardLabel;
 

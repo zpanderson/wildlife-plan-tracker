@@ -17,6 +17,8 @@ import '../../core/domain/entry_detail.dart';
 import '../../core/domain/map/entry_map_check.dart';
 import '../../core/domain/map/feature_details.dart';
 
+export '../../core/map/map_providers.dart' show propertyMapFeaturesProvider;
+
 /// The log entry with this id; null when there is none or it is deleted
 /// (S02-14 AC12). Emits again whenever it changes.
 final entryProvider = StreamProvider.autoDispose.family<LogEntry?, String>(
@@ -82,17 +84,6 @@ final entryViewProvider = Provider.autoDispose
         ),
       ));
     });
-
-/// Every map feature of the property with this id, deleted ones included,
-/// so the entry form can name a deleted feature an entry is linked to
-/// (S03-10 AC8).
-final propertyMapFeaturesProvider = StreamProvider.autoDispose
-    .family<List<StoredMapFeature>, String>(
-      (ref, propertyId) => ref
-          .watch(mapFeatureRepositoryProvider)
-          .watchForProperty(propertyId, includeDeleted: true),
-      retry: noRetry,
-    );
 
 /// The map features the entry with this id is linked to, deleted ones
 /// included (S03-10 AC8, AC9).

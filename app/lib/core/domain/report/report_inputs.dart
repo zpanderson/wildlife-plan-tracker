@@ -18,6 +18,7 @@ import '../map/boundary.dart';
 import '../map/counted_once.dart';
 import '../map/geo_point.dart';
 import '../map/map_feature.dart';
+import '../map/place_uses.dart' show PlaceUses;
 import '../map/placement.dart';
 import '../map/symbol_library.dart' show SymbolChoices;
 import '../photos/photo_labels.dart';
@@ -318,6 +319,7 @@ final class ReportInputs {
     this.workDetails,
     this.hasPlanFiles = false,
     this.pickedPlaces = const {},
+    this.placeUses = PlaceUses.none,
   }) : owners = List.unmodifiable(owners),
        accounts = List.unmodifiable(accounts),
        entries = List.unmodifiable(entries),
@@ -424,4 +426,8 @@ final class ReportInputs {
   /// place counts once in the year's amounts (S13-1, `countedOnce`). An
   /// entry's own line keeps what it logged.
   final Map<String, PickedPlaces> pickedPlaces;
+
+  /// What the live places are used for today (S15-4), for the map's key
+  /// (S15-11): a use has no dates of its own.
+  final PlaceUses placeUses;
 }

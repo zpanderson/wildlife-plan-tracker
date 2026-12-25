@@ -18,7 +18,12 @@ import '../../core/domain/plan_reading/plan_says.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_input.dart';
 import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/practice_places_row.dart';
 import 'wizard_layout.dart';
+
+/// Under the step's first line (S15-7).
+const placesOptionalText =
+    'Places are optional. Add them now, or later from the Plan screen.';
 
 /// Step 4: one section per ticked activity, with its practices and buttons
 /// to add from the catalog or in the plan's own words (S01-9 AC1–AC11).
@@ -86,6 +91,8 @@ class _PracticesStepState extends ConsumerState<PracticesStep> {
           "Add each practice in your plan, from the catalog or in your plan's "
           'own words.',
         ),
+        const SizedBox(height: 8),
+        const Text(placesOptionalText),
         if (missing != null) ...[
           const SizedBox(height: 16),
           AdviceView(
@@ -160,7 +167,7 @@ class _ActivitySection extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
-          for (final practice in practices)
+          for (final practice in practices) ...[
             ListTile(
               key: ValueKey('practice-${practice.id}'),
               contentPadding: EdgeInsets.zero,
@@ -189,6 +196,12 @@ class _ActivitySection extends StatelessWidget {
                 AppRoutes.editPractice(propertyId, practice.id, mode: mode),
               ),
             ),
+            PracticePlacesRow(
+              key: ValueKey('places-${practice.id}'),
+              propertyId: propertyId,
+              practice: practice,
+            ),
+          ],
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,

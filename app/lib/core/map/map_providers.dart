@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../data/providers.dart';
+import '../data/repositories/map_feature_repository.dart';
 import '../data/watch_providers.dart';
 import '../domain/map/boundary.dart';
 import '../domain/map/symbol_library.dart';
@@ -48,6 +49,17 @@ final mapBoundaryProvider = StreamProvider.autoDispose
     .family<BoundaryReading, String>(
       (ref, propertyId) =>
           ref.watch(propertyRepositoryProvider).watchBoundary(propertyId),
+      retry: noRetry,
+    );
+
+/// Every map feature of the property with this id, deleted ones included,
+/// so the entry form can name a deleted feature an entry is linked to
+/// (S03-10 AC8), and the lists of places to choose (S15-6).
+final propertyMapFeaturesProvider = StreamProvider.autoDispose
+    .family<List<StoredMapFeature>, String>(
+      (ref, propertyId) => ref
+          .watch(mapFeatureRepositoryProvider)
+          .watchForProperty(propertyId, includeDeleted: true),
       retry: noRetry,
     );
 

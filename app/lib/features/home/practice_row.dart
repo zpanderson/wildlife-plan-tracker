@@ -7,7 +7,7 @@ import '../../core/domain/home_practices.dart';
 import '../../core/widgets/status_pill.dart';
 
 /// One planned practice on Home's one list (S01-10 AC6–AC8; S08-10, H1,
-/// H2): description, location, the window when there is one (H7), "Window
+/// H2): description, where it is done ([where], S15-11), the window when there is one (H7), "Window
 /// ended Sep 30" when overdue, the status chip and "Overdue" or "Due now",
 /// then either a progress bar with "40 of 60 acres" or, without a target,
 /// the entry count with "Mark done" / "Undo". The whole row opens Log work
@@ -16,12 +16,16 @@ class PracticeRow extends StatelessWidget {
   const PracticeRow({
     super.key,
     required this.row,
+    this.where,
     required this.onTap,
     required this.onMarkDone,
     required this.onUndo,
   });
 
   final HomePracticeRow row;
+
+  /// `practiceWhere`: its places on the map, else the plan's words.
+  final String? where;
   final VoidCallback onTap;
   final VoidCallback onMarkDone;
   final VoidCallback onUndo;
@@ -60,8 +64,8 @@ class PracticeRow extends StatelessWidget {
                               practice.description,
                               style: theme.rowTitleText,
                             ),
-                            if (practice.location case final location?)
-                              Text(location, style: theme.secondaryText),
+                            if (where case final where?)
+                              Text(where, style: theme.secondaryText),
                             // The window only when there is one (S08-8
                             // H7): no "Year-round" on every row.
                             if (!practice.window.coversWholeYear)

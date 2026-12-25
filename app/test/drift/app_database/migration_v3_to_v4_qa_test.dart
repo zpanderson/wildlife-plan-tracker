@@ -366,6 +366,10 @@ const _v7Indexes = [
 const _v8Tables = ['entry_details'];
 const _v8Indexes = ['entry_details_entry', 'entry_details_property'];
 
+/// S15-4 (2026-12-25): the table and indexes version 9 adds.
+const _v9Tables = ['feature_practices'];
+const _v9Indexes = ['feature_practices_feature', 'feature_practices_property'];
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   late SchemaVerifier verifier;
@@ -438,6 +442,7 @@ void main() {
         ..._v6Indexes,
         ..._v7Indexes,
         ..._v8Indexes, // S10-1 (2026-12-22).
+        ..._v9Indexes, // S15-4 (2026-12-25).
       ]..sort(),
     );
     expect(
@@ -449,6 +454,7 @@ void main() {
         ..._v6Tables,
         ..._v7Tables,
         ..._v8Tables, // S10-1 (2026-12-22).
+        ..._v9Tables, // S15-4 (2026-12-25).
       ]..sort(),
     );
     expect(await _names(db, 'trigger'), isEmpty);
@@ -570,6 +576,13 @@ void main() {
                 'CHECK(length(trim(kind,char(9,10,13,32)))>0),',
                 '',
               );
+    // S15-4 (2026-12-25): version 9 drops map_features' CHECK that a feature
+    // with a practice has an activity.
+    const practiceCheck = 'CHECK(practice_keyISNULLORactivityISNOTNULL)';
+    String undoS154(String key, String value) =>
+        key != 'map_features' || value.contains(practiceCheck)
+        ? value
+        : value.replaceFirst(RegExp(r'\)$'), ',$practiceCheck)');
     Map<String, String> v4Part(Map<String, String> all) => {
       for (final MapEntry(:key, :value) in all.entries)
         if (![
@@ -581,8 +594,10 @@ void main() {
           ..._v7Indexes,
           ..._v8Tables, // S10-1 (2026-12-22): left out too.
           ..._v8Indexes,
+          ..._v9Tables, // S15-4 (2026-12-25): left out too.
+          ..._v9Indexes,
         ].contains(key))
-          key: undoS061(key, value),
+          key: undoS154(key, undoS061(key, value)),
     };
     final dump = v4.DatabaseAtV4((await verifier.schemaAt(4)).newConnection());
     addTearDown(dump.close);
@@ -661,8 +676,8 @@ void main() {
       await service.restore(await service.prepareRestore(zip));
       // S05-1 (2026-12-05): on to version 5. S06-1 (2026-12-08): on to version 6.
       // S07-1 (2026-12-12): on to version 7.
-      // S10-1 (2026-12-22): now 8.
-      expect(await phone.db.storedSchemaVersion(), 8);
+      // S15-4 (2026-12-25): now 9.
+      expect(await phone.db.storedSchemaVersion(), 9);
       expect(await phone.db.schemaShape(), await source.db.schemaShape());
       for (final table in _v3Tables) {
         if (table == 'local_settings') continue; // The phone's own.

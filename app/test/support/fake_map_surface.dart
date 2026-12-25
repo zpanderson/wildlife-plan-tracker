@@ -1,6 +1,7 @@
 // A fake map surface for screen tests (S03-8 AC3): it records the scene
 // and the camera moves, and lets a test send gestures at coordinates. No
 // tiles, no flutter_map.
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -226,6 +227,10 @@ class FakeLocationService implements LocationService {
   LocationResult result;
   var calls = 0;
 
+  /// When set, each request waits for it and answers what it completes with
+  /// (a slow fix, S15-1).
+  Completer<LocationResult>? answerLater;
+
   /// Whether location permission is granted (S03-19 AC3).
   bool permitted = true;
 
@@ -237,6 +242,8 @@ class FakeLocationService implements LocationService {
     Duration timeout = locationTimeout,
   }) async {
     calls++;
+    final later = answerLater;
+    if (later != null) return later.future;
     return result;
   }
 }

@@ -70,7 +70,6 @@ MapFeatureInfo featureAt(MapFeatureInfo feature, Place place) => MapFeatureInfo(
   name: feature.name,
   geometry: place.shape,
   activity: feature.activity,
-  practiceKey: feature.practiceKey,
   notes: feature.notes,
   unreadableReason: place.shape == null
       ? place.placement.unreadableReason

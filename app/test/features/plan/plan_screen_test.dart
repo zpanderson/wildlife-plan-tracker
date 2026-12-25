@@ -62,6 +62,9 @@ void main() {
           '200 acres a year',
           ' · ',
           'Dec–Mar',
+          // S15-9 (2026-12-25): where it is done is a row that opens
+          // "Choose places".
+          'Places',
           'North pasture',
         ]);
         expect(textsIn(tester, planActivity(Activity.census)), [
@@ -72,6 +75,8 @@ void main() {
           'Aug–Oct',
           ' · ',
           '3 times a year',
+          'Places',
+          'None on the map yet',
         ]);
         final habitatTop = tester.getTopLeft(
           planActivity(Activity.habitatControl),

@@ -163,9 +163,9 @@ final table = <Rule>[
     '10,000,000.01',
     'Use 10,000,000 or less',
   ),
-  ('Area or location', locationError, chars(200), null),
+  ("In the plan's words", locationError, chars(200), null),
   (
-    'Area or location',
+    "In the plan's words",
     locationError,
     chars(201),
     'Use 200 characters or fewer',

@@ -217,6 +217,10 @@ typedef LeftOutPlacePhotos = ({
   List<ReportPhoto> photos,
 });
 
+/// A practice of the year's plan that a place is used for (S15-11), named
+/// for the middle of a sentence.
+typedef ReportPlaceUse = ({String practiceKey, String name});
+
 /// The year's report (D52).
 final class YearReport {
   YearReport({
@@ -243,6 +247,7 @@ final class YearReport {
     this.hasPlanFiles = false,
     this.pickedPlaces = const {},
     this.placeTypes = const {},
+    this.placeUses = const {},
   }) : answers = Map.unmodifiable(answers),
        owners = List.unmodifiable(owners),
        work = List.unmodifiable(work),
@@ -319,6 +324,11 @@ final class YearReport {
   /// The type of each of the property's map features, by id, deleted ones
   /// included: an entry can name one (S13-2).
   final Map<String, MapFeatureType> placeTypes;
+
+  /// What each place is used for (S15-11), by place id: practices of the
+  /// year's plan, in its order. The map's key says them; no form line reads
+  /// them.
+  final Map<String, List<ReportPlaceUse>> placeUses;
 
   /// The features on the year's map (`featuresIn`, D37).
   final List<MapFeatureInfo> mapFeatures;
@@ -644,6 +654,23 @@ YearReport buildYearReport(
     placeTypes: {
       for (final feature in inputs.features) feature.info.id: feature.info.type,
     },
+    placeUses: {
+      for (final feature in inputs.features)
+        if (inputs.placeUses.practicesOf(feature.info.id) case final keys
+            when keys.isNotEmpty)
+          feature.info.id: [
+            for (final practice
+                in plan?.practices ?? const <PlannedPracticeInfo>[])
+              if (keys.contains(practice.practiceKey))
+                (
+                  practiceKey: practice.practiceKey,
+                  name: _inSentence(
+                    practice.description,
+                    inputs.catalogNames[practice.catalogKey],
+                  ),
+                ),
+          ],
+    },
     symbolChoices: inputs.symbolChoices,
     owners: inputs.owners,
     census: census,
@@ -667,6 +694,20 @@ YearReport buildYearReport(
     hasPlanFiles: inputs.hasPlanFiles,
     pickedPlaces: inputs.pickedPlaces,
   );
+}
+
+final _firstWord = RegExp('^[A-Za-z]+');
+
+/// [description] after "For": "warm-season food plots". Its first word is
+/// put in lower case only where the catalog's own name starts with it: any
+/// other may be a name, as "Llano" is.
+String _inSentence(String description, String? catalogName) {
+  final word = _firstWord.stringMatch(description);
+  return word == null ||
+          catalogName == null ||
+          _firstWord.stringMatch(catalogName) != word
+      ? description
+      : description.replaceFirst(word, word.toLowerCase());
 }
 
 ReportWorkEntry _workEntry(

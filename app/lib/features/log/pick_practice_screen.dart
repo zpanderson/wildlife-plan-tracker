@@ -2,12 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app/practice_place_names.dart';
 import '../../core/app/app_routes.dart';
 import '../../core/app/current_property.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_list.dart';
+import '../../core/domain/map/place_uses.dart' show practiceWhere;
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_progress.dart';
 import '../../core/widgets/system_bar.dart';
@@ -69,6 +71,19 @@ class PickPracticeScreen extends ConsumerWidget {
           final progress? => pickProgressLabel(progress),
           null => null,
         };
+    final placeNames = ref.watch(practicePlaceNamesProvider(propertyId));
+    // Its progress, then where it is done (S09-8, L5; S15-11).
+    String? lineOf(PlannedPracticeInfo practice) {
+      final parts = [
+        ?progressOf(practice),
+        ?practiceWhere(
+          placeNames[practice.practiceKey] ?? const [],
+          practice.location,
+        ),
+      ];
+      return parts.isEmpty ? null : parts.join(' · ');
+    }
+
     return _Scaffold(
       body: ListView(
         padding: padAboveSystemBar(context, const EdgeInsets.only(bottom: 24)),
@@ -78,7 +93,7 @@ class PickPracticeScreen extends ConsumerWidget {
               key: const ValueKey('pick-recent'),
               title: 'Recent',
               practices: recent,
-              progressOf: progressOf,
+              lineOf: lineOf,
               mapFeatureId: mapFeatureId,
             ),
           for (final group in groupByActivity(practices, (p) => p.activity))
@@ -86,7 +101,7 @@ class PickPracticeScreen extends ConsumerWidget {
               key: ValueKey('pick-${group.activity.name}'),
               title: group.activity.label,
               practices: group.items,
-              progressOf: progressOf,
+              lineOf: lineOf,
               mapFeatureId: mapFeatureId,
             ),
           const Divider(),
@@ -114,15 +129,15 @@ class _Section extends StatelessWidget {
     super.key,
     required this.title,
     required this.practices,
-    required this.progressOf,
+    required this.lineOf,
     this.mapFeatureId,
   });
 
   final String title;
   final List<PlannedPracticeInfo> practices;
 
-  /// The row's progress line ("30 of 40 acres"), or null.
-  final String? Function(PlannedPracticeInfo practice) progressOf;
+  /// The line under a row ("30 of 40 acres · North plot"), or null.
+  final String? Function(PlannedPracticeInfo practice) lineOf;
   final String? mapFeatureId;
 
   @override
@@ -143,10 +158,9 @@ class _Section extends StatelessWidget {
         for (final practice in practices)
           ListTile(
             title: Text(practice.description),
-            // Its progress, then its location (S09-8, L5).
-            subtitle: switch ([?progressOf(practice), ?practice.location]) {
-              final lines when lines.isNotEmpty => Text(lines.join(' · ')),
-              _ => null,
+            subtitle: switch (lineOf(practice)) {
+              final line? => Text(line),
+              null => null,
             },
             trailing: const Icon(Icons.chevron_right),
             onTap: () => openLogStep(

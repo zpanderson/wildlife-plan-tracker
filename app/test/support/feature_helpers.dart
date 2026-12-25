@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/entry_feature_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/feature_practice_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
@@ -79,6 +80,13 @@ class FeatureTestApp {
     currentUserId: () async => 'local:test-user',
   );
 
+  /// What the places are used for (S15-4).
+  late final uses = FeaturePracticeRepository(
+    app.db,
+    clock: app.clock,
+    currentUserId: () async => 'local:test-user',
+  );
+
   AppDatabase get db => app.db;
 
   Future<void> pump(WidgetTester tester) async {
@@ -108,23 +116,32 @@ class FeatureTestApp {
     Activity? activity,
     String? practiceKey,
     String? notes,
-  }) => features.add(
-    propertyId,
-    MapFeatureFields(
-      type:
-          type ??
-          switch (geometry.kind) {
-            GeometryKind.point => MapFeatureType.feeder,
-            GeometryKind.line => MapFeatureType.spotlightRoute,
-            GeometryKind.area => MapFeatureType.foodPlot,
-          },
-      name: name,
-      geometry: toGeoJson(geometry),
-      activity: activity,
-      practiceKey: activity == null ? null : practiceKey,
-      notes: notes,
-    ),
-  );
+  }) async {
+    final added = await features.add(
+      propertyId,
+      MapFeatureFields(
+        type:
+            type ??
+            switch (geometry.kind) {
+              GeometryKind.point => MapFeatureType.feeder,
+              GeometryKind.line => MapFeatureType.spotlightRoute,
+              GeometryKind.area => MapFeatureType.foodPlot,
+            },
+        name: name,
+        geometry: toGeoJson(geometry),
+        activity: activity,
+        notes: notes,
+      ),
+    );
+    if (practiceKey != null) {
+      await uses.setPractices(propertyId, added.id, {practiceKey});
+    }
+    return added;
+  }
+
+  /// The practices feature [id] is used for (S15-4).
+  Future<Set<String>> usedFor(String propertyId, String id) async =>
+      (await uses.getForProperty(propertyId)).practicesOf(id);
 
   /// A feeder point under Supplemental food.
   Future<StoredMapFeature> feeder(

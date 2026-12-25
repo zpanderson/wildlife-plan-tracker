@@ -758,6 +758,18 @@ void main() {
         ),
         stamp,
       );
+      // S15-4 (2026-12-25): the schema 9 shared table.
+      final place = (await data.db.select(data.db.mapFeatures).get()).first;
+      await data.writer.insert(
+        data.db.featurePractices,
+        FeaturePracticesCompanion(
+          id: Value(featurePracticeId(place.id, 'practice-key-1')),
+          propertyId: Value(place.propertyId),
+          mapFeatureId: Value(place.id),
+          practiceKey: const Value('practice-key-1'),
+        ),
+        stamp,
+      );
       await ReminderRepository(
         data.db,
         clock: data.stamps.clock,
@@ -787,8 +799,8 @@ void main() {
       // map_symbol_choices; S05-1 (2026-12-05) map_feature_placements and
       // property_boundaries; S06-1 (2026-12-08) report_answers and reports;
       // S07-1 (2026-12-12) the five census tables; S10-1 (2026-12-22)
-      // entry_details.
-      expect(tables, hasLength(24));
+      // entry_details; S15-4 (2026-12-25) feature_practices.
+      expect(tables, hasLength(25));
       for (final table in tables) {
         final rows = await data.db.select(table).get();
         expect(rows, isNotEmpty, reason: table.actualTableName);

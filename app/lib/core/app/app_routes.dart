@@ -1,7 +1,10 @@
 import '../domain/activity.dart';
 import '../domain/agenda.dart';
+import '../domain/map/drawing.dart' show DrawingTarget;
+import '../domain/map/map_feature.dart' show MapFeatureType;
 import '../domain/map/map_symbol.dart';
 import '../domain/map/placements.dart' show workDateText;
+import '../domain/practice_unit.dart';
 import 'import_steps.dart';
 
 /// Router locations. Screens outside the shell (forms, the import wizard)
@@ -106,6 +109,59 @@ abstract final class AppRoutes {
 
   /// The path of [placeNewPoint].
   static const placeNewPointPath = '/map-features/place';
+
+  /// Drawing an area, a line or the boundary of [propertyId] outside the
+  /// Map tab (S15-1; D106). A place opens [newMapFeature] at Finish, with
+  /// [type] and [name] filled in, and gives back what that form does; [type]
+  /// must be of [target]'s kind. The boundary is saved here and gives back a
+  /// `BoundarySaved`.
+  static String drawOnMap(
+    String propertyId,
+    DrawingTarget target, {
+    MapFeatureType? type,
+    String? name,
+  }) => Uri(
+    path: drawOnMapPath,
+    queryParameters: {
+      'propertyId': propertyId,
+      'draw': target.name,
+      'type': ?type?.name,
+      'name': ?name,
+    },
+  ).toString();
+
+  /// "Choose places" (S15-6): the places of [propertyId] for one practice,
+  /// with [chosen] ticked. [practice] is the practice's words in the plan;
+  /// its [catalogKey] gives its types and what it counts, and is null for
+  /// one in the plan's own words. [planWords] are where the plan says it is
+  /// done, a new place's first name. It writes nothing: "Done" gives back the
+  /// ticked ids as a `Set<String>`, and leaving gives back null.
+  static String choosePlaces(
+    String propertyId, {
+    required String practice,
+    String? catalogKey,
+    PracticeUnit? unit,
+    double? target,
+    String? planWords,
+    Iterable<String> chosen = const [],
+  }) => Uri(
+    path: choosePlacesPath,
+    queryParameters: {
+      'propertyId': propertyId,
+      'practice': practice,
+      'catalogKey': ?catalogKey,
+      'unit': ?unit?.name,
+      'target': ?target?.toString(),
+      'planWords': ?planWords,
+      if (chosen.isNotEmpty) 'chosen': chosen.join(','),
+    },
+  ).toString();
+
+  /// The path of [choosePlaces].
+  static const choosePlacesPath = '/map-features/choose';
+
+  /// The path of [drawOnMap].
+  static const drawOnMapPath = '/map-features/draw';
 
   /// The path of [newMapFeature].
   static const newMapFeaturePath = '/map-features/new';

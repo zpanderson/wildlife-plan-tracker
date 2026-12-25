@@ -20,7 +20,9 @@ import 'package:wildlife_plan_tracker/core/widgets/plan_files.dart';
 import '../../support/test_app.dart';
 
 const _stays =
-    'Property details, such as county and acres, stay on the property.';
+    'Property details, such as county and acres, stay on the property. '
+    // S15-7 (2026-12-25, D103): what the map keeps is named too.
+    'Places you drew and the boundary stay on the map.';
 
 void _screen(WidgetTester tester, {double width = 540, double height = 1300}) {
   tester.view.physicalSize = Size(width * 2, height * 2);

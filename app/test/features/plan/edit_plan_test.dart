@@ -1023,7 +1023,10 @@ void main() {
         expect(
           find.text(
             'The saved plan stays as it is. Property details you changed, '
-            'such as county and acres, are kept. The 3 files you attached '
+            'such as county and acres, are kept. '
+            // S15-7 (2026-12-25, D103): what the map keeps is named too.
+            "Changes to places are kept for the saved plan's practices, and places "
+            'you drew and the boundary stay on the map. The 3 files you attached '
             'while editing will be deleted.',
           ),
           findsOneWidget,
@@ -1077,7 +1080,9 @@ void main() {
         expect(
           find.text(
             'The saved plan stays as it is. Property details you changed, '
-            'such as county and acres, are kept. The file you attached while '
+            'such as county and acres, are kept. '
+            "Changes to places are kept for the saved plan's practices, and places "
+            'you drew and the boundary stay on the map. The file you attached while '
             'editing will be deleted.',
           ),
           findsOneWidget,
@@ -1091,7 +1096,7 @@ void main() {
     );
 
     testWidgets(
-      'S02-13 AC12: with no file attached the dialog says only that the plan stays and property details are kept',
+      'S02-13 AC12: with no file attached the dialog says only that the plan stays and what is kept',
       (tester) async {
         final plan = await appWithSavedPlan();
         await pumpTall(plan.app, tester);
@@ -1104,7 +1109,9 @@ void main() {
         expect(
           find.text(
             'The saved plan stays as it is. Property details you changed, '
-            'such as county and acres, are kept.',
+            'such as county and acres, are kept. '
+            "Changes to places are kept for the saved plan's practices, and places "
+            'you drew and the boundary stay on the map.',
           ),
           findsOneWidget,
         );

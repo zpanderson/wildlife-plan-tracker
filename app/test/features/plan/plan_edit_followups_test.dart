@@ -18,7 +18,9 @@ import '../../support/test_app.dart';
 const discardTitle = 'Discard this edit?';
 const discardText =
     "You haven't changed the plan. Property details you changed, such as "
-    'county and acres, are kept either way.';
+    // S15-7 (2026-12-25, D103): what the map keeps is named too.
+    'county and acres, are kept either way. So are places you chose or drew, '
+    'and the boundary.';
 
 const adviceJul1 =
     "Version 2's plan years start in 2027, so 2026 will have no plan from "

@@ -21,6 +21,7 @@ import 'tables/changes.dart';
 import 'tables/documents.dart';
 import 'tables/entry_details.dart';
 import 'tables/entry_features.dart';
+import 'tables/feature_practices.dart';
 import 'tables/file_states.dart';
 import 'tables/harvest_records.dart';
 import 'tables/local_settings.dart';
@@ -75,6 +76,7 @@ part 'database.g.dart';
     RouteVisibility,
     PropertySpecies,
     EntryDetails,
+    FeaturePractices,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -83,7 +85,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -257,6 +259,7 @@ class AppDatabase extends _$AppDatabase {
         from5To6: _from5To6,
         from6To7: _from6To7,
         from7To8: _from7To8,
+        from8To9: _from8To9,
       )(m, from, to);
       final problems = await customSelect('PRAGMA foreign_key_check').get();
       if (problems.isNotEmpty) {
@@ -550,6 +553,54 @@ class AppDatabase extends _$AppDatabase {
     await m.createTable(schema.entryDetails);
     await m.createIndex(schema.entryDetailsEntry);
     await m.createIndex(schema.entryDetailsProperty);
+  }
+
+  /// Version 9 (S15-4): what a place is used for (D102; plan places design
+  /// 4.1).
+  ///
+  /// 1. `feature_practices` and its two indexes.
+  /// 2. One row for every `map_features` row that names a practice, with
+  ///    the id [featurePracticeId] and the feature's `property_id` and
+  ///    stamps, so every phone and every backup makes the same rows (D9). A
+  ///    deleted feature's row isn't deleted: a link outlives its feature's
+  ///    delete as `entry_features` does, and a restored place has its uses.
+  /// 3. `map_features` rebuilt with [TableMigration] without its CHECK that
+  ///    a practice needs an activity, every row copied as stored. Its
+  ///    `practice_key` is retired with its old values (D6), so the CHECK
+  ///    would stop an old value's place from ever taking "No activity".
+  Future<void> _from8To9(Migrator m, Schema9 schema) async {
+    await m.createTable(schema.featurePractices);
+    await m.createIndex(schema.featurePracticesProperty);
+    await m.createIndex(schema.featurePracticesFeature);
+
+    final features = await customSelect(
+      'SELECT id, property_id, practice_key, created_at, created_by, '
+      'updated_at, updated_by FROM map_features '
+      'WHERE length(trim(practice_key, char(9, 10, 13, 32))) > 0 '
+      'ORDER BY id',
+    ).get();
+    for (final row in features) {
+      final feature = row.data;
+      await customStatement(
+        'INSERT INTO feature_practices (id, created_at, created_by, '
+        'updated_at, updated_by, deleted_at, property_id, map_feature_id, '
+        'practice_key) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)',
+        [
+          featurePracticeId(
+            feature['id']! as String,
+            feature['practice_key']! as String,
+          ),
+          feature['created_at'],
+          feature['created_by'],
+          feature['updated_at'],
+          feature['updated_by'],
+          feature['property_id'],
+          feature['id'],
+          feature['practice_key'],
+        ],
+      );
+    }
+    await m.alterTable(TableMigration(schema.mapFeatures));
   }
 
   /// One `property_owners` row per name in each property's `owners`, and

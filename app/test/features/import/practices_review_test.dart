@@ -208,7 +208,7 @@ void main() {
           findsOneWidget,
         );
         expect(fieldText(tester, 'Target amount'), '');
-        expect(fieldText(tester, 'Area or location'), '');
+        expect(fieldText(tester, "In the plan's words"), '');
       },
     );
 
@@ -264,7 +264,7 @@ void main() {
         for (final label in [
           'Description',
           'Target amount',
-          'Area or location',
+          "In the plan's words",
         ]) {
           expect(field(label), findsOneWidget, reason: label);
         }
@@ -385,7 +385,7 @@ void main() {
         );
         await tapVisible(tester, find.text('Prescribed burning'));
         await tester.enterText(field('Target amount'), '200');
-        await tester.enterText(field('Area or location'), 'North pasture');
+        await tester.enterText(field("In the plan's words"), 'North pasture');
         await saveEditor(tester);
 
         final saved = (await practicesOf(app, draft.id)).single;
@@ -441,7 +441,7 @@ void main() {
         expect(appBarText('Edit practice'), findsOneWidget);
         expect(fieldText(tester, 'Description'), 'Prescribed burning');
         expect(fieldText(tester, 'Target amount'), '200');
-        expect(fieldText(tester, 'Area or location'), 'North pasture');
+        expect(fieldText(tester, "In the plan's words"), 'North pasture');
         expect(dropdownValue<int>(tester, 'Window starts'), 12);
 
         await tester.enterText(field('Target amount'), '150');
@@ -497,7 +497,7 @@ void main() {
         expect(find.text('Added'), findsOneWidget);
 
         await tapVisible(tester, brush);
-        await tester.enterText(field('Area or location'), 'South pasture');
+        await tester.enterText(field("In the plan's words"), 'South pasture');
         await saveEditor(tester);
         final practices = await practicesOf(app, draft.id);
         expect(practices.map((p) => p.catalogKey), [

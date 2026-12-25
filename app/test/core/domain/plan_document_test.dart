@@ -363,7 +363,9 @@ void main() {
 
     test('S02-10 AC8: the discard text counts the attached files', () {
       const stays =
-          'Property details, such as county and acres, stay on the property.';
+          'Property details, such as county and acres, stay on the property. '
+          // S15-7 (2026-12-25, D103).
+          'Places you drew and the boundary stay on the map.';
       expect(
         discardImportMessage(0),
         'The plan entered in the wizard will be deleted. $stays',

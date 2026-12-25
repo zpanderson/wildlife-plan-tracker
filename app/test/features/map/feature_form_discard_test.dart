@@ -1,11 +1,12 @@
 // S04-22 AC2, AC5 and AC7 on the feature form (D31): "Discard changes?"
 // through S04-19's guard, new or editing a feature, with a snapshot of its
-// name, type, activity, practice and notes. The form is opened by its
+// name, type, activity, what it is used for and notes. The form is opened by its
 // routes, over Home.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/feature_practice_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
@@ -17,6 +18,7 @@ import '../../support/discard_helpers.dart';
 import '../../support/form_discard_helpers.dart';
 import '../../support/schedule_helpers.dart' show pushTo;
 import '../../support/test_app.dart';
+import '../../support/used_for_helpers.dart';
 import 'add_point_test.dart'
     show
         PointTestApp,
@@ -25,7 +27,6 @@ import 'add_point_test.dart'
         nameField,
         notesField,
         p,
-        practiceField,
         selectedText,
         typeField;
 
@@ -53,11 +54,15 @@ Future<(PointTestApp, Property, StoredMapFeature)> feederOnPlan() async {
       type: MapFeatureType.feeder,
       name: 'Feeder 4',
       activity: Activity.supplementalFood,
-      practiceKey: practices[1].practiceKey,
       notes: 'North pasture',
       geometry: toGeoJson(PointGeometry(p(30.76, -98.69))),
     ),
   );
+  await FeaturePracticeRepository(
+    map.app.db,
+    clock: map.app.clock,
+    currentUserId: () async => 'local:test-user',
+  ).setPractices(property.id, stored.id, {practices[1].practiceKey});
   return (map, property, stored);
 }
 
@@ -143,7 +148,7 @@ void main() {
         final (map, _, feeder) = await feederOnPlan();
         await openEdit(tester, map, feeder);
         expect(textOf(tester, nameField), 'Feeder 4');
-        expect(selectedText(tester, practiceField()), 'Feeders');
+        expect(usedForText(tester), 'Feeders');
         expect(textOf(tester, notesField), 'North pasture');
         expect(hasChanges(tester), isFalse);
         await back(tester);
@@ -158,7 +163,7 @@ void main() {
       ('the name', (t) => typeIn(t, nameField, 'Feeder 5')),
       ('the type', (t) => choose(t, typeField, 'Water source')),
       ('the activity', (t) => choose(t, activityField(), 'Habitat control')),
-      ('the practice', (t) => choose(t, practiceField(), 'Hand feeding')),
+      ('what it is used for', (t) => tapUsedFor(t, ['Hand feeding'])),
       ('the notes', (t) => typeIn(t, notesField, 'South pasture')),
     ];
     for (final (name, change) in changes) {
@@ -200,8 +205,8 @@ void main() {
       await typeIn(tester, nameField, 'Feeder 4');
       await typeIn(tester, notesField, '');
       await typeIn(tester, notesField, 'North pasture');
-      await choose(tester, practiceField(), 'Hand feeding');
-      await choose(tester, practiceField(), 'Feeders');
+      await tapUsedFor(tester, ['Hand feeding']);
+      await tapUsedFor(tester, ['Hand feeding']);
       await choose(tester, typeField, 'Water source');
       await chooseScrolled(tester, typeField, 'Feeder');
       expect(selectedText(tester, typeField), 'Feeder');
@@ -219,7 +224,7 @@ void main() {
         await openEdit(tester, map, feeder);
         final before = await databaseRows(map.app.db);
         await typeIn(tester, nameField, 'Feeder 5');
-        await choose(tester, practiceField(), 'Hand feeding');
+        await tapUsedFor(tester, ['Hand feeding']);
         await typeIn(tester, notesField, 'South pasture');
 
         await back(tester);
@@ -229,7 +234,7 @@ void main() {
         expect(textOf(tester, nameField), 'Feeder 5');
         expect(selectedText(tester, typeField), 'Feeder');
         expect(selectedText(tester, activityField()), 'Supplemental food');
-        expect(selectedText(tester, practiceField()), 'Hand feeding');
+        expect(usedForText(tester), 'Feeders, Hand feeding');
         expect(textOf(tester, notesField), 'South pasture');
 
         await back(tester);

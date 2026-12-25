@@ -74,7 +74,10 @@ void main() {
   group('Discarding an edit (AC12)', () {
     const base =
         'The saved plan stays as it is. Property details you changed, such '
-        'as county and acres, are kept.';
+        'as county and acres, are kept. '
+        // S15-7 (2026-12-25, D103): what the map keeps.
+        "Changes to places are kept for the saved plan's practices, and "
+        'places you drew and the boundary stay on the map.';
 
     test('S02-13 AC12: with no file attached during the edit', () {
       expect(discardEditMessage(0), base);

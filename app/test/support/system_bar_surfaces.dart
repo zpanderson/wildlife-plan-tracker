@@ -35,10 +35,13 @@ import 'package:wildlife_plan_tracker/core/data/repositories/stamped_repository.
 import 'package:wildlife_plan_tracker/core/data/restore_swap.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/drawing.dart'
+    show DrawingTarget;
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminder_rule.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_review.dart'
     show beforeYouBuildTitle;
@@ -67,6 +70,8 @@ import 'package:wildlife_plan_tracker/features/log/pick_practice_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/unplanned_activity_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/choose_places_screen.dart';
+import 'package:wildlife_plan_tracker/features/map/draw_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart';
@@ -79,6 +84,7 @@ import 'package:wildlife_plan_tracker/features/map/overview_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/place_point_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/places_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/property_marker_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/used_for_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/visible_acres_screen.dart';
 import 'package:wildlife_plan_tracker/features/photos/photo_viewer_screen.dart';
 import 'package:wildlife_plan_tracker/features/plan/plan_screen.dart';
@@ -459,11 +465,49 @@ final barSurfaces = <BarSurface>[
       ),
     ),
   ),
+  // S15-1: an area, a line or the boundary drawn outside the Map tab.
+  BarSurface(
+    'Draw a place',
+    'route AppRoutes.drawOnMapPath',
+    shows: find.byType(DrawScreen),
+    open: push(
+      (w) => AppRoutes.drawOnMap(
+        w.property.id,
+        DrawingTarget.area,
+        type: MapFeatureType.foodPlot,
+        name: 'Food plot 1',
+      ),
+    ),
+  ),
+  // S15-6: the places a practice of the plan is for.
+  BarSurface(
+    'Places for a practice',
+    'route AppRoutes.choosePlacesPath',
+    shows: find.byType(ChoosePlacesScreen),
+    open: push(
+      (w) => AppRoutes.choosePlaces(
+        w.property.id,
+        practice: 'Warm-season food plots',
+        catalogKey: 'food_plots_warm_season',
+        unit: PracticeUnit.acres,
+      ),
+    ),
+  ),
   BarSurface(
     "A map feature's form",
     "route '/map-features/:featureId/edit'",
     shows: find.byType(FeatureFormScreen),
     open: push((w) => AppRoutes.editMapFeature(w.feature.id)),
+  ),
+  // S15-5: the practices a place is used for.
+  BarSurface(
+    "A map feature's \"Used for\"",
+    'page features/map/used_for_screen.dart chooseUsedFor',
+    shows: find.byType(UsedForScreen),
+    open: pushThenTap(
+      (w) => AppRoutes.editMapFeature(w.feature.id),
+      (_) => find.byKey(const ValueKey('feature-used-for')),
+    ),
   ),
   // S07-6 AC10: a route's "Visible acres" and its measurement editor.
   BarSurface(
@@ -1359,6 +1403,8 @@ final barSurfaces = <BarSurface>[
     'dialog features/map/feature_sheet.dart _FeatureSheetState._remove',
     'dialog features/map/feature_sheet.dart _FeatureSheetState._back',
     'dialog features/map/map_screen.dart _PropertyMapState._confirmDiscard',
+    // S15-1: "Discard this drawing?" outside the Map tab.
+    'dialog features/map/draw_screen.dart _DrawScreenState._confirmDiscard',
     'dialog features/map/map_screen.dart _PropertyMapState._confirmMove',
     // S05-4 AC9: "Edit shape"'s Save box, "Save the new shape of …?".
     'dialog features/map/map_screen.dart _PropertyMapState._saveEdit',

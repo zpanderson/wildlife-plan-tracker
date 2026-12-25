@@ -8,6 +8,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/drawing.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 
 GeoPoint p(double lat, double lng) => GeoPoint(lat, lng);
 
@@ -575,5 +576,15 @@ void main() {
       final area = AreaGeometry.ring(rectangle);
       expect(unvalidatedAcres(area), areaAcres(area));
     });
+  });
+
+  test('S15-1: the drawing is named for what it makes', () {
+    expect(
+      drawTitle(DrawingTarget.area, MapFeatureType.foodPlot),
+      'Draw a food plot',
+    );
+    expect(drawTitle(DrawingTarget.area), 'Draw an area');
+    expect(drawTitle(DrawingTarget.line), 'Draw a line');
+    expect(drawTitle(DrawingTarget.boundary), 'Draw boundary');
   });
 }

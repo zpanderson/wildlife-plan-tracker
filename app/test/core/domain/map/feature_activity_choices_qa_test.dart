@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/feature_form.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/place_uses.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
@@ -37,10 +38,14 @@ PropertyPlans onePlan(
   practicesByVersion: {'v1': practices},
 );
 
-/// The planned activities, as `featurePracticeChoices` sees them on [day].
+/// The activities with a practice "Used for" lists on [day] (S15-5).
 Set<Activity> practiceListActivities(PropertyPlans plans, DateTime day) => {
-  for (final a in Activity.values)
-    if (featurePracticeChoices(plans, a, day).isNotEmpty) a,
+  for (final practice in usedForChoices(
+    plans: plans,
+    today: day,
+    picks: (_) => true,
+  ).picking)
+    practice.activity,
 };
 
 void main() {

@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import '../count_word.dart';
 import '../formatting.dart';
 import '../practice_unit.dart';
+import 'drawing.dart';
 import 'feature_details.dart';
 import 'geo_point.dart';
 import 'geometry.dart';
@@ -26,6 +27,23 @@ Geometry? placeShapeOn(NamedFeature feature, DateTime date) {
     if (place.firstDay?.isAfter(date) ?? false) return place.shape;
   }
   return lastStood(history)?.shape;
+}
+
+/// The size of an area or a line for work on [date] ([placeShapeOn]), "4.5
+/// acres" or "3.18 miles". Null for a point and for a shape this version
+/// can't read.
+String? placeSizeOn(NamedFeature place, DateTime date) {
+  final shape = placeShapeOn(place, date);
+  if (shape == null || shape is PointGeometry) return null;
+  final info = place.info;
+  return featureMeasure(
+    MapFeatureInfo(
+      id: info.id,
+      type: info.type,
+      name: info.name,
+      geometry: shape,
+    ),
+  ).text;
 }
 
 /// What [measure] makes of one place with [shape]; null when it can't be
@@ -100,24 +118,26 @@ int comparePlaceNames(String a, String b) {
   return order != 0 ? order : a.compareTo(b);
 }
 
-/// The place list's groups: the [offered] places there on the entry's date,
-/// the [other] features there, those [notThere] that day and the [deleted]
-/// ones the entry names.
+/// The place list's groups: the places chosen [forPractice] (S15-10), the
+/// others [offered] and the [other] features, each there on the entry's
+/// date; those [notThere] that day; and the [deleted] ones the entry names.
 typedef PlaceGroups = ({
+  List<MapFeatureInfo> forPractice,
   List<MapFeatureInfo> offered,
   List<MapFeatureInfo> other,
   List<MapFeatureInfo> notThere,
   List<MapFeatureInfo> deleted,
 });
 
-/// Splits the property's features for a job of practice [practiceKey] that
-/// picks [places] on [date]. The offered are in this order: those tied to
-/// the practice, then by type as [places] names them, then by name.
+/// Splits the property's features for a job that picks [places] on [date].
+/// Those [used] for the practice, by id (`PlaceUses.placesOf`), are its own
+/// group whatever their type. That group and the offered are by type as
+/// [places] names them, then by name.
 PlaceGroups placeGroups({
   required PracticePlaces places,
-  required String? practiceKey,
   required DateTime date,
   required Iterable<MapFeatureInfo> live,
+  Set<String> used = const {},
   Iterable<MapFeatureInfo> deletedLinked = const [],
 }) {
   int byName(MapFeatureInfo a, MapFeatureInfo b) {
@@ -125,27 +145,32 @@ PlaceGroups placeGroups({
     return order != 0 ? order : a.id.compareTo(b.id);
   }
 
-  int rank(MapFeatureInfo f) =>
-      (practiceKey != null && f.practiceKey == practiceKey
-          ? 0
-          : places.types.length) +
-      places.types.indexOf(f.type);
+  // A type the practice doesn't name comes after those it does.
+  int rank(MapFeatureInfo f) => switch (places.types.indexOf(f.type)) {
+    -1 => places.types.length,
+    final named => named,
+  };
+  int byType(MapFeatureInfo a, MapFeatureInfo b) {
+    final order = rank(a).compareTo(rank(b));
+    return order != 0 ? order : byName(a, b);
+  }
+
+  final forPractice = <MapFeatureInfo>[];
   final offered = <MapFeatureInfo>[];
   final other = <MapFeatureInfo>[];
   final notThere = <MapFeatureInfo>[];
   for (final f in live) {
-    if (!linkedFeatureThereOn(linkedFeatureHistory(f, deleted: false), date)) {
+    if (!isThereOn(f, date)) {
       notThere.add(f);
+    } else if (used.contains(f.id)) {
+      forPractice.add(f);
     } else {
       (places.types.contains(f.type) ? offered : other).add(f);
     }
   }
   return (
-    offered: offered
-      ..sort((a, b) {
-        final order = rank(a).compareTo(rank(b));
-        return order != 0 ? order : byName(a, b);
-      }),
+    forPractice: forPractice..sort(byType),
+    offered: offered..sort(byType),
     other: other..sort(byName),
     notThere: notThere..sort(byName),
     deleted: [...deletedLinked]..sort(byName),
@@ -189,17 +214,20 @@ final class PlaceWords {
 
   GeometryKind get _kind => places.types.first.kind;
 
-  /// Whether [place] is of the practice's types.
-  bool picks(MapFeatureInfo place) => places.types.contains(place.type);
+  /// Whether [place] is of the practice's types; any place is when it names
+  /// none (S15-10).
+  bool picks(MapFeatureInfo place) =>
+      places.types.isEmpty || places.types.contains(place.type);
 
   /// What is picked, "Boxes", "Food plots", "Fence", "Areas": the practice's
   /// count word when the places are counted, else their type, else their
-  /// kind.
+  /// kind; "Places" when it names no types.
   String get label {
     if (places.measure == PlaceMeasure.count && countWord != null) {
       return amountFieldLabel(PracticeUnit.each, word: countWord);
     }
     return switch (places.types) {
+      [] => 'Places',
       [MapFeatureType.nestBox, ...] => 'Nest boxes',
       [MapFeatureType.fence] => 'Fence',
       [final type] => '${type.defaultName}s',
@@ -213,6 +241,9 @@ final class PlaceWords {
 
   /// The list's title: "Choose boxes".
   String get chooseTitle => 'Choose ${_lower(label)}';
+
+  /// The fold after "For this practice" (S15-10): "Other food plots".
+  String get otherLabel => 'Other ${_lower(label)}';
 
   /// The row with [chosen] of [offered] ticked: "12 of 14 chosen", "None of
   /// 14 chosen". With none to offer, [noneThatDay] when there are [some] on
@@ -230,21 +261,21 @@ final class PlaceWords {
 
   static const noneThatDay = 'None there on that date';
 
-  /// Under [noneOnMap] for areas and lines, which are drawn on the Map tab:
-  /// how to put one there, or go on without. Null for points, which
-  /// [addHere] adds.
-  String? get drawIt => _kind == GeometryKind.point
-      ? null
-      : switch (places.measure) {
-          null => 'Draw it on the Map tab.',
-          final measure =>
-            'Draw it on the Map tab, or type the ${measure.unit.label} now.',
-        };
+  /// Whether the list can add one: a practice that names no types doesn't
+  /// say what that would be, and has none of the words below.
+  bool get canAdd => places.types.isNotEmpty;
 
-  /// The type "Add a box here" adds (S12-3): the first the practice picks;
-  /// null for areas and lines.
-  MapFeatureType? get addedType =>
-      _kind == GeometryKind.point ? places.types.first : null;
+  /// The type "Add a box here" (S12-3) and "Draw a food plot" (S15-2) add:
+  /// the first the practice picks.
+  MapFeatureType get addedType => places.types.first;
+
+  /// What adding a place draws (S15-2): an area or a line; null for points,
+  /// which are placed.
+  DrawingTarget? get drawn => switch (_kind) {
+    GeometryKind.point => null,
+    GeometryKind.line => DrawingTarget.line,
+    GeometryKind.area => DrawingTarget.area,
+  };
 
   /// One of the places, in the plan's word when they are counted: "box",
   /// "trap".
@@ -253,9 +284,11 @@ final class PlaceWords {
     _ => _lower(places.types.first.defaultName),
   };
 
-  /// "Add a box here".
-  String get addHere =>
-      'Add ${'aeiou'.contains(_one[0]) ? 'an' : 'a'} $_one here';
+  /// The button that adds one: "Add a box here", "Draw a food plot".
+  String get addLabel => switch (drawn) {
+    null => 'Add ${'aeiou'.contains(_one[0]) ? 'an' : 'a'} $_one here',
+    final target => drawTitle(target, addedType),
+  };
 
   /// The name of a new place among the property's [names]: the next number
   /// after "Box 13", or after "Nest box 13" where the map's own name is the

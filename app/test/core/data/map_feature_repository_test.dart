@@ -80,14 +80,12 @@ void main() {
     String name = 'Feeder 1',
     String? notes,
     Activity? activity = Activity.supplementalFood,
-    String? practiceKey,
   }) => MapFeatureFields(
     type: type,
     geometry: geometry ?? toGeoJson(shape ?? _point),
     name: name,
     notes: notes,
     activity: activity,
-    practiceKey: practiceKey,
   );
 
   Future<String> rawGeometry(String id) async =>
@@ -122,7 +120,7 @@ void main() {
         'fields', () async {
       final added = await features.add(
         propertyId,
-        fields(notes: 'By the gate', practiceKey: 'pk-1'),
+        fields(notes: 'By the gate'),
       );
       expect(added.id, isUuidV4);
       expect(added.row.createdAt, data.stamps.stamp.at);
@@ -134,7 +132,6 @@ void main() {
       expect(added.info.geometry, _point);
       expect(added.info.notes, 'By the gate');
       expect(added.info.activity, Activity.supplementalFood);
-      expect(added.info.practiceKey, 'pk-1');
     });
 
     test('S03-7 AC4: update stamps updated_* only; softDelete sets '
@@ -233,10 +230,6 @@ void main() {
       await expectLater(
         features.add(propertyId, fields(name: '  ')),
         _argumentError(enterNameMessage),
-      );
-      await expectLater(
-        features.add(propertyId, fields(activity: null, practiceKey: 'pk-1')),
-        _argumentError(practiceNeedsActivityMessage),
       );
       await expectLater(
         features.add(propertyId, fields(name: 'x' * 101)),

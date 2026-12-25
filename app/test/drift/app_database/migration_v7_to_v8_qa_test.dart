@@ -77,9 +77,16 @@ void main() {
     Set<String> except = const {},
   }) async {
     final after = await rowsOf(db);
-    expect(await db.storedSchemaVersion(), 8);
-    expect(after.keys.toSet(), {...names, 'entry_details'});
+    // S15-4 (2026-12-25): now 9, with one more table, empty here: no place in
+    // the backup has a practice.
+    expect(await db.storedSchemaVersion(), 9);
+    expect(after.keys.toSet(), {
+      ...names,
+      'entry_details',
+      'feature_practices',
+    });
     expect(after['entry_details'], isEmpty);
+    expect(after['feature_practices'], isEmpty);
     for (final name in names) {
       if (except.contains(name)) continue;
       expect(after[name], before[name], reason: name);

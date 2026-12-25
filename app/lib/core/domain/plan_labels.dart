@@ -105,7 +105,9 @@ const discardEditTitle = 'Discard your plan changes?';
 String discardEditMessage(int attachedCount) {
   const base =
       'The saved plan stays as it is. Property details you changed, such as '
-      'county and acres, are kept.';
+      'county and acres, are kept. Changes to places are kept for the saved '
+      "plan's practices, and places you drew and the boundary stay on the "
+      'map.';
   return switch (attachedCount) {
     <= 0 => base,
     1 => '$base The file you attached while editing will be deleted.',
@@ -154,7 +156,8 @@ const discardUnchangedEditTitle = 'Discard this edit?';
 /// The text of that dialog (S03-30 AC2).
 const discardUnchangedEditMessage =
     "You haven't changed the plan. Property details you changed, such as "
-    'county and acres, are kept either way.';
+    'county and acres, are kept either way. So are places you chose or drew, '
+    'and the boundary.';
 
 /// The button of that dialog that keeps the draft for later (S03-30 AC2).
 const keepDraftLabel = 'Keep draft';

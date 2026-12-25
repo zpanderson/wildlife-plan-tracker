@@ -322,4 +322,22 @@ void main() {
       censusSurveyId('ab'),
     }, hasLength(4));
   });
+
+  test('S15-4 (D19): featurePracticeId is derivedId of feature_practices, the '
+      "place id and the practice key, pinned by Python's uuid5; each part "
+      'counts', () {
+    const place = '0b6f1f0e-3333-4aaa-8bbb-000000000001';
+    expect(
+      featurePracticeId(place, 'practice-key-1'),
+      '37b8586c-a00c-5ebe-914b-ecbe145aee70',
+    );
+    expect(featurePracticeId('f', 'k'), 'dc5ea478-9f89-5bcb-a48a-08941492f97c');
+    expect(featurePracticeId(place, 'k'), matches(_uuidV5));
+    expect({
+      featurePracticeId('ab', 'c'),
+      featurePracticeId('a', 'bc'),
+      featurePracticeId('ab', 'd'),
+      entryDetailId('ab', 'c'),
+    }, hasLength(4));
+  });
 }

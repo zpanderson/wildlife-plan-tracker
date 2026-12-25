@@ -197,8 +197,8 @@ Future<Object?> _openError(AppDatabase db) async {
 /// S07-1 (2026-12-12): the latest is 7, and the shape stays in version 7.
 Future<void> _expectVersion4Shape(
   GeneratedDatabase db, {
-  // S10-1 (2026-12-22): now 8.
-  int version = 8,
+  // S15-4 (2026-12-25): now 9.
+  int version = 9,
 }) async {
   expect(await _userVersion(db), version);
   final column = (await db.customSelect('PRAGMA table_info(properties)').get())
@@ -293,8 +293,8 @@ void main() {
     addTearDown(db.close);
     // S05-1 (2026-12-05): the latest is 5. S06-1 (2026-12-08): the latest is 6.
     // S07-1 (2026-12-12): the latest is 7.
-    // S10-1 (2026-12-22): now 8.
-    expect(db.schemaVersion, 8);
+    // S15-4 (2026-12-25): now 9.
+    expect(db.schemaVersion, 9);
     await _expectVersion4Shape(db);
   });
 
@@ -316,8 +316,8 @@ void main() {
       'schema dump and the generated version 4 helper', () {
     // S05-1 (2026-12-05): and version 5. S06-1 (2026-12-08): and version 6.
     // S07-1 (2026-12-12): and version 7.
-    // S10-1 (2026-12-22): and version 8.
-    expect(GeneratedHelper.versions, [1, 2, 3, 4, 5, 6, 7, 8]);
+    // S10-1, S15-4 (2026-12-25): and versions 8 and 9.
+    expect(GeneratedHelper.versions, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(
       File('drift_schemas/app_database/drift_schema_v4.json').existsSync(),
       isTrue,
@@ -386,8 +386,8 @@ void main() {
       expect(await _openError(retried), isNull);
       // S05-1 (2026-12-05): the latest version is 5. S06-1 (2026-12-08): the latest
       // version is 6. S07-1 (2026-12-12): the latest version is 7.
-      // S10-1 (2026-12-22): now 8.
-      expect(await _userVersion(retried), 8);
+      // S15-4 (2026-12-25): now 9.
+      expect(await _userVersion(retried), 9);
       await _expectVersion4Shape(retried);
     },
   );
@@ -476,8 +476,8 @@ void main() {
       await service.restore(await service.prepareRestore(zip));
       // S05-1 (2026-12-05): on to version 5. S06-1 (2026-12-08): on to version 6.
       // S07-1 (2026-12-12): on to version 7.
-      // S10-1 (2026-12-22): now 8.
-      expect(await phone.db.storedSchemaVersion(), 8);
+      // S15-4 (2026-12-25): now 9.
+      expect(await phone.db.storedSchemaVersion(), 9);
       expect(await phone.db.schemaShape(), await source.db.schemaShape());
       final rows = await phone.rows();
       expect(rows['map_symbol_choices'], isEmpty);

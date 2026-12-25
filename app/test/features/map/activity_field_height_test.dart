@@ -9,8 +9,8 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 
 import '../plan/plan_edit_qa_test.dart' show loadRoboto, materialFonts;
-import 'add_point_test.dart'
-    show PointTestApp, activityField, p, practiceField, typeField;
+import '../../support/used_for_helpers.dart';
+import 'add_point_test.dart' show PointTestApp, activityField, p, typeField;
 import 'feature_activity_list_test.dart'
     show editFeature, marked, threeActivityPlan;
 
@@ -72,7 +72,9 @@ void main() {
       (null, 'No activity'),
     ]) {
       testWidgets('D04-3 AC1: with "$label", the closed Activity field is as '
-          'tall as the Type and Practice fields, within 2 dp', (tester) async {
+          'tall as the Type and "Used for" fields, within 2 dp', (
+        tester,
+      ) async {
         await phone(tester, width: 360, height: 640, scale: 1);
         await editOtherPoint(tester, activity);
 
@@ -84,7 +86,7 @@ void main() {
         expect(lineCount(tester.renderObject(inField)), 1);
 
         final type = frameHeight(tester, typeField);
-        final practice = frameHeight(tester, practiceField());
+        final practice = frameHeight(tester, usedForField);
         final activityHeight = frameHeight(tester, activityField());
         expect(activityHeight, moreOrLessEquals(type, epsilon: 2));
         expect(activityHeight, moreOrLessEquals(practice, epsilon: 2));

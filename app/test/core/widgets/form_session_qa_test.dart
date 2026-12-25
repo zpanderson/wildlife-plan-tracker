@@ -520,6 +520,9 @@ void main() {
         'lib/core/widgets/species_box.dart',
         'lib/features/import/practice_editor_screen.dart',
         'lib/features/log/entry_form_screen.dart',
+        // S15-6 and S15-1: the ticked places and the points drawn.
+        'lib/features/map/choose_places_screen.dart',
+        'lib/features/map/draw_screen.dart',
         'lib/features/map/feature_form_screen.dart',
         // S07-6 AC5 (2026-12-14): a route's measurement editor.
         'lib/features/map/measurement_editor.dart',

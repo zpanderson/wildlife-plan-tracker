@@ -3,7 +3,6 @@
 library;
 
 import '../activity.dart';
-import '../advice.dart';
 import '../ids.dart';
 import '../text_input.dart';
 import 'geometry.dart';
@@ -157,7 +156,6 @@ final class MapFeatureInfo {
     required this.name,
     required this.geometry,
     this.activity,
-    this.practiceKey,
     this.notes,
     this.unreadableReason,
     this._placements,
@@ -191,9 +189,6 @@ final class MapFeatureInfo {
 
   /// One of the 7 activities, or null for "No activity" (O10).
   final Activity? activity;
-
-  /// The linked practice, carried across plan versions (PLN-8, Q54).
-  final String? practiceKey;
 
   final String? notes;
 
@@ -272,88 +267,43 @@ const chooseTypeMessage = 'Choose a type';
 /// Section 1's Name message for a blank name.
 const enterNameMessage = 'Enter a name';
 
-/// Section 1's Practice message when there is no activity (M2).
-const practiceNeedsActivityMessage =
-    'A practice needs an activity. Choose one, or no practice.';
-
 /// The feature form's errors, one per field; null where the field is valid.
 final class MapFeatureFieldErrors {
-  const MapFeatureFieldErrors({
-    this.type,
-    this.name,
-    this.practice,
-    this.notes,
-  });
+  const MapFeatureFieldErrors({this.type, this.name, this.notes});
 
   final String? type;
   final String? name;
-  final String? practice;
   final String? notes;
 
-  bool get isValid =>
-      type == null && name == null && practice == null && notes == null;
+  bool get isValid => type == null && name == null && notes == null;
 
   @override
   bool operator ==(Object other) =>
       other is MapFeatureFieldErrors &&
       other.type == type &&
       other.name == name &&
-      other.practice == practice &&
       other.notes == notes;
 
   @override
-  int get hashCode => Object.hash(type, name, practice, notes);
+  int get hashCode => Object.hash(type, name, notes);
 
   @override
   String toString() =>
-      'MapFeatureFieldErrors(type: $type, name: $name, '
-      'practice: $practice, notes: $notes)';
+      'MapFeatureFieldErrors(type: $type, name: $name, notes: $notes)';
 }
 
 /// The feature form's checks (S03-6 AC10, section 1): a type is required; a
-/// name is required, up to [maxFeatureNameLength] characters; a practice
-/// needs an activity; notes up to [maxFeatureNotesLength]. No activity is
-/// valid (O10). A practice outside the activity's choices isn't an error
-/// (O18): see [featurePracticeAdvice].
+/// name is required, up to [maxFeatureNameLength] characters; notes up to
+/// [maxFeatureNotesLength]. No activity is valid (O10), and so is any
+/// practice the place is used for, whatever its activity (S15-5, D102).
 MapFeatureFieldErrors validateFeatureFields({
   required MapFeatureType? type,
   required String name,
-  required Activity? activity,
-  required String? practiceKey,
   String notes = '',
 }) => MapFeatureFieldErrors(
   type: type == null ? chooseTypeMessage : null,
   name: name.trim().isEmpty
       ? enterNameMessage
       : maxLengthError(name, maxFeatureNameLength),
-  practice: practiceKey != null && activity == null
-      ? practiceNeedsActivityMessage
-      : null,
   notes: maxLengthError(notes, maxFeatureNotesLength),
 );
-
-/// Advice when a feature's stored practice isn't among [choices], the
-/// practices S03-9 AC5 lists for [activity] (O18, S03-6 AC10): a caution
-/// Recommendation with no link, e.g. "Prescribed burning isn't in this
-/// year's plan under Habitat control. The feature keeps it until you choose
-/// another practice, or none." Null with no practice, no activity (the
-/// field check's case), or a practice in [choices].
-///
-/// [description] is the practice's description from the latest version
-/// that has it (S03-10 AC3); [activityLabel] defaults to [activity]'s label.
-/// Never blocks, and the repository doesn't call it (D11).
-Advice? featurePracticeAdvice({
-  required String? practiceKey,
-  required Activity? activity,
-  required Iterable<String> choices,
-  required String description,
-  String? activityLabel,
-}) {
-  if (practiceKey == null || activity == null) return null;
-  if (choices.contains(practiceKey)) return null;
-  return Advice.recommendation(
-    "$description isn't in this year's plan under "
-    '${activityLabel ?? activity.label}. The feature keeps it until you '
-    'choose another practice, or none.',
-  );
-}

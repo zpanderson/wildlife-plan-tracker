@@ -28,6 +28,7 @@ import 'repositories/completion_repository.dart';
 import 'repositories/document_repository.dart';
 import 'repositories/entry_detail_repository.dart';
 import 'repositories/entry_feature_repository.dart';
+import 'repositories/feature_practice_repository.dart';
 import 'repositories/local_settings_repository.dart';
 import 'repositories/log_entry_repository.dart';
 import 'repositories/map_feature_repository.dart';
@@ -259,6 +260,15 @@ final entryFeatureRepositoryProvider = Provider<EntryFeatureRepository>(
   ),
 );
 
+/// What the map's places are used for (S15-4, D102).
+final featurePracticeRepositoryProvider = Provider<FeaturePracticeRepository>(
+  (ref) => FeaturePracticeRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
 /// The photos on entries and map features (S03-15 AC8).
 final photoRepositoryProvider = Provider<PhotoRepository>(
   (ref) => PhotoRepository(
@@ -291,14 +301,16 @@ final entryDetailRepositoryProvider = Provider<EntryDetailRepository>(
   ),
 );
 
-/// Deletes a map feature with its photos and a route's visible acres, and
-/// adds photos to it (S03-17, S07-4 AC8).
+/// Saves a map feature with what it is used for (S15-5), deletes it with its
+/// photos and a route's visible acres, and adds photos to it (S03-17, S07-4
+/// AC8).
 final featureServiceProvider = Provider<FeatureService>(
   (ref) => FeatureService(
     db: ref.watch(databaseProvider),
     features: ref.watch(mapFeatureRepositoryProvider),
     photos: ref.watch(photoRepositoryProvider),
     measurements: ref.watch(routeVisibilityRepositoryProvider),
+    uses: ref.watch(featurePracticeRepositoryProvider),
   ),
 );
 

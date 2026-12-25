@@ -54,6 +54,7 @@ import '../../core/domain/photos/prepared_photo.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
+import '../../core/map/add_place_button.dart';
 import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/add_photos_sheet.dart';
 import '../../core/widgets/advice_view.dart';
@@ -71,7 +72,6 @@ import 'census/census_part.dart';
 import 'census/census_parts.dart';
 import 'census/kind_choice_sheet.dart';
 import 'census/tally_screen.dart' show replaceWithTally;
-import 'add_place_button.dart';
 import 'detail_questions.dart';
 import 'entry_providers.dart';
 import 'entry_screen.dart' show EntryGone;
@@ -176,7 +176,12 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       final proposals = _censusProposals(propertyId, practice.activity);
       final details = ref.watch(workDetailsProvider);
       final catalog = ref.watch(catalogProvider);
-      if (proposals == null || !_isRead(details) || !_isRead(catalog)) {
+      // The places chosen for it, which may give it a places row (S15-10).
+      final uses = ref.watch(placeUsesProvider(propertyId));
+      if (proposals == null ||
+          !_isRead(details) ||
+          !_isRead(catalog) ||
+          !_isRead(uses)) {
         return const _Message(null);
       }
       _keep(propertyId, year);
@@ -239,9 +244,9 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
   }
 }
 
-/// Whether a data file has been read, or can't be: then the form opens
-/// without its questions (S10-4) or its places (S12-2), as for a practice
-/// with none.
+/// Whether a data file or the places' uses have been read, or can't be: then
+/// the form opens without its questions (S10-4) or its places (S12-2,
+/// S15-10), as for a practice with none.
 bool _isRead(AsyncValue<Object> file) => file.hasValue || file.hasError;
 
 /// What [practice] picks beside its amount (S12-2); null for none, and for
@@ -326,6 +331,8 @@ class EditEntryScreen extends ConsumerWidget {
     final answers = ref.watch(entryAnswersProvider(entryId));
     final details = ref.watch(workDetailsProvider);
     final catalog = ref.watch(catalogProvider);
+    // And the places chosen for its practice (S15-10).
+    final uses = ref.watch(placeUsesProvider(saved.propertyId));
     if (plans.hasError ||
         linked.hasError ||
         photos.hasError ||
@@ -341,7 +348,8 @@ class EditEntryScreen extends ConsumerWidget {
         !census.hasValue ||
         !answers.hasValue ||
         !_isRead(details) ||
-        !_isRead(catalog)) {
+        !_isRead(catalog) ||
+        !_isRead(uses)) {
       return const _Message(null, title: EntryTexts.editTitle);
     }
     final key = saved.practiceKey;
@@ -2334,18 +2342,33 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     for (final place in _addedPlaces.values) place.name,
   ];
 
+  /// The ids of the places chosen for the practice (S15-4); none for
+  /// unplanned work.
+  Set<String> _placesForPractice() =>
+      ref
+          .watch(placeUsesProvider(widget.propertyId))
+          .value
+          ?.placesOf(widget.planned?.practiceKey) ??
+      const {};
+
   /// What the form's places row picks; null when "Location on map" stands
   /// in for it. Places that only say where have a row once one of their
-  /// types is on the map.
+  /// types is on the map, or once places are chosen for the practice: then
+  /// also for a practice that names no types (S15-10), but for census work,
+  /// whose places are its Route field's and "Location on map"'s.
   PracticePlaces? _shownPlaces() {
     final places = widget.places;
-    if (places == null || places.measure != null) return places;
-    return _anyOnMap(places) ? places : null;
+    if (places?.measure != null) return places;
+    if (places != null && _anyOnMap(places)) return places;
+    return widget.activity != Activity.census && _placesForPractice().isNotEmpty
+        ? places ?? PracticePlaces(types: const [])
+        : null;
   }
 
-  /// Whether a place [places] picks is on the property's map, on any date,
-  /// or is a deleted one this entry names.
+  /// Whether a place [places] picks, or one chosen for the practice, is on
+  /// the property's map, on any date, or is a deleted one this entry names.
   bool _anyOnMap(PracticePlaces places) =>
+      _placesForPractice().isNotEmpty ||
       (_propertyFeatures() ?? const {}).values.any(
         (feature) =>
             places.types.contains(feature.info.type) &&
@@ -2368,21 +2391,27 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     final read = _propertyFeatures();
     final features = read ?? const {};
     final chosen = [for (final id in _featureIds) ?features[id]];
+    final used = _placesForPractice();
+    final groups = placeGroups(
+      places: places,
+      used: used,
+      date: _start,
+      live: [
+        for (final feature in features.values)
+          if (feature.deletedAt == null) feature.info,
+      ],
+    );
+    // "12 of 14" is of the places chosen for the practice, when it has any
+    // there that day (S15-10), else of its types; one ticked beside them is
+    // counted too.
     final offered = {
-      for (final feature in placeGroups(
-        places: places,
-        practiceKey: practice.practiceKey,
-        date: _start,
-        live: [
-          for (final feature in features.values)
-            if (feature.deletedAt == null) feature.info,
-        ],
-      ).offered)
-        feature.id,
+      for (final place
+          in groups.forPractice.isEmpty ? groups.offered : groups.forPractice)
+        place.id,
     };
     final chosenHere = {
       for (final feature in chosen)
-        if (places.types.contains(feature.info.type)) feature.id,
+        if (used.contains(feature.id) || words.picks(feature.info)) feature.id,
     };
     final pickable = offered.union(chosenHere).length;
     return PlacesField(
@@ -2391,13 +2420,11 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       offered: pickable,
       // Until the map is read, neither "none" nor the field shows.
       onMap: read == null || _anyOnMap(places),
-      addPlace: words.addedType == null
-          ? null
-          : AddPlaceButton(
-              propertyId: widget.propertyId,
-              words: words,
-              onAdded: _placeAdded,
-            ),
+      addPlace: AddPlaceButton(
+        propertyId: widget.propertyId,
+        words: words,
+        onAdded: _placeAdded,
+      ),
       added: _addedNames,
       names: linkedFeaturesText([
         for (final feature in chosen) linkedFeatureOf(feature),

@@ -186,8 +186,8 @@ Uint8List _manifest(
   List<(String, List<int>)> files, {
   // S04-2: the app's schema is 4. S05-1 (2026-12-05): it is 5. S06-1
   // (2026-12-08): it is 6. S07-1 (2026-12-12): it is 7.
-  // S10-1 (2026-12-22): it is 8.
-  int schemaVersion = 8,
+  // S15-4 (2026-12-25): it is 9.
+  int schemaVersion = 9,
   Map<String, Object?> Function(Map<String, Object?> json)? edit,
 }) {
   Map<String, Object?> json = {
@@ -311,8 +311,8 @@ void main() {
     Map<String, Object?> Function(Map<String, Object?> json)? edit,
     // S04-2: the app's schema is 4. S05-1 (2026-12-05): it is 5. S06-1
     // (2026-12-08): it is 6. S07-1 (2026-12-12): it is 7.
-    // S10-1 (2026-12-22): it is 8.
-    int schemaVersion = 8,
+    // S15-4 (2026-12-25): it is 9.
+    int schemaVersion = 9,
   }) {
     final manifest = _manifest(
       listed ?? [for (final e in entries) (e.name, e.data)],
@@ -1011,19 +1011,19 @@ void main() {
       await expectRefused(
         // S04-2: app is 4. S05-1 (2026-12-05): app is 5, so 6 is newer.
         // S06-1 (2026-12-08): app is 6, so 7 is newer. S07-1 (2026-12-12): app is 7,
-        // so 8 is newer. S10-1 (2026-12-22): app is 8, so 9 is newer.
-        hostile('m3.zip', goodEntries(), schemaVersion: 9),
+        // so 8 is newer. S15-4 (2026-12-25): app is 9, so 10 is.
+        hostile('m3.zip', goodEntries(), schemaVersion: 10),
         BackupProblem.newerVersion,
       );
       await expectRefused(
-        hostile('f3.zip', withDatabase(withUserVersion(9))),
+        hostile('f3.zip', withDatabase(withUserVersion(10))),
         BackupProblem.newerVersion,
       );
       await expectRefused(
         hostile(
           'both3.zip',
-          withDatabase(withUserVersion(9)),
-          schemaVersion: 9,
+          withDatabase(withUserVersion(10)),
+          schemaVersion: 10,
         ),
         BackupProblem.newerVersion,
       );
@@ -1226,10 +1226,10 @@ void main() {
                 BackupProblem,
               )
             >[
-              // S10-1 (2026-12-22): this build's schema is 8, so 9 is newer.
+              // S15-4 (2026-12-25): this build's schema is 9, so 10 is newer.
               (
-                'schema 9',
-                (m) => {...m, 'schemaVersion': 9},
+                'schema 10',
+                (m) => {...m, 'schemaVersion': 10},
                 BackupProblem.newerVersion,
               ),
               (
@@ -1267,7 +1267,7 @@ void main() {
       final padding = ' ' * (17 << 20);
       final manifest = utf8.encode(
         utf8
-            .decode(_manifest(good, schemaVersion: 9))
+            .decode(_manifest(good, schemaVersion: 10))
             .replaceFirst('{', '{$padding'),
       );
       for (final (label, raw) in [
@@ -1294,7 +1294,7 @@ void main() {
           _zip([
             _Raw(
               manifestEntryName,
-              _manifest(good, schemaVersion: 9),
+              _manifest(good, schemaVersion: 10),
               encrypted: true,
               deflate: false,
             ),

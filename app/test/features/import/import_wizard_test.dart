@@ -191,7 +191,9 @@ void main() {
       expect(
         find.text(
           'The plan entered in the wizard will be deleted. Property details, '
-          'such as county and acres, stay on the property.',
+          'such as county and acres, stay on the property. '
+          // S15-7 (2026-12-25, D103): what the map keeps is named too.
+          'Places you drew and the boundary stay on the map.',
         ),
         findsOneWidget,
       );

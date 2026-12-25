@@ -368,7 +368,6 @@ void main() {
       expect(row.updatedBy, user);
       expect(row.deletedAt, isNull);
       expect(row.activity, isNull);
-      expect(row.practiceKey, isNull);
     });
   });
 

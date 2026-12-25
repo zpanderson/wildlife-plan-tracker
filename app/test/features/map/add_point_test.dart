@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/feature_practice_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/activity_colors.dart';
@@ -25,6 +26,7 @@ import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 import '../../support/discard_helpers.dart';
 import '../../support/fake_map_surface.dart';
 import '../../support/test_app.dart';
+import '../../support/used_for_helpers.dart';
 
 GeoPoint p(double lat, double lng) => GeoPoint(lat, lng);
 
@@ -88,14 +90,12 @@ class PointTestApp {
     GeoPoint point, {
     MapFeatureType type = MapFeatureType.feeder,
     Activity? activity = Activity.supplementalFood,
-    String? practiceKey,
   }) => features.add(
     propertyId,
     MapFeatureFields(
       type: type,
       name: name,
       activity: activity,
-      practiceKey: practiceKey,
       geometry: toGeoJson(PointGeometry(point)),
     ),
   );
@@ -147,12 +147,6 @@ Finder activityField() => find.byWidgetPredicate(
   (w) =>
       w is DropdownButtonFormField<String> &&
       (w.key as ValueKey<String>?)?.value.startsWith('feature-activity-') ==
-          true,
-);
-Finder practiceField() => find.byWidgetPredicate(
-  (w) =>
-      w is DropdownButtonFormField<String> &&
-      (w.key as ValueKey<String>?)?.value.startsWith('feature-practice-') ==
           true,
 );
 Finder get nameField => find.widgetWithText(TextFormField, 'Name');
@@ -649,144 +643,6 @@ void main() {
       }
     });
 
-    testWidgets('S03-9 AC5: Practice lists "None", then the practices of '
-        "today's version under the activity that apply this year, in plan "
-        'order; "No activity" offers only "None"; changing Activity clears a '
-        'practice under another', (tester) async {
-      final map = PointTestApp();
-      final property = await map.property('Rocking R');
-      await map.app.addPlan(
-        property.id,
-        startYear: 2025,
-        practices: [
-          practiceFields('Prescribed burning', Activity.habitatControl),
-          practiceFields('Feeders', Activity.supplementalFood),
-          practiceFields(
-            'Brush sculpting (2025 only)',
-            Activity.habitatControl,
-            years: [2025],
-          ),
-          practiceFields('Food plots', Activity.supplementalFood),
-          practiceFields('Brush management', Activity.habitatControl),
-        ],
-      );
-      await map.pump(tester);
-      await openMap(tester);
-      map.surface.longPress(p(30.76, -98.69));
-      await tester.pumpAndSettle();
-
-      // No type yet: "No activity", so only "None".
-      expect(await menuLabels(tester, practiceField()), ['None']);
-
-      await choose(tester, typeField, 'Feeder');
-      expect(await menuLabels(tester, practiceField()), [
-        'None',
-        'Feeders',
-        'Food plots',
-      ]);
-      expect(selectedText(tester, practiceField()), 'None');
-      await choose(tester, practiceField(), 'Food plots');
-      expect(selectedText(tester, practiceField()), 'Food plots');
-
-      await choose(tester, activityField(), 'Habitat control');
-      expect(selectedText(tester, practiceField()), 'None');
-      expect(await menuLabels(tester, practiceField()), [
-        'None',
-        'Prescribed burning',
-        'Brush management',
-      ]);
-      await choose(tester, practiceField(), 'Brush management');
-
-      await choose(tester, activityField(), 'No activity');
-      expect(await menuLabels(tester, practiceField()), ['None']);
-      expect(selectedText(tester, practiceField()), 'None');
-
-      await choose(tester, activityField(), 'Habitat control');
-      await choose(tester, practiceField(), 'Prescribed burning');
-      await save(tester);
-      final stored = (await map.stored()).single;
-      expect(stored.activity, Activity.habitatControl);
-      expect(stored.practiceKey, isNotNull);
-      expect(stored.type, 'feeder');
-    });
-
-    testWidgets("S03-9 AC5 (O18): a stored practice that isn't offered is "
-        'listed last and selected, the field is highlighted with the advice, '
-        'and Save keeps it', (tester) async {
-      final map = PointTestApp();
-      final property = await map.property('Rocking R');
-      final (_, practices) = await map.app.addPlan(
-        property.id,
-        startYear: 2025,
-        practices: [
-          practiceFields('Brush management', Activity.habitatControl),
-          practiceFields(
-            'Prescribed burning',
-            Activity.habitatControl,
-            years: [2025],
-          ),
-        ],
-      );
-      final burning = practices[1];
-      final feature = await map.addPoint(
-        property.id,
-        'Burn camera',
-        p(30.75, -98.68),
-        type: MapFeatureType.photoPoint,
-        activity: Activity.habitatControl,
-        practiceKey: burning.practiceKey,
-      );
-      await map.pump(tester);
-      await openMap(tester);
-      Navigator.of(tester.element(find.byType(MapScreen))).push(
-        MaterialPageRoute<String>(
-          builder: (_) => FeatureFormScreen.edit(featureId: feature.id),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(selectedText(tester, practiceField()), 'Prescribed burning');
-      expect(await menuLabels(tester, practiceField()), [
-        'None',
-        'Brush management',
-        'Prescribed burning',
-      ]);
-      const advice =
-          "Prescribed burning isn't in this year's plan under Habitat "
-          'control. The feature keeps it until you choose another practice, '
-          'or none.';
-      expect(find.text(advice), findsOneWidget);
-      expect(find.text('Recommendation'), findsOneWidget);
-      final decorator = tester.widget<InputDecorator>(
-        find.descendant(
-          of: practiceField(),
-          matching: find.byType(InputDecorator),
-        ),
-      );
-      final scheme = Theme.of(tester.element(practiceField())).colorScheme;
-      expect(
-        decorator.decoration.enabledBorder?.borderSide.color,
-        scheme.tertiary,
-      );
-
-      await tester.enterText(notesField, 'Moved closer to the creek');
-      await save(tester);
-      final stored = (await map.stored()).single;
-      expect(stored.practiceKey, burning.practiceKey);
-      expect(stored.activity, Activity.habitatControl);
-      expect(stored.notes, 'Moved closer to the creek');
-
-      // Choosing an offered practice clears the advice.
-      Navigator.of(tester.element(find.byType(MapScreen))).push(
-        MaterialPageRoute<String>(
-          builder: (_) => FeatureFormScreen.edit(featureId: feature.id),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await choose(tester, practiceField(), 'Brush management');
-      expect(find.text(advice), findsNothing);
-    });
-
     testWidgets('S03-9 AC5: the section 1 rules show as the user types, and '
         'Save with no type shows "Choose a type" and saves nothing', (
       tester,
@@ -868,7 +724,6 @@ void main() {
       expect(stored.name, 'Feeder 4');
       expect(stored.type, 'feeder');
       expect(stored.activity, Activity.supplementalFood);
-      expect(stored.practiceKey, isNull);
       expect(stored.notes, isNull);
       expect(stored.createdBy, startsWith('local:'));
 
@@ -979,7 +834,7 @@ void main() {
           ),
         );
         await choose(tester, typeField, 'Feeder');
-        await choose(tester, practiceField(), 'Feeders');
+        await tapUsedFor(tester, ['Feeders']);
         await tester.enterText(notesField, 'By the windmill');
         await tester.pumpAndSettle();
         expect(find.byType(FieldWarning), findsOneWidget);
@@ -1020,8 +875,12 @@ void main() {
           p(30.75, -98.68),
           type: MapFeatureType.photoPoint,
           activity: Activity.habitatControl,
-          practiceKey: practices.single.practiceKey,
         );
+        await FeaturePracticeRepository(
+          map.app.db,
+          clock: map.app.clock,
+          currentUserId: () async => 'local:test-user',
+        ).setPractices(property.id, feature.id, {practices.single.practiceKey});
         await map.pump(tester);
         await openMap(tester);
         Navigator.of(tester.element(find.byType(MapScreen))).push(
@@ -1031,7 +890,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(
-          find.textContaining("isn't in this year's plan"),
+          find.text("Prescribed burning (not in this year's plan)"),
           findsOneWidget,
         );
 
