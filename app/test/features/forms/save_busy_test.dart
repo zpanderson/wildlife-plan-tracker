@@ -23,10 +23,14 @@ import 'package:wildlife_plan_tracker/core/app/current_property.dart'
     show CurrentPropertySelector, currentPropertySelectorProvider;
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/property_service.dart';
+import 'package:wildlife_plan_tracker/core/data/feature_service.dart';
+import 'package:wildlife_plan_tracker/core/data/place_writes.dart'
+    show ShownDates;
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/appraisal_account_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/photo_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
@@ -138,53 +142,78 @@ class _HeldPlans extends PlanRepository with _Hold {
   @override
   Future<PlannedPractice> addPractice(
     String versionId,
-    PracticeFields fields,
-  ) async {
+    PracticeFields fields, {
+    Iterable<String> placeIds = const [],
+  }) async {
     await hold();
-    return super.addPractice(versionId, fields);
+    return super.addPractice(versionId, fields, placeIds: placeIds);
   }
 
   @override
   Future<PlannedPractice> updatePractice(
     String id,
-    PracticeFields fields,
-  ) async {
+    PracticeFields fields, {
+    Iterable<String>? placeIds,
+  }) async {
     await hold();
-    return super.updatePractice(id, fields);
+    return super.updatePractice(id, fields, placeIds: placeIds);
   }
 }
 
-class _HeldFeatures extends MapFeatureRepository with _Hold {
+/// S15-5 (2026-12-25): the feature form writes through the service, in one
+/// transaction with what the place is used for, so the hold is before that:
+/// inside it, every other read of the database would wait too. Was a
+/// `MapFeatureRepository`.
+class _HeldFeatures extends FeatureService with _Hold {
   _HeldFeatures(TestApp app)
     : super(
-        app.db,
-        clock: app.clock,
-        currentUserId: app.settings.currentUserId,
+        db: app.db,
+        features: MapFeatureRepository(
+          app.db,
+          clock: app.clock,
+          currentUserId: app.settings.currentUserId,
+        ),
+        photos: PhotoRepository(
+          app.db,
+          clock: app.clock,
+          currentUserId: app.settings.currentUserId,
+        ),
       );
 
-  // S05-5 (2026-12-06): the form adds through `addPlaced` (with "On the
-  // property since"), which `add` calls too; the hold is there. Was an
-  // override of `add`.
   @override
-  Future<StoredMapFeature> addPlaced(
+  Future<StoredMapFeature> add(
     String propertyId,
     MapFeatureFields fields, {
     DateTime? since,
     DateTime? takenDown,
+    Set<String> usedFor = const {},
   }) async {
     await hold();
-    return super.addPlaced(
+    return super.add(
       propertyId,
       fields,
       since: since,
       takenDown: takenDown,
+      usedFor: usedFor,
     );
   }
 
   @override
-  Future<StoredMapFeature> update(String id, MapFeatureFields fields) async {
+  Future<StoredMapFeature> update(
+    String featureId,
+    MapFeatureFields fields, {
+    ShownDates? firstPlace,
+    DateTime? since,
+    Set<String>? usedFor,
+  }) async {
     await hold();
-    return super.update(id, fields);
+    return super.update(
+      featureId,
+      fields,
+      firstPlace: firstPlace,
+      since: since,
+      usedFor: usedFor,
+    );
   }
 }
 
@@ -310,7 +339,7 @@ final _forms = [
           surface: map.surface,
           location: map.location,
         ),
-        mapFeatureRepositoryProvider.overrideWithValue(held),
+        featureServiceProvider.overrideWithValue(held),
       ]);
       final result = routerOf(tester)
           .push<Object?>(AppRoutes.editMapFeature(feeder.id));
@@ -1039,7 +1068,7 @@ void main() {
           surface: map.surface,
           location: map.location,
         ),
-        mapFeatureRepositoryProvider.overrideWithValue(held),
+        featureServiceProvider.overrideWithValue(held),
       ]);
       unawaited(
         routerOf(tester).push<Object?>(

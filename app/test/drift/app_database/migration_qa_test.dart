@@ -569,8 +569,8 @@ void main() {
 
     // S04-2: the latest version is 4. S05-1 (2026-12-05): the latest version is 5.
     // S06-1 (2026-12-08): the latest version is 6. S07-1 (2026-12-12): 7.
-    // S10-1 (2026-12-22): now 8.
-    expect(await _userVersion(db), 8);
+    // S15-4 (2026-12-25): now 9.
+    expect(await _userVersion(db), 9);
     for (final table in _v1Tables) {
       final oldRows = before[table]!;
       final newRows = after[table]!;
@@ -754,8 +754,8 @@ void main() {
     addTearDown(db.close);
     // S04-2: the latest version is 4. S05-1 (2026-12-05): the latest version is 5.
     // S06-1 (2026-12-08): the latest version is 6. S07-1 (2026-12-12): 7.
-    // S10-1 (2026-12-22): now 8.
-    expect(await _userVersion(db), 8);
+    // S15-4 (2026-12-25): now 9.
+    expect(await _userVersion(db), 9);
     // Same links, not copied a second time.
     expect(await _rawTables(db, ['plan_documents']), linksAfterUpgrade);
 
@@ -905,8 +905,8 @@ void main() {
     expect(retryError, isNull, reason: 'the next start should upgrade');
     // S04-2: the latest version is 4. S05-1 (2026-12-05): the latest version is 5.
     // S06-1 (2026-12-08): the latest version is 6. S07-1 (2026-12-12): 7.
-    // S10-1 (2026-12-22): now 8.
-    expect(await _userVersion(retried), 8);
+    // S15-4 (2026-12-25): now 9.
+    expect(await _userVersion(retried), 9);
   });
 
   // The developer's safety net: beforeOpen runs `PRAGMA foreign_key_check`

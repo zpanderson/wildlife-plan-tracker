@@ -22,7 +22,6 @@ final class MapFeatureFields {
     this.geometry,
     this.notes,
     this.activity,
-    this.practiceKey,
   });
 
   final MapFeatureType type;
@@ -37,9 +36,6 @@ final class MapFeatureFields {
 
   /// One of the 7 activities, or null for "No activity" (O10).
   final Activity? activity;
-
-  /// The linked practice; it needs an activity (M2).
-  final String? practiceKey;
 }
 
 /// A stored feature: the row as stored, and as the map's rules read it
@@ -161,7 +157,6 @@ class MapFeatureRepository extends StampedRepository {
           name: Value(fields.name),
           notes: Value(fields.notes),
           activity: Value(fields.activity),
-          practiceKey: Value(fields.practiceKey),
         ),
         s,
       );
@@ -249,7 +244,6 @@ class MapFeatureRepository extends StampedRepository {
         name: Value(fields.name),
         notes: Value(fields.notes),
         activity: Value(fields.activity),
-        practiceKey: Value(fields.practiceKey),
       );
       final place = await _latestWithShape(id);
       final newText = shape == null ? null : toGeoJson(shape);
@@ -387,15 +381,14 @@ class MapFeatureRepository extends StampedRepository {
         geometry: geometry,
         notes: row.notes,
         activity: row.activity,
-        practiceKey: row.practiceKey,
       ),
     );
   }
 
   /// Marks feature [id] deleted, and each of its live placements with the
   /// same `deleted_at` (S05-1 AC6, D3), in one transaction. Its links to
-  /// entries stay, so an entry still names it (Q57), and a restore brings
-  /// everything back.
+  /// entries stay, so an entry still names it (Q57), and so do its uses
+  /// (S15-4), so a restore brings everything back.
   Future<void> softDelete(String id) async {
     final s = await stamp();
     await db.transaction(() async {
@@ -525,19 +518,11 @@ class MapFeatureRepository extends StampedRepository {
     final errors = validateFeatureFields(
       type: fields.type,
       name: fields.name,
-      activity: fields.activity,
-      practiceKey: fields.practiceKey,
       notes: fields.notes ?? '',
     );
     bool runs(List<String> columns) => all || columns.any(changed.contains);
     for (final (field, value, columns, message) in [
       ('name', fields.name, const ['name'], errors.name),
-      (
-        'practiceKey',
-        fields.practiceKey,
-        const ['activity', 'practice_key'],
-        errors.practice,
-      ),
       ('notes', fields.notes, const ['notes'], errors.notes),
     ]) {
       if (message != null && runs(columns)) {

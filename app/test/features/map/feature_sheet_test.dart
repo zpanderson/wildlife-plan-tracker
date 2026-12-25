@@ -22,11 +22,14 @@ import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
 import 'package:wildlife_plan_tracker/core/widgets/advice_view.dart';
 import 'package:wildlife_plan_tracker/core/widgets/entry_texts.dart';
 import 'package:wildlife_plan_tracker/features/log/map_location_picker.dart';
+import 'package:wildlife_plan_tracker/features/map/used_for_screen.dart'
+    show UsedForTexts;
 import 'package:wildlife_plan_tracker/features/map/crosshair.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 
+import '../../support/used_for_helpers.dart';
 import '../../support/feature_helpers.dart';
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';
@@ -154,8 +157,8 @@ void main() {
       expect(badge.activity, Activity.supplementalFood);
       // S04-6 AC6: the badge draws the picture of the feature's symbol.
       expect(badge.picture, defaultPictureOf(MapSymbol.feeder));
-      expect(inSheet(find.text('Fill feeders')), findsOneWidget);
-      expect(inSheet(find.text('Not in the current plan')), findsNothing);
+      // S15-5 (2026-12-25): what it is used for.
+      expect(inSheet(find.text('Used for Fill feeders')), findsOneWidget);
       expect(inSheet(find.text('By the windmill')), findsOneWidget);
       // S05-5 AC1 (2026-12-06): "Delete" is now "Remove"; 2026-12-21
       // (S09-2, M2): "Remove" is inside "Edit", and "Where it's been" reads
@@ -393,8 +396,8 @@ void main() {
 
   group('S03-10 AC3: a practice the current plan doesn\'t have', () {
     testWidgets("S03-10 AC3: v2 dropped K: the sheet shows K's description "
-        'from the latest version that has it, then "Not in the current '
-        'plan"', (tester) async {
+        'from the latest version that has it, "(not in this year\'s '
+        'plan)" (S15-5)', (tester) async {
       final (map, property, practices) = await ranch();
       final burnUnit = await map.add(
         property.id,
@@ -409,20 +412,9 @@ void main() {
       await openMapTab(tester);
 
       await openFeature(tester, map, burnUnit.id);
-      final practice = inSheet(
-        find.byKey(const ValueKey('feature-sheet-practice')),
-      );
       expect(
-        find.descendant(
-          of: practice,
-          matching: find.text('Prescribed burning'),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: practice,
-          matching: find.text('Not in the current plan'),
+        inSheet(
+          find.text("Used for Prescribed burning (not in this year's plan)"),
         ),
         findsOneWidget,
       );
@@ -487,12 +479,14 @@ void main() {
       final row = await map.row(feeder.id);
       expect(row.name, 'Trough 1');
       expect(row.type, 'waterSource');
-      expect(row.practiceKey, practices.first.practiceKey);
+      expect(await map.usedFor(property.id, feeder.id), {
+        practices.first.practiceKey,
+      });
       expect(map.surface.scene.points.single.type, MapFeatureType.waterSource);
     });
 
-    testWidgets("S03-10 AC4: AC3's feature shows K selected with S03-6 "
-        "AC10's advice; renaming and saving keeps K (O18)", (tester) async {
+    testWidgets("S03-10 AC4, S15-5: AC3's feature shows K marked; renaming "
+        'and saving keeps K (O18); unticked, it goes', (tester) async {
       final (map, property, practices) = await ranch();
       final burnUnit = await map.add(
         property.id,
@@ -506,69 +500,43 @@ void main() {
       await map.pump(tester);
       await openMapTab(tester);
 
+      Future<void> save() async {
+        await tester.tap(
+          find.widgetWithText(FilledButton, FeatureFormTexts.save),
+        );
+        await tester.pumpAndSettle();
+      }
+
       await openFeature(tester, map, burnUnit.id);
       await tapSheetButton(tester, 'Edit');
-      expect(find.text('Prescribed burning'), findsOneWidget);
       expect(
-        find.byKey(const ValueKey('feature-practice-advice')),
-        findsOneWidget,
+        usedForText(tester),
+        "Prescribed burning (not in this year's plan)",
       );
-      expect(
-        find.text(
-          "Prescribed burning isn't in this year's plan under Habitat "
-          'control. The feature keeps it until you choose another practice, '
-          'or none.',
-        ),
-        findsOneWidget,
-      );
-
       await tester.enterText(
         find.widgetWithText(TextFormField, 'East burn unit'),
         'East unit',
       );
-      await tester.tap(
-        find.widgetWithText(FilledButton, FeatureFormTexts.save),
-      );
-      await tester.pumpAndSettle();
+      await save();
       final row = await map.row(burnUnit.id);
       expect(row.name, 'East unit');
-      expect(row.practiceKey, practices[1].practiceKey);
       expect(row.activity, Activity.habitatControl);
+      expect(await map.usedFor(property.id, burnUnit.id), {
+        practices[1].practiceKey,
+      });
       await scrollSheetToTop(tester);
       expect(inSheet(find.text('East unit')), findsOneWidget);
-    });
 
-    testWidgets('S03-10 AC4: choosing "None" clears the advice', (
-      tester,
-    ) async {
-      final (map, property, practices) = await ranch();
-      final burnUnit = await map.add(
-        property.id,
-        'East burn unit',
-        rectangle,
-        type: MapFeatureType.burnUnit,
-        activity: Activity.habitatControl,
-        practiceKey: practices[1].practiceKey,
-      );
-      await dropBurning(map, property, practices);
-      await map.pump(tester);
-      await openMapTab(tester);
-
-      await openFeature(tester, map, burnUnit.id);
       await tapSheetButton(tester, 'Edit');
-      await tester.tap(find.text('Prescribed burning'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(FeatureFormTexts.noPractice).last);
-      await tester.pumpAndSettle();
+      await tapUsedFor(tester, ['Prescribed burning']);
+      expect(usedForText(tester), UsedForTexts.none);
+      await save();
+      expect(await map.usedFor(property.id, burnUnit.id), isEmpty);
+      await scrollSheetToTop(tester);
       expect(
-        find.byKey(const ValueKey('feature-practice-advice')),
+        find.byKey(const ValueKey('feature-sheet-practice')),
         findsNothing,
       );
-      await tester.tap(
-        find.widgetWithText(FilledButton, FeatureFormTexts.save),
-      );
-      await tester.pumpAndSettle();
-      expect((await map.row(burnUnit.id)).practiceKey, isNull);
     });
 
     testWidgets('S03-10 AC4: renaming a feature whose type this version '
@@ -1180,7 +1148,10 @@ void main() {
         await openMapTab(tester);
 
         await openFeature(tester, map, burnUnit.id);
-        expect(inSheet(find.text('Not in the current plan')), findsOneWidget);
+        expect(
+          inSheet(find.textContaining("(not in this year's plan)")),
+          findsOneWidget,
+        );
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));
         await scrollSheetTo(tester, find.byKey(ValueKey('entry-${entry.id}')));

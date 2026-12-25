@@ -10,6 +10,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 
+import '../../support/used_for_helpers.dart';
 import '../../support/test_app.dart';
 import '../plan/plan_edit_qa_test.dart' show loadRoboto, materialFonts;
 import 'add_point_test.dart'
@@ -20,7 +21,6 @@ import 'add_point_test.dart'
         menuLabels,
         openMap,
         p,
-        practiceField,
         save,
         selectedText,
         typeField;
@@ -104,7 +104,7 @@ void main() {
       );
       expect(
         tester.getTopLeft(showAllButton).dy,
-        lessThan(tester.getTopLeft(practiceField()).dy),
+        lessThan(tester.getTopLeft(usedForField).dy),
       );
     });
 
@@ -305,44 +305,6 @@ void main() {
         'Census counts',
         'No activity',
       ]);
-    });
-  });
-
-  group('S04-7 AC5: the Practice list follows the chosen activity', () {
-    testWidgets('S04-7 AC5: a planned activity offers its practices; one '
-        'added by "Show all activities" offers its own (none in this plan) '
-        'and is marked once chosen', (tester) async {
-      final map = PointTestApp();
-      await threeActivityPlan(map);
-      await newPoint(tester, map);
-
-      await choose(tester, activityField(), 'Habitat control');
-      expect(await menuLabels(tester, practiceField()), [
-        'None',
-        'Brush management',
-        'Prescribed burning',
-      ]);
-      await choose(tester, practiceField(), 'Prescribed burning');
-
-      await tapShowAll(tester);
-      await choose(tester, activityField(), 'Supplemental water');
-      expect(
-        selectedText(tester, activityField()),
-        marked(Activity.supplementalWater),
-      );
-      // S03-9 AC5: the practice under the old activity is cleared, and the
-      // new one has none in this year's plan.
-      expect(await menuLabels(tester, practiceField()), ['None']);
-      expect(selectedText(tester, practiceField()), 'None');
-
-      await choose(tester, activityField(), 'Supplemental food');
-      expect(await menuLabels(tester, practiceField()), ['None', 'Feeders']);
-      await choose(tester, practiceField(), 'Feeders');
-      await choose(tester, typeField, 'Feeder');
-      await save(tester);
-      final stored = (await map.stored()).single;
-      expect(stored.activity, Activity.supplementalFood);
-      expect(stored.practiceKey, isNotNull);
     });
   });
 

@@ -581,8 +581,8 @@ void main() {
       final db = AppDatabase(NativeDatabase(file));
       addTearDown(db.close);
       // S06-1 (2026-12-08): on to version 6. S07-1 (2026-12-12): on to 7.
-      // S10-1 (2026-12-22): now 8.
-      expect(await db.storedSchemaVersion(), 8);
+      // S15-4 (2026-12-25): now 9.
+      expect(await db.storedSchemaVersion(), 9);
       watch.stop();
       // Recorded in the QA report; the bound only catches a step that
       // grows far worse than linear.

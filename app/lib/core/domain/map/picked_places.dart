@@ -110,14 +110,15 @@ typedef PlaceGroups = ({
   List<MapFeatureInfo> deleted,
 });
 
-/// Splits the property's features for a job of practice [practiceKey] that
-/// picks [places] on [date]. The offered are in this order: those tied to
-/// the practice, then by type as [places] names them, then by name.
+/// Splits the property's features for a job that picks [places] on [date].
+/// The offered are in this order: those [used] for the practice, by id
+/// (`PlaceUses.placesOf`), then by type as [places] names them, then by
+/// name.
 PlaceGroups placeGroups({
   required PracticePlaces places,
-  required String? practiceKey,
   required DateTime date,
   required Iterable<MapFeatureInfo> live,
+  Set<String> used = const {},
   Iterable<MapFeatureInfo> deletedLinked = const [],
 }) {
   int byName(MapFeatureInfo a, MapFeatureInfo b) {
@@ -126,9 +127,7 @@ PlaceGroups placeGroups({
   }
 
   int rank(MapFeatureInfo f) =>
-      (practiceKey != null && f.practiceKey == practiceKey
-          ? 0
-          : places.types.length) +
+      (used.contains(f.id) ? 0 : places.types.length) +
       places.types.indexOf(f.type);
   final offered = <MapFeatureInfo>[];
   final other = <MapFeatureInfo>[];

@@ -79,6 +79,7 @@ import 'package:wildlife_plan_tracker/features/map/overview_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/place_point_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/places_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/property_marker_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/used_for_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/visible_acres_screen.dart';
 import 'package:wildlife_plan_tracker/features/photos/photo_viewer_screen.dart';
 import 'package:wildlife_plan_tracker/features/plan/plan_screen.dart';
@@ -464,6 +465,16 @@ final barSurfaces = <BarSurface>[
     "route '/map-features/:featureId/edit'",
     shows: find.byType(FeatureFormScreen),
     open: push((w) => AppRoutes.editMapFeature(w.feature.id)),
+  ),
+  // S15-5: the practices a place is used for.
+  BarSurface(
+    "A map feature's \"Used for\"",
+    'page features/map/used_for_screen.dart chooseUsedFor',
+    shows: find.byType(UsedForScreen),
+    open: pushThenTap(
+      (w) => AppRoutes.editMapFeature(w.feature.id),
+      (_) => find.byKey(const ValueKey('feature-used-for')),
+    ),
   ),
   // S07-6 AC10: a route's "Visible acres" and its measurement editor.
   BarSurface(

@@ -11,6 +11,7 @@ import '../../domain/text_input.dart';
 import '../../domain/timing_window.dart';
 import '../database.dart';
 import '../mappers.dart';
+import 'feature_practice_repository.dart';
 import 'log_entry_repository.dart';
 import 'plan_document_repository.dart';
 import 'stamped_repository.dart';
@@ -134,6 +135,12 @@ class PlanRepository extends StampedRepository {
          clock: clock,
          currentUserId: currentUserId,
          changeSink: changeSink,
+       ),
+       _uses = FeaturePracticeRepository(
+         db,
+         clock: clock,
+         currentUserId: currentUserId,
+         changeSink: changeSink,
        );
 
   /// The versions' file links, which edits copy and replace (S02-12).
@@ -142,6 +149,10 @@ class PlanRepository extends StampedRepository {
   /// The entries, which move to the version in effect on their date when
   /// an edit changes the effective dates (PLN-9).
   final LogEntryRepository _entries;
+
+  /// What the map's places are used for: written with a practice's own
+  /// Save, and cleaned up wherever a practice ends (S15-4, D103).
+  final FeaturePracticeRepository _uses;
 
   SimpleSelectStatement<$PlanVersionsTable, PlanVersion> _draftOf(
     String propertyId,
@@ -549,6 +560,7 @@ class PlanRepository extends StampedRepository {
       for (final l in await _files.linksFor(draft.id)) l.documentId,
     ];
     final removed = await _files.replaceLinks(base.id, draftFiles);
+    // The uses of the practices dropped above go here too (D103).
     await discardDraft(draft.id);
     await _files.unlinkAll(draft.id);
     final released = <Document>[];
@@ -727,19 +739,23 @@ class PlanRepository extends StampedRepository {
       );
 
   /// Adds a practice at the end of the draft [versionId] with a new
-  /// `practiceKey` (PLN-8), a UUID v4 that differs from the row id.
+  /// `practiceKey` (PLN-8), a UUID v4 that differs from the row id, and
+  /// with [placeIds] as the places on the map used for it (S15-4), in one
+  /// transaction.
   ///
   /// Throws an [ArgumentError] when [fields] breaks a blocking rule
   /// ([PracticeFields.validate]), and a [StateError] when [versionId] is not
-  /// a draft (D01-2). Nothing is written then.
+  /// a draft (D01-2), and as [FeaturePracticeRepository.setPlaces] does.
+  /// Nothing is written then.
   Future<PlannedPractice> addPractice(
     String versionId,
-    PracticeFields fields,
-  ) async {
+    PracticeFields fields, {
+    Iterable<String> placeIds = const [],
+  }) async {
     fields.validate();
     final s = await stamp();
     return db.transaction(() async {
-      await _requireDraft(versionId);
+      final draft = await _requireDraft(versionId);
       final highest = db.plannedPractices.sortOrder.max();
       final query = db.selectOnly(db.plannedPractices)
         ..addColumns([highest])
@@ -748,7 +764,7 @@ class PlanRepository extends StampedRepository {
               db.plannedPractices.deletedAt.isNull(),
         );
       final last = await query.map((row) => row.read(highest)).getSingle();
-      return writer.insert(
+      final practice = await writer.insert(
         db.plannedPractices,
         _values(fields).copyWith(
           planVersionId: Value(versionId),
@@ -757,11 +773,17 @@ class PlanRepository extends StampedRepository {
         ),
         s,
       );
+      if (placeIds.isNotEmpty) {
+        await _uses.setPlaces(draft.propertyId, practice.practiceKey, placeIds);
+      }
+      return practice;
     });
   }
 
   /// Replaces the fields of draft practice [practiceId] and returns it. Its
-  /// `practiceKey`, version and place in the plan stay the same.
+  /// `practiceKey`, version and place in the plan stay the same. With
+  /// [placeIds], they become the places on the map used for it (S15-4), in
+  /// the same transaction; null leaves its places as they are.
   ///
   /// Only the blocking rules that read a field whose value differs from the
   /// stored row run (S03-31 AC9, [PracticeFields.validate]).
@@ -771,8 +793,9 @@ class PlanRepository extends StampedRepository {
   /// not a draft (D01-2). Nothing is written then.
   Future<PlannedPractice> updatePractice(
     String practiceId,
-    PracticeFields fields,
-  ) async {
+    PracticeFields fields, {
+    Iterable<String>? placeIds,
+  }) async {
     final s = await stamp();
     return db.transaction(() async {
       await _requireDraftPractice(practiceId);
@@ -789,30 +812,42 @@ class PlanRepository extends StampedRepository {
         values,
         s,
       );
+      if (placeIds != null) {
+        final version = await getVersion(updated!.planVersionId);
+        await _uses.setPlaces(
+          version!.propertyId,
+          updated.practiceKey,
+          placeIds,
+        );
+      }
       return updated!;
     });
   }
 
   /// Marks draft practice [practiceId] deleted. The row stays, for sync.
+  /// When no other version has the practice, its places are used for it no
+  /// more; they stay on the map (D103).
   ///
   /// Throws a [StateError] when there is no such practice or its version is
   /// not a draft (D01-2).
   Future<void> deletePractice(String practiceId) async {
     final s = await stamp();
     await db.transaction(() async {
-      await _requireDraftPractice(practiceId);
+      final practice = await _requireDraftPractice(practiceId);
+      final draft = await _requireDraft(practice.planVersionId);
       await writer.softDelete(db.plannedPractices, practiceId, s);
+      await _uses.removeWithoutPractice(draft.propertyId, s);
     });
   }
 
-  /// Marks every practice of draft [versionId] under [activity] deleted and
-  /// returns how many there were.
+  /// Marks every practice of draft [versionId] under [activity] deleted, as
+  /// [deletePractice] does one, and returns how many there were.
   ///
   /// Throws a [StateError] when [versionId] is not a draft (D01-2).
   Future<int> deletePracticesUnder(String versionId, Activity activity) async {
     final s = await stamp();
     return db.transaction(() async {
-      await _requireDraft(versionId);
+      final draft = await _requireDraft(versionId);
       final practices =
           await (db.select(db.plannedPractices)..where(
                 (p) =>
@@ -824,6 +859,7 @@ class PlanRepository extends StampedRepository {
       for (final practice in practices) {
         await writer.softDelete(db.plannedPractices, practice.id, s);
       }
+      await _uses.removeWithoutPractice(draft.propertyId, s);
       return practices.length;
     });
   }
@@ -877,7 +913,9 @@ class PlanRepository extends StampedRepository {
   }
 
   /// Marks the draft [versionId] and its practices deleted, in one
-  /// transaction, and returns the draft as it was. Its source document is
+  /// transaction, and returns the draft as it was. The uses of a practice
+  /// only the draft had go too, those of a saved plan's stay, and so does
+  /// every place on the map (D103). Its source document is
   /// left to the caller, which also deletes the file (see
   /// `PlanImportService.discardDraft`).
   ///
@@ -893,6 +931,7 @@ class PlanRepository extends StampedRepository {
         await writer.softDelete(db.plannedPractices, practice.id, s);
       }
       await writer.softDelete(db.planVersions, versionId, s);
+      await _uses.removeWithoutPractice(draft.propertyId, s);
       return draft;
     });
   }

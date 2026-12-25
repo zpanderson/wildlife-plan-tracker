@@ -46,6 +46,8 @@ const tables = [
   'property_species',
   // S10-1 (2026-12-22): what was said about each job.
   'entry_details',
+  // S15-4 (2026-12-25): what each place is used for.
+  'feature_practices',
 ];
 
 const commonColumns = [
@@ -77,27 +79,24 @@ void main() {
     // with one more; S05-1 AC1 (2026-12-05) version 5 with two more;
     // S06-1 AC1 (2026-12-08) version 6 with two more; S07-1 AC1 to AC4
     // (2026-12-12) version 7 with five more; S10-1 (2026-12-22)
-    // version 8 with one more.
-    test(
-      'S01-6 AC1, S02-5 AC1, S03-7 AC1, S04-2 AC1, S05-1 AC1, S06-1 AC1, '
-      'S07-1 AC1, S10-1: the twenty-seven tables exist and schemaVersion is 8',
-      () async {
-        final rows = await data.db
-            .customSelect(
-              "SELECT name FROM sqlite_master WHERE type = 'table' "
-              "AND name NOT LIKE 'sqlite_%'",
-            )
-            .get();
-        expect(rows.map((r) => r.read<String>('name')).toSet(), tables.toSet());
-        // S10-1 (2026-12-22): now 8.
-        expect(data.db.schemaVersion, 8);
-        final version = await data.db
-            .customSelect('PRAGMA user_version')
-            .getSingle();
-        // S10-1 (2026-12-22): now 8.
-        expect(version.read<int>('user_version'), 8);
-      },
-    );
+    // version 8 with one more; S15-4 (2026-12-25) version 9 with one.
+    test('S01-6 AC1, S02-5 AC1, S03-7 AC1, S04-2 AC1, S05-1 AC1, S06-1 AC1, '
+        'S07-1 AC1, S10-1, S15-4: the twenty-eight tables exist and schemaVersion is 9', () async {
+      final rows = await data.db
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name NOT LIKE 'sqlite_%'",
+          )
+          .get();
+      expect(rows.map((r) => r.read<String>('name')).toSet(), tables.toSet());
+      // S15-4 (2026-12-25): now 9.
+      expect(data.db.schemaVersion, 9);
+      final version = await data.db
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      // S15-4 (2026-12-25): now 9.
+      expect(version.read<int>('user_version'), 9);
+    });
 
     test('S01-6 AC1: every table has the common columns', () async {
       for (final table in tables) {

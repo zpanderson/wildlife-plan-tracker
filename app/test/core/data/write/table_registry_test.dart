@@ -172,6 +172,7 @@ void main() {
       'route_visibility',
       'property_species',
       'entry_details', // S10-1 (2026-12-22, D14).
+      'feature_practices', // S15-4 (2026-12-25, D14).
     ]) {
       expect(
         tableRegistry[name].property,
@@ -336,9 +337,6 @@ void main() {
         ],
         // S03-7 AC17, AC20, AC23, and the photo CHECKs over several columns
         // (D8).
-        'map_features': [
-          {'activity', 'practice_key'},
-        ],
         'photos': [
           {'log_entry_id', 'map_feature_id'},
           {'taken_at', 'taken_at_source'},
@@ -924,6 +922,30 @@ void main() {
       expect(spec.columns.keys, containsAll(rule.columns));
     }
   });
+
+  test('S15-4: feature_practices is shared, names its property itself, sets '
+      'the place and the practice once, has no merge group and no history, '
+      'and lists its four rules for the sync pass', () {
+    final spec = tableRegistry['feature_practices'];
+    expect(spec.isShared, isTrue);
+    expect(spec.appendOnly, isFalse);
+    expect(spec.columnsWith(ColumnRole.shared).toSet(), {
+      'updated_at',
+      'updated_by',
+      'deleted_at',
+    });
+    expect(spec.groups, isEmpty);
+    expect(spec.history, isFalse);
+    expect(spec.historyColumns, isEmpty);
+    expect(spec.rules, hasLength(4));
+    expect(
+      spec.rules.first.rule,
+      contains('derivedId([feature_practices, map_feature_id, practice_key])'),
+    );
+    for (final rule in spec.rules) {
+      expect(spec.columns.keys, containsAll(rule.columns));
+    }
+  });
 }
 
 /// The set-once columns S03-7 adds beyond `id`, `created_*` and
@@ -961,4 +983,6 @@ const _setOnceSinceS037 = <String, Set<String>>{
   'property_species': {'species_key'},
   // S10-1 (2026-12-22; log details design 6.1): only `value` changes.
   'entry_details': {'log_entry_id', 'detail_key'},
+  // S15-4 (2026-12-25): only whether the place is used changes.
+  'feature_practices': {'map_feature_id', 'practice_key'},
 };

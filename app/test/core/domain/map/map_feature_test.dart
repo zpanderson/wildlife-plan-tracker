@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
-import 'package:wildlife_plan_tracker/core/domain/advice.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
@@ -264,20 +263,11 @@ void main() {
     MapFeatureFieldErrors check({
       MapFeatureType? type = MapFeatureType.feeder,
       String name = 'Feeder 1',
-      Activity? activity = Activity.supplementalFood,
-      String? practiceKey,
       String notes = '',
-    }) => validateFeatureFields(
-      type: type,
-      name: name,
-      activity: activity,
-      practiceKey: practiceKey,
-      notes: notes,
-    );
+    }) => validateFeatureFields(type: type, name: name, notes: notes);
 
     test('S03-6 AC10: a complete feature is valid', () {
       expect(check().isValid, isTrue);
-      expect(check(practiceKey: 'supplemental_feeding').isValid, isTrue);
     });
 
     test('S03-6 AC10: no type gives "Choose a type"', () {
@@ -307,118 +297,15 @@ void main() {
       },
     );
 
-    test('S03-6 AC10: a practice with no activity is an error', () {
-      expect(
-        check(activity: null, practiceKey: 'prescribed_burning').practice,
-        'A practice needs an activity. Choose one, or no practice.',
-      );
-    });
-
-    test('S03-6 AC10: no activity with no practice is valid (O10)', () {
-      expect(
-        check(
-          type: MapFeatureType.gate,
-          name: 'Gate 1',
-          activity: null,
-        ).isValid,
-        isTrue,
-      );
-    });
-
-    test(
-      'S03-6 AC10: a practice under another activity is not an error (O18)',
-      () {
-        expect(
-          check(
-            activity: Activity.habitatControl,
-            practiceKey: 'supplemental_feeding',
-          ).isValid,
-          isTrue,
-        );
-      },
-    );
-
     test('S03-6 AC10: all errors are returned together', () {
       expect(
-        check(
-          type: null,
-          name: '',
-          activity: null,
-          practiceKey: 'x',
-          notes: 'n' * 2001,
-        ),
+        check(type: null, name: '', notes: 'n' * 2001),
         const MapFeatureFieldErrors(
           type: 'Choose a type',
           name: 'Enter a name',
-          practice: 'A practice needs an activity. Choose one, or no practice.',
           notes: 'Use 2,000 characters or fewer',
         ),
       );
-    });
-  });
-
-  group('S03-6 AC10: featurePracticeAdvice (O18)', () {
-    Advice? advise({
-      String? practiceKey,
-      Activity? activity,
-      Set<String>? choices,
-    }) => featurePracticeAdvice(
-      practiceKey: practiceKey,
-      activity: activity,
-      choices: choices ?? {'brush_management'},
-      description: 'Prescribed burning',
-      activityLabel: 'Habitat control',
-    );
-
-    test('S03-6 AC10: no practice gives no advice', () {
-      expect(advise(activity: Activity.habitatControl), isNull);
-    });
-
-    test('S03-6 AC10: a practice among the choices gives no advice', () {
-      expect(
-        advise(
-          practiceKey: 'prescribed_burning',
-          activity: Activity.habitatControl,
-          choices: {'brush_management', 'prescribed_burning'},
-        ),
-        isNull,
-      );
-    });
-
-    test('S03-6 AC10: a practice not among the choices gives a caution Recommendation with no link', () {
-      final advice = advise(
-        practiceKey: 'prescribed_burning',
-        activity: Activity.habitatControl,
-      );
-      expect(
-        advice,
-        const Advice.recommendation(
-          "Prescribed burning isn't in this year's plan under Habitat "
-          'control. The feature keeps it until you choose another practice, '
-          'or none.',
-        ),
-      );
-      expect(advice!.kind, AdviceKind.recommendation);
-      expect(advice.level, AdviceLevel.caution);
-      expect(advice.link, isNull);
-      expect(advice.referenceId, isNull);
-    });
-
-    test('S03-6 AC10: the activity label defaults to the activity\'s own', () {
-      expect(
-        featurePracticeAdvice(
-          practiceKey: 'prescribed_burning',
-          activity: Activity.habitatControl,
-          choices: const [],
-          description: 'Prescribed burning',
-        )!.text,
-        "Prescribed burning isn't in this year's plan under Habitat control. "
-        'The feature keeps it until you choose another practice, or none.',
-      );
-    });
-
-    test('S03-6 AC10: with no activity, the field check speaks instead', () {
-      expect(advise(practiceKey: 'prescribed_burning'), isNull);
     });
   });
 }

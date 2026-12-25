@@ -110,3 +110,8 @@ String propertySpeciesId(String propertyId, String speciesKey) =>
 /// phones that answer one question of one entry make one row (D1).
 String entryDetailId(String logEntryId, String detailKey) =>
     derivedId(['entry_details', logEntryId, detailKey]);
+
+/// The id of the row that says place [featureId] is used for the practice
+/// [practiceKey] (`feature_practices`, S15-4; D19, D102).
+String featurePracticeId(String featureId, String practiceKey) =>
+    derivedId(['feature_practices', featureId, practiceKey]);

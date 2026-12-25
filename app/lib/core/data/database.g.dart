@@ -10058,17 +10058,17 @@ class $MapFeaturesTable extends MapFeatures
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       ).withConverter<Activity?>($MapFeaturesTable.$converteractivityn);
-  static const VerificationMeta _practiceKeyMeta = const VerificationMeta(
-    'practiceKey',
-  );
+  static const VerificationMeta _retiredPracticeKeyMeta =
+      const VerificationMeta('retiredPracticeKey');
   @override
-  late final GeneratedColumn<String> practiceKey = GeneratedColumn<String>(
-    'practice_key',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
+  late final GeneratedColumn<String> retiredPracticeKey =
+      GeneratedColumn<String>(
+        'practice_key',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -10083,7 +10083,7 @@ class $MapFeaturesTable extends MapFeatures
     name,
     notes,
     activity,
-    practiceKey,
+    retiredPracticeKey,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -10180,10 +10180,10 @@ class $MapFeaturesTable extends MapFeatures
     }
     if (data.containsKey('practice_key')) {
       context.handle(
-        _practiceKeyMeta,
-        practiceKey.isAcceptableOrUnknown(
+        _retiredPracticeKeyMeta,
+        retiredPracticeKey.isAcceptableOrUnknown(
           data['practice_key']!,
-          _practiceKeyMeta,
+          _retiredPracticeKeyMeta,
         ),
       );
     }
@@ -10246,7 +10246,7 @@ class $MapFeaturesTable extends MapFeatures
           data['${effectivePrefix}activity'],
         ),
       ),
-      practiceKey: attachedDatabase.typeMapping.read(
+      retiredPracticeKey: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}practice_key'],
       ),
@@ -10288,9 +10288,10 @@ class MapFeature extends DataClass implements Insertable<MapFeature> {
   /// fixed, so this list keeps its CHECK (D17).
   final Activity? activity;
 
-  /// The planned practice's stable key (PLN-8, Q54); it needs an activity,
-  /// so `activity` and `practice_key` merge as one group (D8).
-  final String? practiceKey;
+  /// Retired at version 9: what a place is used for is `feature_practices`
+  /// (S15-4, D102), which the upgrade filled from this column. Its stored
+  /// name and old values stay (D6), and nothing reads or writes it.
+  final String? retiredPracticeKey;
   const MapFeature({
     required this.id,
     required this.createdAt,
@@ -10304,7 +10305,7 @@ class MapFeature extends DataClass implements Insertable<MapFeature> {
     required this.name,
     this.notes,
     this.activity,
-    this.practiceKey,
+    this.retiredPracticeKey,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -10329,8 +10330,8 @@ class MapFeature extends DataClass implements Insertable<MapFeature> {
         $MapFeaturesTable.$converteractivityn.toSql(activity),
       );
     }
-    if (!nullToAbsent || practiceKey != null) {
-      map['practice_key'] = Variable<String>(practiceKey);
+    if (!nullToAbsent || retiredPracticeKey != null) {
+      map['practice_key'] = Variable<String>(retiredPracticeKey);
     }
     return map;
   }
@@ -10355,9 +10356,9 @@ class MapFeature extends DataClass implements Insertable<MapFeature> {
       activity: activity == null && nullToAbsent
           ? const Value.absent()
           : Value(activity),
-      practiceKey: practiceKey == null && nullToAbsent
+      retiredPracticeKey: retiredPracticeKey == null && nullToAbsent
           ? const Value.absent()
-          : Value(practiceKey),
+          : Value(retiredPracticeKey),
     );
   }
 
@@ -10381,7 +10382,9 @@ class MapFeature extends DataClass implements Insertable<MapFeature> {
       activity: $MapFeaturesTable.$converteractivityn.fromJson(
         serializer.fromJson<String?>(json['activity']),
       ),
-      practiceKey: serializer.fromJson<String?>(json['practiceKey']),
+      retiredPracticeKey: serializer.fromJson<String?>(
+        json['retiredPracticeKey'],
+      ),
     );
   }
   @override
@@ -10402,7 +10405,7 @@ class MapFeature extends DataClass implements Insertable<MapFeature> {
       'activity': serializer.toJson<String?>(
         $MapFeaturesTable.$converteractivityn.toJson(activity),
       ),
-      'practiceKey': serializer.toJson<String?>(practiceKey),
+      'retiredPracticeKey': serializer.toJson<String?>(retiredPracticeKey),
     };
   }
 
@@ -10419,7 +10422,7 @@ class MapFeature extends DataClass implements Insertable<MapFeature> {
     String? name,
     Value<String?> notes = const Value.absent(),
     Value<Activity?> activity = const Value.absent(),
-    Value<String?> practiceKey = const Value.absent(),
+    Value<String?> retiredPracticeKey = const Value.absent(),
   }) => MapFeature(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -10433,7 +10436,9 @@ class MapFeature extends DataClass implements Insertable<MapFeature> {
     name: name ?? this.name,
     notes: notes.present ? notes.value : this.notes,
     activity: activity.present ? activity.value : this.activity,
-    practiceKey: practiceKey.present ? practiceKey.value : this.practiceKey,
+    retiredPracticeKey: retiredPracticeKey.present
+        ? retiredPracticeKey.value
+        : this.retiredPracticeKey,
   );
   MapFeature copyWithCompanion(MapFeaturesCompanion data) {
     return MapFeature(
@@ -10451,9 +10456,9 @@ class MapFeature extends DataClass implements Insertable<MapFeature> {
       name: data.name.present ? data.name.value : this.name,
       notes: data.notes.present ? data.notes.value : this.notes,
       activity: data.activity.present ? data.activity.value : this.activity,
-      practiceKey: data.practiceKey.present
-          ? data.practiceKey.value
-          : this.practiceKey,
+      retiredPracticeKey: data.retiredPracticeKey.present
+          ? data.retiredPracticeKey.value
+          : this.retiredPracticeKey,
     );
   }
 
@@ -10472,7 +10477,7 @@ class MapFeature extends DataClass implements Insertable<MapFeature> {
           ..write('name: $name, ')
           ..write('notes: $notes, ')
           ..write('activity: $activity, ')
-          ..write('practiceKey: $practiceKey')
+          ..write('retiredPracticeKey: $retiredPracticeKey')
           ..write(')'))
         .toString();
   }
@@ -10491,7 +10496,7 @@ class MapFeature extends DataClass implements Insertable<MapFeature> {
     name,
     notes,
     activity,
-    practiceKey,
+    retiredPracticeKey,
   );
   @override
   bool operator ==(Object other) =>
@@ -10509,7 +10514,7 @@ class MapFeature extends DataClass implements Insertable<MapFeature> {
           other.name == this.name &&
           other.notes == this.notes &&
           other.activity == this.activity &&
-          other.practiceKey == this.practiceKey);
+          other.retiredPracticeKey == this.retiredPracticeKey);
 }
 
 class MapFeaturesCompanion extends UpdateCompanion<MapFeature> {
@@ -10525,7 +10530,7 @@ class MapFeaturesCompanion extends UpdateCompanion<MapFeature> {
   final Value<String> name;
   final Value<String?> notes;
   final Value<Activity?> activity;
-  final Value<String?> practiceKey;
+  final Value<String?> retiredPracticeKey;
   final Value<int> rowid;
   const MapFeaturesCompanion({
     this.id = const Value.absent(),
@@ -10540,7 +10545,7 @@ class MapFeaturesCompanion extends UpdateCompanion<MapFeature> {
     this.name = const Value.absent(),
     this.notes = const Value.absent(),
     this.activity = const Value.absent(),
-    this.practiceKey = const Value.absent(),
+    this.retiredPracticeKey = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MapFeaturesCompanion.insert({
@@ -10556,7 +10561,7 @@ class MapFeaturesCompanion extends UpdateCompanion<MapFeature> {
     required String name,
     this.notes = const Value.absent(),
     this.activity = const Value.absent(),
-    this.practiceKey = const Value.absent(),
+    this.retiredPracticeKey = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        createdAt = Value(createdAt),
@@ -10580,7 +10585,7 @@ class MapFeaturesCompanion extends UpdateCompanion<MapFeature> {
     Expression<String>? name,
     Expression<String>? notes,
     Expression<String>? activity,
-    Expression<String>? practiceKey,
+    Expression<String>? retiredPracticeKey,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -10596,7 +10601,7 @@ class MapFeaturesCompanion extends UpdateCompanion<MapFeature> {
       if (name != null) 'name': name,
       if (notes != null) 'notes': notes,
       if (activity != null) 'activity': activity,
-      if (practiceKey != null) 'practice_key': practiceKey,
+      if (retiredPracticeKey != null) 'practice_key': retiredPracticeKey,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -10614,7 +10619,7 @@ class MapFeaturesCompanion extends UpdateCompanion<MapFeature> {
     Value<String>? name,
     Value<String?>? notes,
     Value<Activity?>? activity,
-    Value<String?>? practiceKey,
+    Value<String?>? retiredPracticeKey,
     Value<int>? rowid,
   }) {
     return MapFeaturesCompanion(
@@ -10630,7 +10635,7 @@ class MapFeaturesCompanion extends UpdateCompanion<MapFeature> {
       name: name ?? this.name,
       notes: notes ?? this.notes,
       activity: activity ?? this.activity,
-      practiceKey: practiceKey ?? this.practiceKey,
+      retiredPracticeKey: retiredPracticeKey ?? this.retiredPracticeKey,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -10676,8 +10681,8 @@ class MapFeaturesCompanion extends UpdateCompanion<MapFeature> {
         $MapFeaturesTable.$converteractivityn.toSql(activity.value),
       );
     }
-    if (practiceKey.present) {
-      map['practice_key'] = Variable<String>(practiceKey.value);
+    if (retiredPracticeKey.present) {
+      map['practice_key'] = Variable<String>(retiredPracticeKey.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -10700,7 +10705,7 @@ class MapFeaturesCompanion extends UpdateCompanion<MapFeature> {
           ..write('name: $name, ')
           ..write('notes: $notes, ')
           ..write('activity: $activity, ')
-          ..write('practiceKey: $practiceKey, ')
+          ..write('retiredPracticeKey: $retiredPracticeKey, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -23352,6 +23357,587 @@ class EntryDetailsCompanion extends UpdateCompanion<EntryDetailRow> {
   }
 }
 
+class $FeaturePracticesTable extends FeaturePractices
+    with TableInfo<$FeaturePracticesTable, FeaturePractice> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FeaturePracticesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedByMeta = const VerificationMeta(
+    'updatedBy',
+  );
+  @override
+  late final GeneratedColumn<String> updatedBy = GeneratedColumn<String>(
+    'updated_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _propertyIdMeta = const VerificationMeta(
+    'propertyId',
+  );
+  @override
+  late final GeneratedColumn<String> propertyId = GeneratedColumn<String>(
+    'property_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES properties (id)',
+    ),
+  );
+  static const VerificationMeta _mapFeatureIdMeta = const VerificationMeta(
+    'mapFeatureId',
+  );
+  @override
+  late final GeneratedColumn<String> mapFeatureId = GeneratedColumn<String>(
+    'map_feature_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES map_features (id)',
+    ),
+  );
+  static const VerificationMeta _practiceKeyMeta = const VerificationMeta(
+    'practiceKey',
+  );
+  @override
+  late final GeneratedColumn<String> practiceKey = GeneratedColumn<String>(
+    'practice_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    propertyId,
+    mapFeatureId,
+    practiceKey,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'feature_practices';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<FeaturePractice> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('updated_by')) {
+      context.handle(
+        _updatedByMeta,
+        updatedBy.isAcceptableOrUnknown(data['updated_by']!, _updatedByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedByMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('property_id')) {
+      context.handle(
+        _propertyIdMeta,
+        propertyId.isAcceptableOrUnknown(data['property_id']!, _propertyIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_propertyIdMeta);
+    }
+    if (data.containsKey('map_feature_id')) {
+      context.handle(
+        _mapFeatureIdMeta,
+        mapFeatureId.isAcceptableOrUnknown(
+          data['map_feature_id']!,
+          _mapFeatureIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_mapFeatureIdMeta);
+    }
+    if (data.containsKey('practice_key')) {
+      context.handle(
+        _practiceKeyMeta,
+        practiceKey.isAcceptableOrUnknown(
+          data['practice_key']!,
+          _practiceKeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_practiceKeyMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  FeaturePractice map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return FeaturePractice(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      updatedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_by'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      propertyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}property_id'],
+      )!,
+      mapFeatureId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}map_feature_id'],
+      )!,
+      practiceKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}practice_key'],
+      )!,
+    );
+  }
+
+  @override
+  $FeaturePracticesTable createAlias(String alias) {
+    return $FeaturePracticesTable(attachedDatabase, alias);
+  }
+}
+
+class FeaturePractice extends DataClass implements Insertable<FeaturePractice> {
+  final String id;
+  final DateTime createdAt;
+  final String createdBy;
+  final DateTime updatedAt;
+  final String updatedBy;
+  final DateTime? deletedAt;
+  final String propertyId;
+  final String mapFeatureId;
+
+  /// The planned practice's stable key.
+  final String practiceKey;
+  const FeaturePractice({
+    required this.id,
+    required this.createdAt,
+    required this.createdBy,
+    required this.updatedAt,
+    required this.updatedBy,
+    this.deletedAt,
+    required this.propertyId,
+    required this.mapFeatureId,
+    required this.practiceKey,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['updated_by'] = Variable<String>(updatedBy);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['property_id'] = Variable<String>(propertyId);
+    map['map_feature_id'] = Variable<String>(mapFeatureId);
+    map['practice_key'] = Variable<String>(practiceKey);
+    return map;
+  }
+
+  FeaturePracticesCompanion toCompanion(bool nullToAbsent) {
+    return FeaturePracticesCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+      updatedAt: Value(updatedAt),
+      updatedBy: Value(updatedBy),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      propertyId: Value(propertyId),
+      mapFeatureId: Value(mapFeatureId),
+      practiceKey: Value(practiceKey),
+    );
+  }
+
+  factory FeaturePractice.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return FeaturePractice(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      updatedBy: serializer.fromJson<String>(json['updatedBy']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      propertyId: serializer.fromJson<String>(json['propertyId']),
+      mapFeatureId: serializer.fromJson<String>(json['mapFeatureId']),
+      practiceKey: serializer.fromJson<String>(json['practiceKey']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'updatedBy': serializer.toJson<String>(updatedBy),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'propertyId': serializer.toJson<String>(propertyId),
+      'mapFeatureId': serializer.toJson<String>(mapFeatureId),
+      'practiceKey': serializer.toJson<String>(practiceKey),
+    };
+  }
+
+  FeaturePractice copyWith({
+    String? id,
+    DateTime? createdAt,
+    String? createdBy,
+    DateTime? updatedAt,
+    String? updatedBy,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? propertyId,
+    String? mapFeatureId,
+    String? practiceKey,
+  }) => FeaturePractice(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    updatedBy: updatedBy ?? this.updatedBy,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    propertyId: propertyId ?? this.propertyId,
+    mapFeatureId: mapFeatureId ?? this.mapFeatureId,
+    practiceKey: practiceKey ?? this.practiceKey,
+  );
+  FeaturePractice copyWithCompanion(FeaturePracticesCompanion data) {
+    return FeaturePractice(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      propertyId: data.propertyId.present
+          ? data.propertyId.value
+          : this.propertyId,
+      mapFeatureId: data.mapFeatureId.present
+          ? data.mapFeatureId.value
+          : this.mapFeatureId,
+      practiceKey: data.practiceKey.present
+          ? data.practiceKey.value
+          : this.practiceKey,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FeaturePractice(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('propertyId: $propertyId, ')
+          ..write('mapFeatureId: $mapFeatureId, ')
+          ..write('practiceKey: $practiceKey')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    propertyId,
+    mapFeatureId,
+    practiceKey,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is FeaturePractice &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy &&
+          other.updatedAt == this.updatedAt &&
+          other.updatedBy == this.updatedBy &&
+          other.deletedAt == this.deletedAt &&
+          other.propertyId == this.propertyId &&
+          other.mapFeatureId == this.mapFeatureId &&
+          other.practiceKey == this.practiceKey);
+}
+
+class FeaturePracticesCompanion extends UpdateCompanion<FeaturePractice> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<DateTime> updatedAt;
+  final Value<String> updatedBy;
+  final Value<DateTime?> deletedAt;
+  final Value<String> propertyId;
+  final Value<String> mapFeatureId;
+  final Value<String> practiceKey;
+  final Value<int> rowid;
+  const FeaturePracticesCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.propertyId = const Value.absent(),
+    this.mapFeatureId = const Value.absent(),
+    this.practiceKey = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  FeaturePracticesCompanion.insert({
+    required String id,
+    required DateTime createdAt,
+    required String createdBy,
+    required DateTime updatedAt,
+    required String updatedBy,
+    this.deletedAt = const Value.absent(),
+    required String propertyId,
+    required String mapFeatureId,
+    required String practiceKey,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy),
+       updatedAt = Value(updatedAt),
+       updatedBy = Value(updatedBy),
+       propertyId = Value(propertyId),
+       mapFeatureId = Value(mapFeatureId),
+       practiceKey = Value(practiceKey);
+  static Insertable<FeaturePractice> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? updatedBy,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? propertyId,
+    Expression<String>? mapFeatureId,
+    Expression<String>? practiceKey,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (updatedBy != null) 'updated_by': updatedBy,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (propertyId != null) 'property_id': propertyId,
+      if (mapFeatureId != null) 'map_feature_id': mapFeatureId,
+      if (practiceKey != null) 'practice_key': practiceKey,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  FeaturePracticesCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<DateTime>? updatedAt,
+    Value<String>? updatedBy,
+    Value<DateTime?>? deletedAt,
+    Value<String>? propertyId,
+    Value<String>? mapFeatureId,
+    Value<String>? practiceKey,
+    Value<int>? rowid,
+  }) {
+    return FeaturePracticesCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      updatedBy: updatedBy ?? this.updatedBy,
+      deletedAt: deletedAt ?? this.deletedAt,
+      propertyId: propertyId ?? this.propertyId,
+      mapFeatureId: mapFeatureId ?? this.mapFeatureId,
+      practiceKey: practiceKey ?? this.practiceKey,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (updatedBy.present) {
+      map['updated_by'] = Variable<String>(updatedBy.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (propertyId.present) {
+      map['property_id'] = Variable<String>(propertyId.value);
+    }
+    if (mapFeatureId.present) {
+      map['map_feature_id'] = Variable<String>(mapFeatureId.value);
+    }
+    if (practiceKey.present) {
+      map['practice_key'] = Variable<String>(practiceKey.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FeaturePracticesCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('propertyId: $propertyId, ')
+          ..write('mapFeatureId: $mapFeatureId, ')
+          ..write('practiceKey: $practiceKey, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   late final $PropertiesTable properties = $PropertiesTable(this);
@@ -23393,6 +23979,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $EntryDetailsTable entryDetails = $EntryDetailsTable(this);
+  late final $FeaturePracticesTable featurePractices = $FeaturePracticesTable(
+    this,
+  );
   late final Index logEntriesPropertyStart = Index(
     'log_entries_property_start',
     'CREATE INDEX log_entries_property_start ON log_entries (property_id, start_date)',
@@ -23501,6 +24090,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'entry_details_property',
     'CREATE INDEX entry_details_property ON entry_details (property_id)',
   );
+  late final Index featurePracticesProperty = Index(
+    'feature_practices_property',
+    'CREATE INDEX feature_practices_property ON feature_practices (property_id)',
+  );
+  late final Index featurePracticesFeature = Index(
+    'feature_practices_feature',
+    'CREATE INDEX feature_practices_feature ON feature_practices (map_feature_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -23533,6 +24130,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     routeVisibility,
     propertySpecies,
     entryDetails,
+    featurePractices,
     logEntriesPropertyStart,
     planDocumentsVersionPosition,
     changesTableRow,
@@ -23560,6 +24158,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     propertySpeciesProperty,
     entryDetailsEntry,
     entryDetailsProperty,
+    featurePracticesProperty,
+    featurePracticesFeature,
   ];
   @override
   DriftDatabaseOptions get options =>

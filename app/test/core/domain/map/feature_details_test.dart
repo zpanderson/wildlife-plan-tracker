@@ -5,16 +5,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/advice.dart';
-import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/feature_details.dart';
-import 'package:wildlife_plan_tracker/core/domain/map/feature_form.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/placements.dart';
-import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
-import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
 GeoPoint p(double lat, double lng) => GeoPoint(lat, lng);
 
@@ -27,45 +23,12 @@ MapFeatureInfo info(
   Geometry? geometry,
   MapFeatureType type = MapFeatureType.feeder,
   Activity? activity,
-  String? practiceKey,
 }) => MapFeatureInfo(
   id: id,
   type: type,
   name: name,
   geometry: geometry,
   activity: activity,
-  practiceKey: practiceKey,
-);
-
-PlanVersionInfo version(
-  String id,
-  int number, {
-  required int startYear,
-  int? effectiveFrom,
-  int? effectiveToYear,
-  PlanVersionStatus status = PlanVersionStatus.active,
-}) => PlanVersionInfo(
-  id: id,
-  versionNumber: number,
-  status: status,
-  startYear: startYear,
-  effectiveFrom: DateTime.utc(effectiveFrom ?? startYear),
-  effectiveTo: effectiveToYear == null
-      ? null
-      : DateTime.utc(effectiveToYear, 12, 31),
-);
-
-PlannedPracticeInfo practice(
-  String key,
-  String description, {
-  Activity activity = Activity.habitatControl,
-  List<int> years = const [],
-}) => PlannedPracticeInfo(
-  practiceKey: key,
-  activity: activity,
-  description: description,
-  unit: PracticeUnit.acres,
-  years: years,
 );
 
 void main() {
@@ -193,135 +156,6 @@ void main() {
       final measure = featureMeasure(info('x', 'From elsewhere'));
       expect(measure.text, "Shape can't be shown in this version");
       expect(measure.advice, isNull);
-    });
-  });
-
-  group('S03-10 AC1/AC3: the practice line', () {
-    final today = DateTime.utc(2026, 11, 28);
-
-    test('S03-10 AC1: no practice gives null ("No practice")', () {
-      expect(
-        featurePracticeLine(
-          practiceKey: null,
-          plans: PropertyPlans(
-            versions: const [],
-            practicesByVersion: const {},
-          ),
-          today: today,
-        ),
-        isNull,
-      );
-      expect(noPracticeText, 'No practice');
-    });
-
-    test('S03-10 AC1: a practice of the current plan is its description', () {
-      final plans = PropertyPlans(
-        versions: [version('v1', 1, startYear: 2026)],
-        practicesByVersion: {
-          'v1': [practice('k1', 'Prescribed burning')],
-        },
-      );
-      final line = featurePracticeLine(
-        practiceKey: 'k1',
-        plans: plans,
-        today: today,
-      )!;
-      expect(line.description, 'Prescribed burning');
-      expect(line.inCurrentPlan, isTrue);
-    });
-
-    test('S03-10 AC3: a practice v2 dropped is named from the latest version '
-        'that has it, not in the current plan', () {
-      final plans = PropertyPlans(
-        versions: [
-          version(
-            'v1',
-            1,
-            startYear: 2024,
-            effectiveToYear: 2025,
-            status: PlanVersionStatus.superseded,
-          ),
-          version('v2', 2, startYear: 2024, effectiveFrom: 2026),
-        ],
-        practicesByVersion: {
-          'v1': [
-            practice('k1', 'Prescribed burning'),
-            practice('k2', 'Brush sculpting'),
-          ],
-          'v2': [practice('k2', 'Brush sculpting')],
-        },
-      );
-      final line = featurePracticeLine(
-        practiceKey: 'k1',
-        plans: plans,
-        today: today,
-      )!;
-      expect(line.description, 'Prescribed burning');
-      expect(line.inCurrentPlan, isFalse);
-      expect(notInCurrentPlanText, 'Not in the current plan');
-    });
-
-    test('S03-10 AC3: a practice limited to other years is not in the '
-        'current plan; one no version has gets a placeholder', () {
-      final plans = PropertyPlans(
-        versions: [version('v1', 1, startYear: 2025)],
-        practicesByVersion: {
-          'v1': [
-            practice('k1', 'Prescribed burning', years: [2025]),
-          ],
-        },
-      );
-      expect(
-        featurePracticeLine(
-          practiceKey: 'k1',
-          plans: plans,
-          today: today,
-        )!.inCurrentPlan,
-        isFalse,
-      );
-      final unknown = featurePracticeLine(
-        practiceKey: 'nowhere',
-        plans: plans,
-        today: today,
-      )!;
-      expect(unknown.description, unknownFeaturePracticeTitle);
-      expect(unknown.inCurrentPlan, isFalse);
-    });
-  });
-
-  group('S03-10 AC7: "Log work here"', () {
-    final today = DateTime.utc(2026, 11, 28);
-    final plans = PropertyPlans(
-      versions: [version('v1', 1, startYear: 2025)],
-      practicesByVersion: {
-        'v1': [
-          practice('k1', 'Feeders', activity: Activity.supplementalFood),
-          practice('k2', 'Old burn', years: [2025]),
-        ],
-      },
-    );
-
-    test('S03-10 AC7: a practice in the plan for today\'s year opens its '
-        'form', () {
-      expect(
-        logWorkPracticeKey(practiceKey: 'k1', plans: plans, today: today),
-        'k1',
-      );
-    });
-
-    test('S03-10 AC7: otherwise "Pick a practice" (null)', () {
-      expect(
-        logWorkPracticeKey(practiceKey: null, plans: plans, today: today),
-        isNull,
-      );
-      expect(
-        logWorkPracticeKey(practiceKey: 'k2', plans: plans, today: today),
-        isNull,
-      );
-      expect(
-        logWorkPracticeKey(practiceKey: 'gone', plans: plans, today: today),
-        isNull,
-      );
     });
   });
 

@@ -1,0 +1,138 @@
+// What a place is used for (S15-4, S15-5; D102), read both ways and named.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/place_uses.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+
+PlannedPracticeInfo _practice(
+  String key,
+  String description, {
+  Activity activity = Activity.supplementalFood,
+  List<int> years = const [],
+}) => PlannedPracticeInfo(
+  practiceKey: key,
+  activity: activity,
+  description: description,
+  unit: PracticeUnit.acres,
+  years: years,
+);
+
+PlanVersionInfo _version(String id, int number, int from, {int? to}) =>
+    PlanVersionInfo(
+      id: id,
+      versionNumber: number,
+      status: PlanVersionStatus.active,
+      startYear: from,
+      effectiveFrom: DateTime.utc(from),
+      effectiveTo: to == null ? null : DateTime.utc(to, 12, 31),
+    );
+
+void main() {
+  final today = DateTime(2026, 6, 15);
+
+  /// Version 1 to 2025 had burning; version 2 from 2026 has warm plots,
+  /// cool plots, grazing and, in 2027 only, a fish pond.
+  final plans = PropertyPlans(
+    versions: [_version('v1', 1, 2024, to: 2025), _version('v2', 2, 2026)],
+    practicesByVersion: {
+      'v1': [
+        _practice('burn', 'Prescribed burning'),
+        _practice('warm', 'Old warm plots'),
+      ],
+      'v2': [
+        _practice('warm', 'Warm-season food plots'),
+        _practice('cool', 'Cool-season food plots'),
+        _practice('graze', 'Grazing', activity: Activity.habitatControl),
+        _practice('pond', 'Fish pond', years: const [2027]),
+      ],
+    },
+  );
+
+  List<String> labels(Set<String> keys) => [
+    for (final use in placeUsesOf(keys, plans: plans, today: today)) use.label,
+  ];
+
+  String? logWork(Set<String> keys) =>
+      logWorkPracticeKey(keys, plans: plans, today: today);
+
+  test('S15-4: the uses read both ways; a place or practice with none, and '
+      'none at all, are empty', () {
+    final uses = PlaceUses([
+      (featureId: 'north', practiceKey: 'warm'),
+      (featureId: 'north', practiceKey: 'cool'),
+      (featureId: 'south', practiceKey: 'warm'),
+    ]);
+    expect(uses.placesOf('warm'), {'north', 'south'});
+    expect(uses.placesOf('burn'), isEmpty);
+    expect(uses.placesOf(null), isEmpty);
+    expect(uses.practicesOf('north'), {'warm', 'cool'});
+    expect(uses.practicesOf(null), isEmpty);
+    expect(PlaceUses.none.placesOf('warm'), isEmpty);
+  });
+
+  test("S15-5: uses are named in the plan's order, then those not in this "
+      "year's plan by name, marked; a practice no saved plan has is named "
+      'as that', () {
+    expect(labels({}), isEmpty);
+    expect(labels({'cool', 'warm'}), [
+      'Warm-season food plots',
+      'Cool-season food plots',
+    ]);
+    expect(labels({'pond', 'burn', 'new', 'cool'}), [
+      'Cool-season food plots',
+      "$unsavedPlanPractice (not in this year's plan)",
+      "Fish pond (not in this year's plan)",
+      "Prescribed burning (not in this year's plan)",
+    ]);
+  });
+
+  test('S15-5: the line joins the names, and is null for none', () {
+    List<PlaceUse> of(Set<String> keys) =>
+        placeUsesOf(keys, plans: plans, today: today);
+    expect(placeUsesText(of({})), isNull);
+    expect(placeUsesText(of({'warm'})), 'Warm-season food plots');
+    expect(
+      placeUsesText(of({'warm', 'burn'})),
+      "Warm-season food plots, Prescribed burning (not in this year's plan)",
+    );
+  });
+
+  test('S15-5: "Log work here" has a practice only when exactly one of the '
+      "place's is in this year's plan", () {
+    expect(logWork({}), isNull);
+    expect(logWork({'burn'}), isNull);
+    expect(logWork({'pond'}), isNull);
+    expect(logWork({'warm'}), 'warm');
+    expect(logWork({'warm', 'burn'}), 'warm');
+    expect(logWork({'warm', 'cool'}), isNull);
+  });
+
+  test("S15-5: the choices are the type's practices, the plan's others, and "
+      "those in use that this year's plan doesn't have", () {
+    final choices = usedForChoices(
+      plans: plans,
+      today: today,
+      picks: (practice) => practice.activity == Activity.supplementalFood,
+      used: {'cool', 'burn'},
+    );
+    List<String> keys(List<PlannedPracticeInfo> list) => [
+      for (final practice in list) practice.practiceKey,
+    ];
+    expect(keys(choices.picking), ['warm', 'cool']);
+    expect(keys(choices.others), ['graze']);
+    expect([for (final use in choices.notInPlan) use.practiceKey], ['burn']);
+  });
+
+  test('S15-5: without a saved plan there is nothing to choose', () {
+    final choices = usedForChoices(
+      plans: PropertyPlans(versions: const [], practicesByVersion: const {}),
+      today: today,
+      picks: (_) => true,
+    );
+    expect(choices.picking, isEmpty);
+    expect(choices.others, isEmpty);
+    expect(choices.notInPlan, isEmpty);
+  });
+}

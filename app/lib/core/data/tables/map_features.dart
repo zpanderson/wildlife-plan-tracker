@@ -43,15 +43,16 @@ class MapFeatures extends Table with CommonColumns {
     ]),
   )();
 
-  /// The planned practice's stable key (PLN-8, Q54); it needs an activity,
-  /// so `activity` and `practice_key` merge as one group (D8).
-  TextColumn get practiceKey => text().nullable()();
+  /// Retired at version 9: what a place is used for is `feature_practices`
+  /// (S15-4, D102), which the upgrade filled from this column. Its stored
+  /// name and old values stay (D6), and nothing reads or writes it.
+  TextColumn get retiredPracticeKey =>
+      text().named('practice_key').nullable()();
 
   @override
   List<String> get customConstraints => [
     'CHECK (length(trim(type)) > 0)',
     'CHECK (length(trim(name)) > 0)',
     'CHECK (json_valid(geometry))',
-    'CHECK (practice_key IS NULL OR activity IS NOT NULL)',
   ];
 }
