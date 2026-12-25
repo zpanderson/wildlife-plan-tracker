@@ -10,6 +10,7 @@ import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/boundary.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 import 'package:wildlife_plan_tracker/features/import/boundary_section.dart';
@@ -127,6 +128,26 @@ class _Wizard {
 }
 
 void main() {
+  testWidgets('S15-7 (D103): "Discard import" says the boundary stays, and a '
+      'boundary drawn in the import does', (tester) async {
+    final wizard = await _Wizard.importing();
+    await wizard.open(tester);
+    await wizard.draw(tester);
+    await tester.tap(find.byTooltip('Show menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard import'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Places you drew and the boundary stay on the map.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(TextButton, 'Discard'));
+    await tester.pumpAndSettle();
+    expect(find.text('Step 2 of 5: Property'), findsNothing);
+    expect(await wizard.app.plans.getDraft(wizard.property.id), isNull);
+    expect((await wizard.stored()).boundary, toGeoJson(rectangle));
+  });
+
   group('S15-3 in the import', () {
     testWidgets('S15-3: not drawn, it is optional; it is drawn from there, '
         'and "Use" fills the field that Next saves', (tester) async {

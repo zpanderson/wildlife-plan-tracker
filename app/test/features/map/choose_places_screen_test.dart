@@ -85,7 +85,6 @@ class _Ranch {
       practice: practice,
       catalogKey: catalogKey,
       unit: unit,
-      target: 8,
       chosen: chosen,
     ),
   );
@@ -401,6 +400,7 @@ void main() {
           catalogKey: _plots,
           unit: PracticeUnit.acres,
           target: 8,
+          planWords: 'North pasture',
           chosen: ['a', 'b'],
         ),
       );
@@ -411,6 +411,7 @@ void main() {
         'catalogKey': _plots,
         'unit': 'acres',
         'target': '8.0',
+        'planWords': 'North pasture',
         'chosen': 'a,b',
       });
     });

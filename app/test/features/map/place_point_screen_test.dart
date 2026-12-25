@@ -103,4 +103,36 @@ void main() {
     );
     expect(_name(tester), isEmpty);
   });
+
+  testWidgets('S15-7: a name given without a type is filled in, and a name '
+      "that isn't numbered stays when a type is chosen", (tester) async {
+    final (_, id) = await ranch(tester);
+    final point = toGeoJson(PointGeometry(gp(30.5, -98.5)));
+    for (final given in [null, 'gate']) {
+      await pushTo(
+        tester,
+        AppRoutes.newMapFeature(
+          id,
+          geometry: point,
+          type: given,
+          name: 'Creek crossing',
+        ),
+      );
+      expect(_name(tester), 'Creek crossing');
+      await tester.tap(find.byKey(const ValueKey('feature-type')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Feeder'),
+        given == null ? 100 : -100,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.text('Feeder').last);
+      await tester.pumpAndSettle();
+      expect(_name(tester), 'Creek crossing', reason: '$given');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+    }
+  });
 }

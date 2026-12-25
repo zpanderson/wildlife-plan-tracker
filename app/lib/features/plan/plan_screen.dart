@@ -239,6 +239,8 @@ class _PlanView extends ConsumerWidget {
                       PracticeSummary(
                         key: ValueKey('plan-practice-${practice.practiceKey}'),
                         practice: practice,
+                        propertyId: property.id,
+                        choosePlaces: true,
                       ),
                 ],
               ),

@@ -2,11 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../catalog/catalog_provider.dart';
-
 import '../data/database.dart';
 import '../data/mappers.dart';
+import '../data/watch_providers.dart';
 import '../domain/formatting.dart';
+import '../domain/map/place_uses.dart';
+import '../domain/map/practice_on_map.dart';
 import '../domain/practice_input.dart';
+import 'practice_places_row.dart';
 
 /// A labeled value of a plan summary: the label in the helper style, the
 /// value under it. Shared by the wizard's Review (S01-9 AC13) and the Plan
@@ -40,13 +43,21 @@ class SummaryRow extends StatelessWidget {
 
 /// A practice in a plan summary: its description, then its details in
 /// plain words ([practiceDetails]: "40 acres a year", the window when there
-/// is one, the frequency when it isn't once; S08-8 P1), then its location
-/// when set (S01-9 AC13, S02-13 AC1). An `each` target says what it counts,
+/// is one, the frequency when it isn't once; S08-8 P1), then where it is done:
+/// its places on the map by name, else the plan's own words (S15-7), which on
+/// the Plan screen open "Choose places" ([choosePlaces], S15-9). An `each` target says what it counts,
 /// from the catalog (S08-9).
 class PracticeSummary extends ConsumerWidget {
-  const PracticeSummary({super.key, required this.practice});
+  const PracticeSummary({
+    super.key,
+    required this.practice,
+    required this.propertyId,
+    this.choosePlaces = false,
+  });
 
   final PlannedPractice practice;
+  final String propertyId;
+  final bool choosePlaces;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -58,7 +69,6 @@ class PracticeSummary extends ConsumerWidget {
       frequency: practice.frequency,
       countWord: catalog?.countWordOf(practice.catalogKey),
     );
-    final location = practice.location;
     final years = formatPracticeYears(practice.years);
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 8, right: 8),
@@ -77,11 +87,32 @@ class PracticeSummary extends ConsumerWidget {
               ],
             ],
           ),
-          if (location != null) Text(location),
+          if (choosePlaces)
+            PracticePlacesRow(
+              propertyId: propertyId,
+              practice: practice,
+              planWords: true,
+            )
+          else if (_where(ref) case final where?)
+            Text(where),
           // "Only in 2025 and 2027" (S02-15 AC4).
           if (years != null) Text(years),
         ],
       ),
     );
+  }
+
+  /// Its places by name, else the plan's words; null while they load.
+  String? _where(WidgetRef ref) {
+    final uses = ref.watch(placeUsesProvider(propertyId));
+    final live = ref.watch(livePlacesProvider(propertyId));
+    if (uses.isLoading || live.isLoading) return null;
+    final chosen = placesWithIds(
+      uses.value?.placesOf(practice.practiceKey) ?? const {},
+      live.value ?? const [],
+    );
+    return practiceWhere([
+      for (final place in chosen) place.name,
+    ], practice.location);
   }
 }

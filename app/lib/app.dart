@@ -265,6 +265,7 @@ GoRouter buildRouter({
             catalogKey: query['catalogKey'],
             unit: PracticeUnit.values.asNameMap()[query['unit']],
             target: double.tryParse(query['target'] ?? ''),
+            planWords: query['planWords'],
             chosen: {
               for (final id in (query['chosen'] ?? '').split(','))
                 if (id.isNotEmpty) id,

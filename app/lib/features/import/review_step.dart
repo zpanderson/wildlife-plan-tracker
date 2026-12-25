@@ -254,7 +254,7 @@ class _ReviewStepState extends ConsumerState<ReviewStep> {
               ),
               for (final practice in practices)
                 if (practice.activity == activity)
-                  PracticeSummary(practice: practice),
+                  PracticeSummary(practice: practice, propertyId: property.id),
             ],
           ],
         ),

@@ -424,20 +424,26 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
     final given = info == null && widget.type?.kind == widget.geometry?.kind
         ? widget.type
         : null;
+    // A name comes with its type, or alone (S15-7: the plan's words); one
+    // whose type is another shape's isn't used.
+    final name = given != null || widget.type == null ? widget.name : null;
     _name = TextEditingController(
       text:
           info?.name ??
-          switch (given) {
-            final type? =>
-              widget.name ?? defaultFeatureName(type, widget.existingNames),
-            null => '',
-          },
+          name ??
+          (given == null
+              ? ''
+              : defaultFeatureName(given, widget.existingNames)),
     );
     _notes = TextEditingController(text: info?.notes ?? '');
     _type = info?.type ?? given;
     _activity = info?.activity ?? given?.suggestedActivity;
     _storedUses = _usedFor = {...widget.usedFor};
-    _nameEdited = info != null;
+    // A numbered name ("Box 14") goes with its type; any other was given, as
+    // the plan's words are (S15-7), and stays when a type is chosen.
+    _nameEdited =
+        info != null ||
+        (name != null && (given == null || !_numbered.hasMatch(name)));
     _activityEdited = info != null;
     if (info != null) {
       final history = featureHistory(info);
@@ -466,6 +472,8 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
     final year = _year;
     return _isNew && year != null ? PastYearAdd(year, _today()) : null;
   }
+
+  static final _numbered = RegExp(r' \d+$');
 
   static String _sinceLabel(DateTime? date) =>
       date == null ? '' : formatDate(date);

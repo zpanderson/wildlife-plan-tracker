@@ -492,12 +492,12 @@ void main() {
             ('Target amount', '-2', mAmount),
             ('Target amount', '1.005', mDecimals),
             ('Target amount', '10,000,000.01', mMax),
-            ('Area or location', 'l' * 201, m200),
+            ("In the plan's words", 'l' * 201, m200),
           ],
           valid: {
             'Description': 'd' * 200,
             'Target amount': '10,000,000',
-            'Area or location': 'l' * 200,
+            "In the plan's words": 'l' * 200,
           },
         );
         await typeInto(tester, 'Target amount', '');
@@ -938,10 +938,10 @@ void main() {
         expect(errorOf(tester, 'Description'), m200);
         await typeInto(tester, 'Description', flag * 200);
         expect(errorOf(tester, 'Description'), isNull);
-        await typeInto(tester, 'Area or location', 'é' * 201);
-        expect(errorOf(tester, 'Area or location'), m200);
-        await typeInto(tester, 'Area or location', 'é' * 200);
-        expect(errorOf(tester, 'Area or location'), isNull);
+        await typeInto(tester, "In the plan's words", 'é' * 201);
+        expect(errorOf(tester, "In the plan's words"), m200);
+        await typeInto(tester, "In the plan's words", 'é' * 200);
+        expect(errorOf(tester, "In the plan's words"), isNull);
         await tester.pumpWidget(const SizedBox());
 
         final app = await openLogForm(tester);

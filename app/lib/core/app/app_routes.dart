@@ -133,7 +133,8 @@ abstract final class AppRoutes {
   /// "Choose places" (S15-6): the places of [propertyId] for one practice,
   /// with [chosen] ticked. [practice] is the practice's words in the plan;
   /// its [catalogKey] gives its types and what it counts, and is null for
-  /// one in the plan's own words. It writes nothing: "Done" gives back the
+  /// one in the plan's own words. [planWords] are where the plan says it is
+  /// done, a new place's first name. It writes nothing: "Done" gives back the
   /// ticked ids as a `Set<String>`, and leaving gives back null.
   static String choosePlaces(
     String propertyId, {
@@ -141,6 +142,7 @@ abstract final class AppRoutes {
     String? catalogKey,
     PracticeUnit? unit,
     double? target,
+    String? planWords,
     Iterable<String> chosen = const [],
   }) => Uri(
     path: choosePlacesPath,
@@ -150,6 +152,7 @@ abstract final class AppRoutes {
       'catalogKey': ?catalogKey,
       'unit': ?unit?.name,
       'target': ?target?.toString(),
+      'planWords': ?planWords,
       if (chosen.isNotEmpty) 'chosen': chosen.join(','),
     },
   ).toString();

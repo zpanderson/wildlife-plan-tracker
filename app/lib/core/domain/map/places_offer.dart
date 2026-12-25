@@ -30,12 +30,16 @@ final class PlacesOffer {
     required bool ownTypes,
     required this.unit,
     this.countWord,
+    this.target,
   }) : ownTypes = ownTypes && places != null;
 
   final PracticePlaces? places;
   final bool ownTypes;
   final PracticeUnit? unit;
   final CountWord? countWord;
+
+  /// The plan's target in [unit]; null for none.
+  final double? target;
 
   /// What the buttons add: the practice's first type, or a place of each
   /// kind when nothing says which.
@@ -71,7 +75,8 @@ final class PlacesOffer {
 
   /// "6.5 acres chosen.", "2 boxes chosen, and 1 other place.", "3 places
   /// chosen." where the map measures nothing, or "None chosen.": every one of
-  /// the [chosen] places is in it.
+  /// the [chosen] places is in it. A measure that differs from the plan's
+  /// target adds "Your plan says 8 acres." (S15-7).
   String chosenText(List<MapFeatureInfo> chosen, DateTime today) {
     if (chosen.isEmpty) return 'None chosen.';
     final places = this.places;
@@ -89,9 +94,20 @@ final class PlacesOffer {
         places!.measure!.unit,
         countWord: countWord,
       );
-      return others.isEmpty
-          ? '$text chosen.'
-          : '$text chosen, and ${_count(others.length, 'other place')}.';
+      final says = suggestTarget(
+        places: places,
+        unit: unit,
+        chosen: chosen,
+        today: today,
+        target: target,
+        countWord: countWord,
+      );
+      return [
+        others.isEmpty
+            ? '$text chosen.'
+            : '$text chosen, and ${_count(others.length, 'other place')}.',
+        ?says?.plan,
+      ].join(' ');
     }
     return [
       '${_count(chosen.length, 'place')} chosen.',

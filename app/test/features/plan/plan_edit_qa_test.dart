@@ -74,7 +74,10 @@ Future<void> openMenuDiscard(WidgetTester tester) async {
 
 const keptText =
     'The saved plan stays as it is. Property details you changed, such as '
-    'county and acres, are kept.';
+    // S15-7 (2026-12-25, D103): what the map keeps is named too.
+    'county and acres, are kept. '
+    "Places you chose are kept for the saved plan's practices, and places "
+    'you drew and the boundary stay on the map.';
 
 /// A version's practice descriptions, in order.
 Future<List<String>> practiceNames(TestApp app, String versionId) async => [

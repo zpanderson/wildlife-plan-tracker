@@ -16,7 +16,7 @@ import 'practice_places.dart';
 
 /// The map's word on one practice's target.
 final class TargetSuggestion {
-  const TargetSuggestion._({this.amount, this.offer, this.advice});
+  const TargetSuggestion._({this.amount, this.offer, this.advice, this.plan});
 
   /// What the places measure in the plan's unit ([planPlacesAmount]), as
   /// [offer] says it; null when one can't be measured.
@@ -29,6 +29,10 @@ final class TargetSuggestion {
   /// "Your plan says 8 acres. The places you chose measure 6.5 acres.", or
   /// why there is no measure. Null when the two agree.
   final String? advice;
+
+  /// The plan's half of [advice], "Your plan says 8 acres.", when the map's
+  /// number differs from it; else null.
+  final String? plan;
 
   @override
   String toString() => 'TargetSuggestion($amount; $offer; $advice)';
@@ -130,8 +134,6 @@ TargetSuggestion? suggestTarget({
   final says = measure == PlaceMeasure.count
       ? 'You chose ${formatNumber(amount)} on the map.'
       : 'The places you chose measure ${words.amountText(amount)}.';
-  return TargetSuggestion._(
-    amount: amount,
-    advice: 'Your plan says ${words.amountText(target)}. $says',
-  );
+  final plan = 'Your plan says ${words.amountText(target)}.';
+  return TargetSuggestion._(amount: amount, advice: '$plan $says', plan: plan);
 }

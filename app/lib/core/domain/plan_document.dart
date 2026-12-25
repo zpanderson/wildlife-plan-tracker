@@ -259,7 +259,8 @@ String planDocumentLabel(List<PlanFileSummary> files) {
 }
 
 const _propertyStays =
-    'Property details, such as county and acres, stay on the property.';
+    'Property details, such as county and acres, stay on the property. '
+    'Places you drew and the boundary stay on the map.';
 
 /// The "Discard this plan import?" dialog's text for [fileCount] attached
 /// files (S02-10 AC8).

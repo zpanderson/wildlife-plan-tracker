@@ -182,5 +182,31 @@ void main() {
         "2 places chosen. The map can't measure Odd plot.",
       );
     });
+
+    test("S15-7: the plan's target is said when the measure differs from it, "
+        'and not without a measure', () {
+      PlacesOffer offer(double target) => PlacesOffer(
+        _plots.places,
+        ownTypes: true,
+        unit: PracticeUnit.acres,
+        target: target,
+      );
+      final shown = acresLabel(areaAcres(squareArea(0.001)));
+      expect(
+        offer(8).chosenText([_north], _today),
+        '$shown chosen. Your plan says 8 acres.',
+      );
+      expect(
+        offer(8).chosenText([_north, _pond], _today),
+        '$shown chosen, and 1 other place. Your plan says 8 acres.',
+      );
+      expect(
+        offer(double.parse(shown.split(' ').first))
+            .chosenText([_north], _today),
+        '$shown chosen.',
+      );
+      expect(offer(8).chosenText([_pond], _today), '1 place chosen.');
+      expect(offer(8).chosenText([], _today), 'None chosen.');
+    });
   });
 }
