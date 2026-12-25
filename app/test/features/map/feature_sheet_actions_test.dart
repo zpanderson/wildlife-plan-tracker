@@ -120,7 +120,7 @@ void main() {
         null,
       ),
     );
-    expect(_inSheet(find.text(noPracticeText)), findsNothing);
+    expect(_inSheet(find.text('No practice')), findsNothing);
     expect(find.byKey(const ValueKey('feature-sheet-measure')), findsNothing);
     final foot = find.byKey(const ValueKey('feature-sheet-coordinates'));
     // The sheet's end: the first drag opens the sheet full, the second

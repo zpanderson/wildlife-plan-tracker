@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app/app_theme.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
+import '../../core/data/watch_providers.dart' show placeUsesProvider;
 import '../../core/domain/details/last_time.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/map/counted_once.dart' show CountedYear;
@@ -153,7 +154,12 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
     final pick = widget.pick;
     final groups = placeGroups(
       places: pick.words.places,
-      practiceKey: pick.practiceKey,
+      used:
+          ref
+              .watch(placeUsesProvider(pick.propertyId))
+              .value
+              ?.placesOf(pick.practiceKey) ??
+          const {},
       date: pick.date,
       live: [
         for (final f in features)

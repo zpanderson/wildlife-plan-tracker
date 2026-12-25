@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/feature_form.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/place_uses.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
@@ -191,18 +192,18 @@ void main() {
         expect(choices.planned, [food, census]);
       });
 
-      test('S04-7 AC1: its plan is the one featurePracticeChoices reads', () {
+      test('S04-7 AC1: its plan is the one "Used for" reads (S15-5)', () {
         for (final day in [DateTime.utc(2026, 3, 1), today]) {
           final choices = featureActivityChoices(plans, day, selected: null);
           final offered = {
-            for (final a in Activity.values)
-              if (featurePracticeChoices(plans, a, day).isNotEmpty) a,
+            for (final practice in usedForChoices(
+              plans: plans,
+              today: day,
+              picks: (_) => true,
+            ).picking)
+              practice.activity,
           };
           expect(choices.planned.toSet(), offered, reason: '$day');
-          // Every planned activity has practices to offer; the others none.
-          for (final a in choices.others) {
-            expect(featurePracticeChoices(plans, a, day), isEmpty);
-          }
         }
       });
     });

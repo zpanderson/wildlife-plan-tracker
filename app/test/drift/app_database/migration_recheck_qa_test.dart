@@ -696,8 +696,8 @@ Future<void> _expectHealthyV2(
     // S03-7: the app upgrades to the latest version through version 2;
     // S04-2: the latest version is 4. S05-1 (2026-12-05): the latest version is 5.
     // S06-1 (2026-12-08): the latest version is 6. S07-1 (2026-12-12): 7.
-    // S10-1 (2026-12-22): now 8.
-    expect(await _userVersion(db), 8, reason: reason);
+    // S15-4 (2026-12-25): now 9.
+    expect(await _userVersion(db), 9, reason: reason);
     expect(await _pragmaInt(db, 'foreign_keys'), 1, reason: reason);
     expect(await _pragmaInt(db, 'legacy_alter_table'), 0, reason: reason);
     expect(
@@ -864,8 +864,10 @@ void main() {
         // and on to version 6, one more user_version write and one more
         // rebuild (file_states). S07-1 (2026-12-12): and on to version 7,
         // one more user_version write (no rebuild). S10-1 (2026-12-22): and
-        // on to version 8, one more user_version write (no rebuild).
-        expect(succeeded, hasLength(14));
+        // on to version 8, one more user_version write (no rebuild). S15-4
+        // (2026-12-25): and on to version 9, one more user_version write and
+        // one more rebuild (map_features).
+        expect(succeeded, hasLength(16));
       },
       timeout: const Timeout(Duration(minutes: 5)),
     );
@@ -1030,8 +1032,8 @@ void main() {
               // S04-2: the latest version is 4. S05-1 (2026-12-05): the latest version is 5.
               // S06-1 (2026-12-08): the latest version is 6.
               // S07-1 (2026-12-12): 7.
-              // S10-1 (2026-12-22): now 8.
-              expect(await _userVersion(db), 8);
+              // S15-4 (2026-12-25): now 9.
+              expect(await _userVersion(db), 9);
               expect(await _pragmaInt(db, 'foreign_keys'), 1);
               expect(
                 await db.customSelect('PRAGMA foreign_key_check').get(),
@@ -1163,8 +1165,8 @@ void main() {
     expect(after['plan_documents'], hasLength(7));
     // S04-2: the latest version is 4. S05-1 (2026-12-05): the latest version is 5.
     // S06-1 (2026-12-08): the latest version is 6. S07-1 (2026-12-12): 7.
-    // S10-1 (2026-12-22): now 8.
-    expect(await _userVersion(db), 8);
+    // S15-4 (2026-12-25): now 9.
+    expect(await _userVersion(db), 9);
     expect(await _pragmaInt(db, 'foreign_keys'), 1);
     expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
   }, timeout: const Timeout(Duration(minutes: 3)));
@@ -1256,8 +1258,8 @@ void main() {
             // S04-2: the latest version is 4. S05-1 (2026-12-05): the latest version is 5.
             // S06-1 (2026-12-08): the latest version is 6.
             // S07-1 (2026-12-12): 7.
-            // S10-1 (2026-12-22): now 8.
-            expect(await _userVersion(db), 8);
+            // S15-4 (2026-12-25): now 9.
+            expect(await _userVersion(db), 9);
             expect(
               (await db
                       .customSelect('SELECT COUNT(*) AS n FROM properties')

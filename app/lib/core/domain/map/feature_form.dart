@@ -1,12 +1,11 @@
 /// The feature form's rules (S03-9): a GPS point's accuracy line and its
-/// warning, the practices the form's "Practice" field offers, and the past
-/// year its route names (S05-11).
+/// warning, the activities its "Activity" field offers, and the past year its
+/// route names (S05-11).
 library;
 
 import '../activity.dart';
 import '../dashboard.dart';
 import '../formatting.dart';
-import '../plan_rules.dart';
 import 'geometry.dart';
 import 'logged_site.dart';
 
@@ -97,10 +96,6 @@ String? drawingRoughPositionWarning(double? meters) {
       : null;
 }
 
-/// The form's name for a feature's stored practice that no saved version
-/// has (a row from another phone, for instance).
-const unknownFeaturePracticeTitle = 'A practice no longer in any plan';
-
 /// The activities the feature form's Activity list offers (S04-7, O26): the
 /// plan's first, then the others behind "Show all activities".
 final class FeatureActivityChoices {
@@ -151,8 +146,7 @@ String outsidePlanActivityLabel(Activity activity) =>
     "${activity.label} (not in this year's plan)";
 
 /// The activities the feature form offers (S04-7 AC1, O26), read from the
-/// plan [featurePracticeChoices] reads: `plans.forYear(today.year, today)`,
-/// the version in effect on [today] and its practices that apply this
+/// plan "Used for" reads: `plans.forYear(today.year, today)`, the version in effect on [today] and its practices that apply this
 /// year. [selected] is the form's current activity: when it isn't in that
 /// plan, it is listed with the plan's and marked as outside it.
 FeatureActivityChoices featureActivityChoices(
@@ -174,22 +168,4 @@ FeatureActivityChoices featureActivityChoices(
         ? selected
         : null,
   );
-}
-
-/// The practices the feature form offers under [activity] (S03-9 AC5): those
-/// of the version in effect on [today] that apply in [today]'s year and sit
-/// under [activity], in plan order. None with no activity (O10) or no plan
-/// in effect.
-List<PlannedPracticeInfo> featurePracticeChoices(
-  PropertyPlans plans,
-  Activity? activity,
-  DateTime today,
-) {
-  if (activity == null) return const [];
-  final plan = plans.forYear(today.year, today);
-  if (plan == null) return const [];
-  return [
-    for (final practice in plan.practices)
-      if (practice.activity == activity) practice,
-  ];
 }

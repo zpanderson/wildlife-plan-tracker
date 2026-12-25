@@ -536,8 +536,8 @@ final List<_TableShape> _shapes = [
 /// What AC1 to AC5 ask of [db], fresh or upgraded: the five tables, each
 /// exactly as [_shapes] has it.
 Future<void> _expectVersion7Shape(GeneratedDatabase db) async {
-  // S10-1 (2026-12-22): now 8.
-  expect(await _userVersion(db), 8);
+  // S15-4 (2026-12-25): now 9.
+  expect(await _userVersion(db), 9);
   for (final shape in _shapes) {
     final table = shape.table;
     final found = {
@@ -878,8 +878,8 @@ void main() {
       'CHECKs only, the seven indexes, no UNIQUE', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    // S10-1 (2026-12-22): now 8.
-    expect(db.schemaVersion, 8);
+    // S15-4 (2026-12-25): now 9.
+    expect(db.schemaVersion, 9);
     await _expectVersion7Shape(db);
   });
 
@@ -1115,8 +1115,8 @@ void main() {
 
   test('S07-1 AC10: the committed make-migrations files cover version 7: '
       'the schema dump and the generated version 7 helper', () {
-    // S10-1 (2026-12-22): and version 8.
-    expect(GeneratedHelper.versions, [1, 2, 3, 4, 5, 6, 7, 8]);
+    // S10-1, S15-4 (2026-12-25): and versions 8 and 9.
+    expect(GeneratedHelper.versions, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(
       File('drift_schemas/app_database/drift_schema_v7.json').existsSync(),
       isTrue,
@@ -1166,17 +1166,18 @@ void main() {
     await old.close();
     final opened = AppDatabase(schema.newConnection());
     addTearDown(opened.close);
-    // S10-1 (2026-12-22): now 8.
-    expect(await opened.storedSchemaVersion(), 8);
+    // S15-4 (2026-12-25): now 9.
+    expect(await opened.storedSchemaVersion(), 9);
     final integrity = await opened
         .customSelect('PRAGMA integrity_check')
         .getSingle();
     expect(integrity.data.values.single, 'ok');
     expect(await opened.foreignKeyProblems(), 0);
-    // S10-1 (2026-12-22): and on to version 8, which adds one.
+    // S10-1 (2026-12-22): and on to version 8, which adds one. S15-4
+    // (2026-12-25): and version 9, which adds one.
     expect(
       await _tables(opened),
-      [...tables, ..._newTables, 'entry_details']..sort(),
+      [...tables, ..._newTables, 'entry_details', 'feature_practices']..sort(),
     );
   });
 
@@ -1281,8 +1282,8 @@ void main() {
 
       final service = phone.service();
       await service.restore(await service.prepareRestore(zip));
-      // S10-1 (2026-12-22): now 8.
-      expect(await phone.db.storedSchemaVersion(), 8);
+      // S15-4 (2026-12-25): now 9.
+      expect(await phone.db.storedSchemaVersion(), 9);
       expect(await phone.db.schemaShape(), await source.db.schemaShape());
       final after = await _snapshot(phone.db, [...tables, ..._newTables]);
       for (final table in tables) {

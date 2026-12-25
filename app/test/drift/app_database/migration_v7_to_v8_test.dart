@@ -193,12 +193,13 @@ void main() {
     await tmp.delete(recursive: true);
   });
 
-  test('S10-1: a fresh database is version 8, and entry_details is as design '
+  test('S10-1: in a fresh database entry_details is as design '
       '6.1 has it: the common columns, four more, two foreign keys, one CHECK '
       '(the key is not blank), two indexes and no UNIQUE', () async {
     final db = source.db;
-    expect(db.schemaVersion, 8);
-    expect(await _userVersion(db), 8);
+    // S15-4 (2026-12-25): now 9.
+    expect(db.schemaVersion, 9);
+    expect(await _userVersion(db), 9);
     final columns = {
       for (final c
           in await db.customSelect('PRAGMA table_info(entry_details)').get())
@@ -296,7 +297,7 @@ void main() {
   });
 
   test('S10-1: the committed make-migrations files cover version 8', () {
-    expect(GeneratedHelper.versions.last, 8);
+    expect(GeneratedHelper.versions, contains(8));
     expect(
       File('drift_schemas/app_database/drift_schema_v8.json').existsSync(),
       isTrue,
@@ -339,7 +340,11 @@ void main() {
         .getSingle();
     expect(integrity.data.values.single, 'ok');
     expect(await db.foreignKeyProblems(), 0);
-    expect(await db.schemaShape(), await source.db.schemaShape());
+    // S15-4 (2026-12-25): a fresh one is version 9, whose table this lacks.
+    expect(await db.schemaShape(), [
+      for (final line in await source.db.schemaShape())
+        if (!line.contains('feature_practices')) line,
+    ]);
 
     final objects = await _objects(db);
     expect(objects.keys.toSet().difference(oldObjects.keys.toSet()), {
@@ -428,9 +433,11 @@ void main() {
       final at = 'statement $i: ${statements[i]}';
       final file = copy('stop-$i.sqlite');
       final (error, _) = await start(file, failAt: i);
-      if (statements[i].contains('pragma user_version')) {
+      if (statements[i].contains('pragma user_version') ||
+          statements[i].contains('pragma legacy_alter_table = 1')) {
         // drift's stepByStep goes on when this write fails, and writes the
-        // version again at the end: the upgrade is complete.
+        // version again at the end: the upgrade is complete. S15-4
+        // (2026-12-25): so it does before a rebuild (map_features).
         expect(error, isNull, reason: at);
       } else {
         expect(error, isA<_Stopped>(), reason: at);
@@ -443,7 +450,9 @@ void main() {
         stopped++;
       }
       final db = AppDatabase(NativeDatabase(file));
-      expect(await db.storedSchemaVersion(), 8, reason: at);
+      // S15-4 (2026-12-25): the start goes on to version 9, whose statements
+      // are stopped at here too.
+      expect(await db.storedSchemaVersion(), 9, reason: at);
       expect(await db.schemaShape(), await source.db.schemaShape(), reason: at);
       expect(await _snapshot(db, tables), before, reason: at);
       expect(await db.foreignKeyProblems(), 0, reason: at);
@@ -483,7 +492,8 @@ void main() {
     ]);
     final service = phone.service();
     await service.restore(await service.prepareRestore(zip));
-    expect(await phone.db.storedSchemaVersion(), 8);
+    // S15-4 (2026-12-25): now 9.
+    expect(await phone.db.storedSchemaVersion(), 9);
     final after = await _snapshot(phone.db, tables);
     for (final table in tables) {
       if (table == 'local_settings') continue; // The phone's own.

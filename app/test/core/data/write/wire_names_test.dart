@@ -328,6 +328,13 @@ const sharedTableNames = <String, List<String>>{
     'detail_key',
     'value',
   ],
+  // Schema 9 (S15-4, 2026-12-25; D102).
+  'feature_practices': [
+    ..._common,
+    'property_id',
+    'map_feature_id',
+    'practice_key',
+  ],
 };
 
 /// Values stored as plain text in a shared column whose CHECK lists them

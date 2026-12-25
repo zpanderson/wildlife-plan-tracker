@@ -2371,7 +2371,6 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     final offered = {
       for (final feature in placeGroups(
         places: places,
-        practiceKey: practice.practiceKey,
         date: _start,
         live: [
           for (final feature in features.values)

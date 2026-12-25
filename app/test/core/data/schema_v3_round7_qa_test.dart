@@ -241,10 +241,9 @@ void main() {
 
     test('QA S03-7 AC3 AC18 AC21: a practice with no activity, an empty '
         'code, fence or shape', () async {
-      await expectLater(
-        feature({'practice_key': '', 'activity': null}),
-        _throwsCheck,
-      );
+      // S15-4 (2026-12-25, D102): was refused; the column is retired, so its
+      // old value stays on a place that loses its activity.
+      await feature({'practice_key': '', 'activity': null});
       await expectLater(feature({'geometry': ''}), _throwsCheck);
       for (final (column, value) in [
         ('boundary', ''),

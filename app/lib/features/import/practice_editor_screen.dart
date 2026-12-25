@@ -33,6 +33,7 @@ import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/learn_more.dart';
 import '../../core/widgets/system_bar.dart';
+import 'target_from_places.dart';
 import 'wizard_draft.dart';
 import '../../core/widgets/destructive.dart';
 
@@ -382,6 +383,15 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
       readPositiveNumber(_target.text).value,
       unit,
     );
+    // The places it has on the map, which may measure its target (S15-8). A
+    // new practice has none yet.
+    final placeIds = existing == null
+        ? const <String>{}
+        : ref
+                  .watch(placeUsesProvider(widget.propertyId))
+                  .value
+                  ?.placesOf(existing.practiceKey) ??
+              const <String>{};
     final monthItems = [
       for (var month = 1; month <= 12; month++)
         DropdownMenuItem(value: month, child: Text(monthShortName(month))),
@@ -428,23 +438,37 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                   ),
                 ),
                 _gap(
-                  TextFormField(
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    controller: _target,
-                    decoration: _decoration('Target amount').copyWith(
-                      suffixText: unit?.label,
-                      helper: targetWarning == null
-                          ? (amountFromPlan
-                                ? const Text(fromYourPlanLabel)
-                                : null)
-                          : FieldWarning(targetWarning),
-                    ),
-                    // The warning follows the amount as it is typed (AC9).
-                    onChanged: (_) => setState(() {}),
-                    validator: (text) => targetAmountError(text ?? ''),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextFormField(
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        controller: _target,
+                        decoration: _decoration('Target amount').copyWith(
+                          suffixText: unit?.label,
+                          helper: targetWarning == null
+                              ? (amountFromPlan
+                                    ? const Text(fromYourPlanLabel)
+                                    : null)
+                              : FieldWarning(targetWarning),
+                        ),
+                        // The warning follows the amount as it is typed (AC9).
+                        onChanged: (_) => setState(() {}),
+                        validator: (text) => targetAmountError(text ?? ''),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                      ),
+                      TargetFromPlaces(
+                        propertyId: widget.propertyId,
+                        placeIds: placeIds,
+                        catalogKey: catalogKey,
+                        unit: unit,
+                        target: _target,
+                        onUse: (amount) =>
+                            setState(() => _target.text = formatNumber(amount)),
+                      ),
+                    ],
                   ),
                 ),
                 _PlanWords(

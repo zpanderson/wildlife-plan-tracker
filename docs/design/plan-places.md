@@ -192,6 +192,11 @@ would become a plan change (F2), the Map tab's form would have to write to
 the saved version and to any open draft, and four places would need copy
 code. Choose it only if Q307 is answered the other way.
 
+**As built (S15-4).** v9 also rebuilds `map_features` without its CHECK "a
+practice needs an activity": the retired column keeps its value, so an upgraded
+place could never have taken "No activity". The clean-up also runs when an
+activity is unticked in the wizard (`deletePracticesUnder`).
+
 **Schema order.** v9 is this table; nest boxes' facts about a place
 (`map-work.md` W3) become v10 and sync v11. Neither design needs its number.
 

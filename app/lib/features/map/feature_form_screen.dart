@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,9 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app/app_routes.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
+import '../../core/catalog/catalog.dart' show placesFor;
+import '../../core/catalog/catalog_provider.dart';
 import '../../core/data/place_writes.dart' show ShownDates;
 import '../../core/data/providers.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
+import '../../core/data/watch_providers.dart' show placeUsesProvider;
 import '../../core/domain/activity.dart';
 import '../../core/domain/advice.dart';
 import '../../core/domain/dashboard.dart';
@@ -21,12 +25,13 @@ import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_symbol.dart';
 import '../../core/domain/map/map_views.dart' show featureHistory;
 import '../../core/domain/map/new_feature_saved.dart';
+import '../../core/domain/map/place_uses.dart';
 import '../../core/domain/map/placement_changes.dart'
     show DateLimits, PastYearAdd, addedDates;
 import '../../core/domain/map/placement_checks.dart';
 import '../../core/domain/map/placement_texts.dart' show yearAddLine;
 import '../../core/domain/map/placements.dart';
-import '../../core/domain/plan_rules.dart';
+import '../../core/domain/plan_rules.dart' show PlannedPracticeInfo;
 import '../../core/map/map_providers.dart';
 import '../../core/map/map_symbol_icon.dart';
 import '../../core/widgets/action_bar.dart';
@@ -39,6 +44,7 @@ import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/system_bar.dart';
 import 'legend_card.dart' show ActivitySwatch;
 import 'map_data.dart';
+import 'used_for_screen.dart';
 import 'place_change_box.dart' show changeBoxButtonHeight;
 
 export '../../core/domain/map/new_feature_saved.dart' show NewFeatureSaved;
@@ -60,7 +66,6 @@ abstract final class FeatureFormTexts {
   static const type = 'Type';
   static const name = 'Name';
   static const activity = 'Activity';
-  static const practice = 'Practice';
   static const notes = 'Notes';
   static const location = 'Location';
 
@@ -105,9 +110,6 @@ abstract final class FeatureFormTexts {
   /// year's plan (S04-7 AC2, O26).
   static const showAllActivities = 'Show all activities';
 
-  /// The Practice choice for no practice.
-  static const noPractice = 'None';
-
   /// The snackbar on the map once a feature is saved (S03-9 AC6).
   static String added(String name) => '$name added';
 
@@ -131,8 +133,8 @@ final shapeSizeLabelProvider = Provider<String? Function(Geometry? shape)>(
   (ref) => shapeSizeLabel,
 );
 
-/// The value of the "No activity" and "None" choices in the dropdowns.
-/// Activity names and practice keys are never empty.
+/// The value of the "No activity" choice in the dropdown. Activity names are
+/// never empty.
 const _none = '';
 
 /// The feature form (S03-9 AC5): a new feature of [geometry] on property
@@ -191,7 +193,7 @@ class FeatureFormScreen extends ConsumerWidget {
         ref,
         propertyId!,
         title: FeatureFormTexts.newTitle(geometry!.kind),
-        build: (plans, names) => _FeatureForm(
+        build: (plans, names, _) => _FeatureForm(
           propertyId: propertyId!,
           geometry: geometry!,
           accuracyMeters: accuracyMeters,
@@ -221,34 +223,44 @@ class FeatureFormScreen extends ConsumerWidget {
       ref,
       feature.propertyId,
       title: FeatureFormTexts.editTitle,
-      build: (plans, names) => _FeatureForm(
+      build: (plans, names, uses) => _FeatureForm(
         key: ValueKey('edit-${feature.id}'),
         propertyId: feature.propertyId,
         geometry: feature.info.geometry,
         plans: plans,
         existingNames: names,
         initial: feature,
+        usedFor: uses.practicesOf(feature.id),
         year: year,
       ),
     );
   }
 
-  /// [build] once the property's plans and feature names are loaded.
+  /// [build] once the property's plans, feature names and what its places
+  /// are used for are loaded.
   static Widget _withPlans(
     WidgetRef ref,
     String propertyId, {
     required String title,
-    required Widget Function(PropertyPlans plans, List<String> names) build,
+    required Widget Function(
+      PropertyPlans plans,
+      List<String> names,
+      PlaceUses uses,
+    )
+    build,
   }) {
     final plans = ref.watch(propertyPlansProvider(propertyId));
     final features = ref.watch(mapFeaturesProvider(propertyId));
-    if (plans.hasError || features.hasError) {
+    final uses = ref.watch(placeUsesProvider(propertyId));
+    if (plans.hasError || features.hasError || uses.hasError) {
       return _Message(title, "The form couldn't be loaded.");
     }
-    if (!plans.hasValue || !features.hasValue) return _Message(title, null);
+    if (!plans.hasValue || !features.hasValue || !uses.hasValue) {
+      return _Message(title, null);
+    }
     return build(plans.requireValue, [
       for (final feature in features.requireValue) feature.name,
-    ]);
+    ], uses.requireValue);
   }
 }
 
@@ -294,6 +306,7 @@ class _FeatureForm extends ConsumerStatefulWidget {
     this.type,
     this.name,
     this.initial,
+    this.usedFor = const {},
     this.year,
   });
 
@@ -315,6 +328,9 @@ class _FeatureForm extends ConsumerStatefulWidget {
   /// The feature being edited; null for a new one.
   final StoredMapFeature? initial;
 
+  /// The practices [initial] is used for (S15-5).
+  final Set<String> usedFor;
+
   /// The route's `year`, as text; read once, as the form opens (S05-11
   /// AC6).
   final String? year;
@@ -331,7 +347,11 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
   late final TextEditingController _notes;
   MapFeatureType? _type;
   Activity? _activity;
-  String? _practiceKey;
+
+  /// The practices ticked in "Used for", and those stored as the form opened
+  /// (S15-5): the activity is the place's color and says nothing of them.
+  late final Set<String> _storedUses;
+  late Set<String> _usedFor;
 
   /// The name and activity follow the type until the user changes them
   /// (AC5). An edited feature's are the user's own.
@@ -416,7 +436,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
     _notes = TextEditingController(text: info?.notes ?? '');
     _type = info?.type ?? given;
     _activity = info?.activity ?? given?.suggestedActivity;
-    _practiceKey = info?.practiceKey;
+    _storedUses = _usedFor = {...widget.usedFor};
     _nameEdited = info != null;
     _activityEdited = info != null;
     if (info != null) {
@@ -462,25 +482,31 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
 
   DateTime _today() => ref.read(todayProvider);
 
-  /// The practices offered under the chosen activity (AC5).
-  List<PlannedPracticeInfo> _choices(Activity? activity) =>
-      featurePracticeChoices(widget.plans, activity, ref.watch(todayProvider));
+  /// "Used for" (S15-5): the practices to tick. Those written on Save.
+  Future<void> _chooseUsedFor() async {
+    final type = _type;
+    final catalog = ref.read(catalogProvider).value;
+    bool picks(PlannedPracticeInfo practice) {
+      final key = practice.catalogKey;
+      final entry = key == null ? null : catalog?.byKey(key);
+      final places = placesFor(entry, practice.unit);
+      return places?.types.contains(type) ?? false;
+    }
 
-  /// The stored practice when it isn't among the choices for the stored
-  /// activity: listed last while that activity is chosen (AC5, O18).
-  ({String key, String description})? _storedOutsideChoices(
-    List<PlannedPracticeInfo> choices,
-  ) {
-    final info = widget.initial?.info;
-    final key = info?.practiceKey;
-    if (info == null || key == null || _activity != info.activity) return null;
-    if (choices.any((p) => p.practiceKey == key)) return null;
-    return (
-      key: key,
-      description:
-          widget.plans.latestPractice(key)?.description ??
-          unknownFeaturePracticeTitle,
+    final asked = ask();
+    final chosen = await chooseUsedFor(
+      context,
+      choices: usedForChoices(
+        plans: widget.plans,
+        today: _today(),
+        picks: picks,
+        used: _usedFor,
+      ),
+      symbols: ref.read(symbolChoicesOrDefaultsProvider(widget.propertyId)),
+      chosen: _usedFor,
     );
+    if (!asked.still || chosen == null) return;
+    setState(() => _usedFor = chosen);
   }
 
   /// "On the property since"'s error (S05-13 AC6): no date in the future,
@@ -593,13 +619,8 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
   /// form opened).
   void _setStillThere(bool on) => setState(() => _stillThere = on);
 
-  MapFeatureFieldErrors _errors() => validateFeatureFields(
-    type: _type,
-    name: _name.text,
-    activity: _activity,
-    practiceKey: _practiceKey,
-    notes: _notes.text,
-  );
+  MapFeatureFieldErrors _errors() =>
+      validateFeatureFields(type: _type, name: _name.text, notes: _notes.text);
 
   void _setType(MapFeatureType? type) {
     if (type == null || type == _type) return;
@@ -608,7 +629,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
       if (!_nameEdited) {
         _name.text = defaultFeatureName(type, widget.existingNames);
       }
-      if (!_activityEdited) _changeActivity(type.suggestedActivity);
+      if (!_activityEdited) _activity = type.suggestedActivity;
     });
     // A name filled in clears "Enter a name" (S02-7 AC6).
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -623,24 +644,8 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
     if (activity == _activity) return;
     setState(() {
       _activityEdited = true;
-      _changeActivity(activity);
+      _activity = activity;
     });
-  }
-
-  /// Sets the activity, clearing a practice that isn't under it (AC5).
-  void _changeActivity(Activity? activity) {
-    _activity = activity;
-    final key = _practiceKey;
-    if (key == null) return;
-    final kept =
-        featurePracticeChoices(
-          widget.plans,
-          activity,
-          _today(),
-        ).any((p) => p.practiceKey == key) ||
-        (key == widget.initial?.info.practiceKey &&
-            activity == widget.initial?.info.activity);
-    if (!kept) _practiceKey = null;
   }
 
   /// Save. A refusal (an `ArgumentError` or a `StateError`) says so as a
@@ -703,7 +708,6 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
       geometry: _isNew ? toGeoJson(geometry!) : null,
       notes: notes.isEmpty ? null : notes,
       activity: _activity,
-      practiceKey: _activity == null ? null : _practiceKey,
     );
     final initial = widget.initial;
     if (initial == null) {
@@ -711,14 +715,17 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
       // beginning when it is blank (S05-5 AC4); on a past year, until
       // "Taken down on" when it isn't still there: the feature and its
       // rows in one write (S05-11 AC3, S05-1 AC4).
-      final repository = ref.read(mapFeatureRepositoryProvider);
       return NewFeatureSaved(
-        (await repository.addPlaced(
-          widget.propertyId,
-          fields,
-          since: _since,
-          takenDown: _takenDownSaved,
-        )).info,
+        (await ref
+                .read(featureServiceProvider)
+                .add(
+                  widget.propertyId,
+                  fields,
+                  since: _since,
+                  takenDown: _takenDownSaved,
+                  usedFor: _usedFor,
+                ))
+            .info,
         year: _yearAdd?.year,
       );
     }
@@ -733,18 +740,18 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
           fields,
           firstPlace: sinceChanged ? ShownDates.of(first) : null,
           since: _since,
+          usedFor: setEquals(_usedFor, _storedUses) ? null : _usedFor,
         );
     return name;
   }
 
   /// The form's raw inputs for "Discard changes?" (D31, S04-22 AC2): what
-  /// Save writes, each text as typed. The practice counts only with an
-  /// activity, as Save writes none without one.
+  /// Save writes, each text as typed.
   List<Object?> _inputs() => [
     _type,
     _name,
     _activity,
-    _activity == null ? null : _practiceKey,
+    _usedFor.toList()..sort(),
     _notes,
     // "On the property since" (S05-5 AC4, D31).
     _since,
@@ -783,8 +790,15 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
       for (final type in MapFeatureType.values)
         if (type.kind == _kind) type,
     ];
-    final choices = _choices(_activity);
-    final stored = _storedOutsideChoices(choices);
+    final usedFor = placeUsesText(
+      placeUsesOf(
+        _usedFor,
+        plans: widget.plans,
+        today: ref.watch(todayProvider),
+      ),
+    );
+    // Read when "Used for" opens; watched, so it has loaded by then.
+    ref.watch(catalogProvider);
     // The property's own icons, which the Type and Activity lists draw
     // (S04-9); the defaults while they load.
     final symbolChoices = ref.watch(
@@ -826,14 +840,6 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
         ),
       ],
     );
-    final advice = _activity == null
-        ? null
-        : featurePracticeAdvice(
-            practiceKey: _practiceKey,
-            activity: _activity,
-            choices: [for (final p in choices) p.practiceKey],
-            description: stored?.description ?? unknownFeaturePracticeTitle,
-          );
     final scheme = Theme.of(context).colorScheme;
     // Back asks before it drops a change (D31, S04-22 AC2).
     return DiscardGuard(
@@ -988,56 +994,15 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
                   ),
                 ),
                 _gap(
-                  DropdownButtonFormField<String>(
-                    // A new key when the activity changes, as its choices do.
-                    key: ValueKey('feature-practice-${_activity?.name}'),
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    initialValue: _practiceKey ?? _none,
-                    isExpanded: true,
-                    decoration: _decoration(FeatureFormTexts.practice).copyWith(
-                      enabledBorder: advice == null
-                          ? null
-                          : OutlineInputBorder(
-                              borderSide: BorderSide(
-                                color: scheme.tertiary,
-                                width: 2,
-                              ),
-                            ),
-                      helper: advice == null
-                          ? null
-                          : AdviceView(
-                              advice,
-                              key: const ValueKey('feature-practice-advice'),
-                            ),
-                    ),
-                    items: [
-                      const DropdownMenuItem(
-                        value: _none,
-                        child: Text(FeatureFormTexts.noPractice),
-                      ),
-                      for (final practice in choices)
-                        DropdownMenuItem(
-                          value: practice.practiceKey,
-                          child: Text(
-                            practice.description,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      // The feature's practice that left the plan, last (O18).
-                      if (stored != null)
-                        DropdownMenuItem(
-                          value: stored.key,
-                          child: Text(
-                            stored.description,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    validator: (_) => _errors().practice,
-                    onChanged: (value) => setState(
-                      () => _practiceKey = value == null || value == _none
-                          ? null
-                          : value,
+                  InkWell(
+                    key: const ValueKey('feature-used-for'),
+                    onTap: _chooseUsedFor,
+                    borderRadius: BorderRadius.circular(4),
+                    child: InputDecorator(
+                      decoration: _decoration(
+                        UsedForTexts.title,
+                      ).copyWith(suffixIcon: const Icon(Icons.chevron_right)),
+                      child: Text(usedFor ?? UsedForTexts.none),
                     ),
                   ),
                 ),

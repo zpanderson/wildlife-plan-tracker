@@ -84,8 +84,8 @@ void main() {
     expect(spec('photos').roleOf('origin'), ColumnRole.setOnce);
   });
 
-  test('S03-7 AC17: map_features merges geometry as one field, activity '
-      'with practice_key as one group, and type, name and notes each alone; '
+  test('S03-7 AC17: map_features merges geometry as one field, '
+      'and type, activity, name and notes each alone; '
       'properties.boundary is one field', () {
     final features = spec('map_features');
     expect(features.groupOf('geometry'), isNull);
@@ -97,9 +97,8 @@ void main() {
       ColumnRole.shared,
     );
     expect(spec('map_feature_placements').groupOf('geometry'), isNull);
-    expect(features.groupOf('activity'), {'activity', 'practice_key'});
-    expect(features.groupOf('practice_key'), {'activity', 'practice_key'});
-    for (final c in ['type', 'name', 'notes']) {
+    // S15-4 (2026-12-25): practice_key is retired, so activity is alone.
+    for (final c in ['type', 'activity', 'name', 'notes', 'practice_key']) {
       expect(features.groupOf(c), isNull, reason: c);
       expect(features.roleOf(c), ColumnRole.shared, reason: c);
     }

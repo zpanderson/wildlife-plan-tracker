@@ -205,7 +205,9 @@ void main() {
       // Changed on 2026-12-07 by S05-11 (AC1, AC3): "Taken down on"'s picker
       // and "Add to the 2023 map?" are a fourth and a fifth wait, each
       // followed by the check. Was `expect(form.waits, 3)`.
-      expect(form.waits, 5);
+      // Changed on 2026-12-25 by S15-5: "Used for"'s list is a sixth, followed
+      // by the check. Was `expect(form.waits, 5)`.
+      expect(form.waits, 6);
       expect(form.problems, isEmpty);
       final icons = scanLateAnswerSource(
         'map_icons_screen.dart',

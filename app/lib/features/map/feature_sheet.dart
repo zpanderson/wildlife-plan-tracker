@@ -35,6 +35,7 @@ import '../../core/domain/map/map_shown.dart' show MapOnDate, MapShown, YearMap;
 import '../../core/domain/map/map_symbol.dart';
 import '../../core/domain/map/map_views.dart';
 import '../../core/domain/map/place_list.dart' show PlaceListTexts;
+import '../../core/domain/map/place_uses.dart';
 import '../../core/domain/map/placement_changes.dart';
 import '../../core/domain/map/placements.dart' show Place;
 import '../../core/domain/map/symbol_library.dart';
@@ -58,6 +59,7 @@ import 'filters_sheet.dart' show MapFilterTexts;
 import 'map_data.dart';
 import 'places_sheet.dart';
 import 'remove_box.dart';
+import 'used_for_screen.dart' show UsedForTexts;
 
 /// The feature sheet's texts (S03-10 AC1, AC2, AC6, AC7).
 abstract final class FeatureSheetTexts {
@@ -338,12 +340,17 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
     Navigator.of(context).pop(result);
   }
 
-  /// "Log work here" (AC7): the form for the feature's practice when the
-  /// plan for today's year has it, else "Pick a practice"; either way,
+  /// "Log work here" (AC7, S15-5): the form for the one practice of the
+  /// plan for today's year the place is [usedFor], else "Pick a practice"
+  /// (with none, or several); either way,
   /// "Location on map" starts with the feature.
-  Future<void> _logWorkHere(MapFeatureInfo feature, PropertyPlans plans) async {
+  Future<void> _logWorkHere(
+    MapFeatureInfo feature,
+    PropertyPlans plans,
+    Set<String> usedFor,
+  ) async {
     final key = logWorkPracticeKey(
-      practiceKey: feature.practiceKey,
+      usedFor,
       plans: plans,
       today: ref.read(todayProvider),
     );
@@ -804,10 +811,11 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
       )),
     );
     final plans = ref.watch(propertyPlansProvider(widget.propertyId));
-    if (features.hasError || plans.hasError) {
+    final uses = ref.watch(placeUsesProvider(widget.propertyId));
+    if (features.hasError || plans.hasError || uses.hasError) {
       return const _Padded(Text(FeatureSheetTexts.loadFailed));
     }
-    if (!features.hasValue || !plans.hasValue) {
+    if (!features.hasValue || !plans.hasValue || !uses.hasValue) {
       return const _Padded(Center(child: CircularProgressIndicator()));
     }
     final resolved = features.requireValue;
@@ -833,6 +841,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
       }
       return const SizedBox(height: 120);
     }
+    final usedFor = uses.requireValue.practicesOf(feature.id);
     final rows = ref.watch(featureEntryRowsProvider(_key));
     final photos = ref.watch(featurePhotosProvider(widget.featureId)).value;
     // Opened from an entry while the filters hide it (S04-31 AC3); the
@@ -887,10 +896,8 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
             choices: ref.watch(
               symbolChoicesOrDefaultsProvider(widget.propertyId),
             ),
-            practice: featurePracticeLine(
-              practiceKey: feature.practiceKey,
-              plans: plans.requireValue,
-              today: ref.watch(todayProvider),
+            usedFor: placeUsesText(
+              placeUsesOf(usedFor, plans: plans.requireValue, today: today),
             ),
             placeLine: line,
             acresLine: routeAcres?.line,
@@ -904,7 +911,8 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
           ),
           _Buttons(
             feature: feature,
-            onLogWork: () => _logWorkHere(feature!, plans.requireValue),
+            onLogWork: () =>
+                _logWorkHere(feature!, plans.requireValue, usedFor),
             onEdit: () => _edit(
               feature!,
               resolved.view,
@@ -1034,7 +1042,7 @@ class _Details extends StatelessWidget {
   const _Details({
     required this.feature,
     required this.choices,
-    required this.practice,
+    required this.usedFor,
     this.placeLine,
     this.acresLine,
     this.acresAdvice,
@@ -1047,7 +1055,9 @@ class _Details extends StatelessWidget {
 
   /// The property's own icons (S04-9).
   final SymbolChoices choices;
-  final FeaturePracticeLine? practice;
+
+  /// The practices it is used for (`placeUsesText`); null for none.
+  final String? usedFor;
 
   /// The line for the place shown: "Here since Jun 14, 2022", "Removed Jun
   /// 2, 2025" and so on (S05-3 AC6); null for none.
@@ -1083,7 +1093,7 @@ class _Details extends StatelessWidget {
     final measure = featureMeasure(feature);
     final advice = measure.advice;
     final notes = feature.notes;
-    final practice = this.practice;
+    final usedFor = this.usedFor;
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
       child: Column(
@@ -1119,14 +1129,11 @@ class _Details extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           // S09-2 (M3): no "No practice" line.
-          if (practice != null)
+          if (usedFor != null)
             _Line(
               key: const ValueKey('feature-sheet-practice'),
               icon: Icons.assignment_outlined,
-              text: practice.description,
-              below: practice.inCurrentPlan
-                  ? null
-                  : Text(notInCurrentPlanText, style: secondary),
+              text: UsedForTexts.line(usedFor),
             ),
           if (notes != null)
             _Line(

@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../domain/map/map_feature.dart' show MapFeatureInfo;
+import '../domain/map/place_uses.dart';
 import 'database.dart';
 import 'providers.dart';
 import 'repositories/local_settings_repository.dart';
@@ -120,6 +122,25 @@ final recentPracticeKeysProvider = StreamProvider.autoDispose
       (ref, propertyId) => ref
           .watch(logEntryRepositoryProvider)
           .watchRecentPracticeKeys(propertyId),
+      retry: noRetry,
+    );
+
+/// What the places of the property with this id are used for: a practice's
+/// places and a place's practices (S15-4, D102).
+final placeUsesProvider = StreamProvider.autoDispose.family<PlaceUses, String>(
+  (ref, propertyId) =>
+      ref.watch(featurePracticeRepositoryProvider).watchForProperty(propertyId),
+  retry: noRetry,
+);
+
+/// The live places of the property with this id, to measure and to name
+/// (S15-8).
+final livePlacesProvider = StreamProvider.autoDispose
+    .family<List<MapFeatureInfo>, String>(
+      (ref, propertyId) => ref
+          .watch(mapFeatureRepositoryProvider)
+          .watchForProperty(propertyId)
+          .map((places) => [for (final place in places) place.info]),
       retry: noRetry,
     );
 

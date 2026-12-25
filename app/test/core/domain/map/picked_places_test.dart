@@ -48,14 +48,12 @@ MapFeatureInfo _place(
   String name,
   MapFeatureType type, {
   Geometry? shape,
-  String? practiceKey,
   List<(DateTime?, Geometry?)>? was,
 }) => MapFeatureInfo(
   id: name,
   type: type,
   name: name,
   geometry: shape ?? PointGeometry(GeoPoint(30, -98)),
-  practiceKey: practiceKey,
   placements: was == null
       ? null
       : [
@@ -183,7 +181,6 @@ void main() {
         'others, those not there that day and the deleted', () {
       final groups = placeGroups(
         places: _boxes,
-        practiceKey: 'p1',
         date: _day,
         live: [
           for (final n in [10, 2, 1]) _place('Box $n', MapFeatureType.nestBox),
@@ -206,32 +203,30 @@ void main() {
       expect(names(groups.deleted), ['Box 9']);
     });
 
-    test('S12-2: places tied to the practice lead, then the types in the '
-        "file's order", () {
-      final groups = placeGroups(
-        places: PracticePlaces(
-          types: const [MapFeatureType.pasture, MapFeatureType.foodPlot],
-          measure: PlaceMeasure.acres,
-        ),
-        practiceKey: 'p1',
-        date: _day,
-        live: [
-          _place('A plot', MapFeatureType.foodPlot, shape: _square(.001)),
-          _place('B pasture', MapFeatureType.pasture, shape: _square(.001)),
-          _place(
-            'C plot',
-            MapFeatureType.foodPlot,
-            shape: _square(.001),
-            practiceKey: 'p1',
+    test(
+      'S12-2, S15-4: places used for the practice lead, then the types in the '
+      "file's order",
+      () {
+        final groups = placeGroups(
+          places: PracticePlaces(
+            types: const [MapFeatureType.pasture, MapFeatureType.foodPlot],
+            measure: PlaceMeasure.acres,
           ),
-        ],
-      );
-      expect(groups.offered.map((p) => p.name), [
-        'C plot',
-        'B pasture',
-        'A plot',
-      ]);
-    });
+          used: {'C plot'},
+          date: _day,
+          live: [
+            _place('A plot', MapFeatureType.foodPlot, shape: _square(.001)),
+            _place('B pasture', MapFeatureType.pasture, shape: _square(.001)),
+            _place('C plot', MapFeatureType.foodPlot, shape: _square(.001)),
+          ],
+        );
+        expect(groups.offered.map((p) => p.name), [
+          'C plot',
+          'B pasture',
+          'A plot',
+        ]);
+      },
+    );
 
     test('S12-2: nearest first goes by where each place is', () {
       MapFeatureInfo at(String name, double lat) => _place(

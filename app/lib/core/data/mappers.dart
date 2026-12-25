@@ -144,7 +144,6 @@ extension MapFeatureMapping on MapFeature {
       name: name,
       geometry: shape,
       activity: activity,
-      practiceKey: practiceKey,
       notes: notes,
       unreadableReason: reading.reason,
       placements: placements,

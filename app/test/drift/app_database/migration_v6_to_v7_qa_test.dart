@@ -378,6 +378,10 @@ void main() {
         'table entry_details',
         'index entry_details_entry',
         'index entry_details_property',
+        // S15-4 (2026-12-25): and on to version 9.
+        'table feature_practices',
+        'index feature_practices_feature',
+        'index feature_practices_property',
       });
       // Spaces and quotes aside: drift's version 7 snapshot writes
       // `properties(id)` and `PRIMARY KEY(id)` where the app's own CREATE
@@ -387,6 +391,8 @@ void main() {
         expect(squeezed(after[key]), squeezed(fresh[key]), reason: key);
       }
       for (final key in before.keys) {
+        // S15-4 (2026-12-25): version 9 builds it again without a CHECK.
+        if (key == 'table map_features') continue;
         expect(after[key], before[key], reason: key);
       }
       expect(await upgraded.schemaShape(), await db.schemaShape());

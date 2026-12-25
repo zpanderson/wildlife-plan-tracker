@@ -224,7 +224,7 @@ const stampColumns = {'updated_at', 'updated_by'};
 /// The columns [RowWriter] sets when it makes a row.
 const creationColumns = {'id', 'created_at', 'created_by'};
 
-/// The registry of today's schema (version 8). A test fails when a table or
+/// The registry of today's schema (version 9). A test fails when a table or
 /// column in the Drift schema is missing from it, so a schema change updates
 /// it in the same story.
 final tableRegistry = TableRegistry(const [
@@ -526,15 +526,13 @@ final tableRegistry = TableRegistry(const [
       'name': ColumnRole.shared,
       'notes': ColumnRole.shared,
       'activity': ColumnRole.shared,
+      // Retired at schema 9 (S15-4, D102): `feature_practices` replaced it.
+      // Its old values stay, and nothing reads or writes them.
       'practice_key': ColumnRole.shared,
     },
     // An edit of the name, notes, type or activity isn't kept (M10, Q71). A
     // shape's earlier text is kept on its placement from schema 5 (S05-1);
     // `changes` rows recorded here before stay.
-    groups: [
-      // A practice needs an activity (D8).
-      {'activity', 'practice_key'},
-    ],
     rules: [
       // Map history design 6.2: no CHECK states it (D8).
       RowRule(
@@ -1138,6 +1136,47 @@ final tableRegistry = TableRegistry(const [
             "or option it can't read, is kept, read as not answered and "
             'never rewritten; a Save that changes one option of a list '
             'writes the stored list with that one changed (D16, D17)',
+      ),
+    ],
+  ),
+  // S15-4 (D102, D19): what a place is used for, one row per place and
+  // practice. Ticking and unticking change only `deleted_at`. No history:
+  // a place's other fields have none (M10, Q71).
+  TableSpec(
+    name: 'feature_practices',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    columns: {
+      ..._sharedCommon,
+      'property_id': ColumnRole.setOnce,
+      'map_feature_id': ColumnRole.setOnce,
+      'practice_key': ColumnRole.setOnce,
+    },
+    rules: [
+      RowRule(
+        columns: {'id', 'map_feature_id', 'practice_key'},
+        rule:
+            'the id is derivedId([feature_practices, map_feature_id, '
+            'practice_key]) (featurePracticeId), so there is one row per '
+            'place and practice',
+      ),
+      RowRule(
+        columns: {'property_id', 'map_feature_id'},
+        rule: "property_id is the feature's",
+      ),
+      RowRule(
+        columns: {'deleted_at', 'practice_key'},
+        rule:
+            'a live row has a live planned_practices row with its '
+            'practice_key in a live version of the property; one without is '
+            'deleted, in the transaction that ended the practice and again '
+            'after a merge (D103)',
+      ),
+      RowRule(
+        columns: {'deleted_at', 'map_feature_id'},
+        rule:
+            "a deleted feature's live row stays live and is read as not "
+            'there, so a restored place has its uses again',
       ),
     ],
   ),

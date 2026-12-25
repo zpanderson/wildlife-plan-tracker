@@ -5,22 +5,15 @@ library;
 
 import '../activity.dart';
 import '../advice.dart';
-import '../dashboard.dart';
 import '../formatting.dart';
-import 'feature_form.dart';
+import 'feature_form.dart'
+    show accuracyFeet, roughPositionMeters, shownAccuracyMeters;
 import 'geo_point.dart';
 import 'geometry.dart';
 import 'map_feature.dart';
 import 'map_views.dart' show defaultPlacementFor, featureHistory;
 import 'placement_checks.dart' show entryNotThereAdvice;
 import 'placements.dart';
-
-/// The sheet's practice line with no practice (S03-10 AC1).
-const noPracticeText = 'No practice';
-
-/// After the description of a practice the current plan doesn't have
-/// (S03-10 AC3).
-const notInCurrentPlanText = 'Not in the current plan';
 
 /// Added to a deleted feature's name wherever an entry names it (section
 /// 1, Q110).
@@ -131,55 +124,6 @@ FeatureMeasure featureMeasure(MapFeatureInfo feature) =>
         null => FeatureMeasure(acresLabel(areaAcres(area))),
       },
     };
-
-/// The sheet's practice line (S03-10 AC1, AC3).
-final class FeaturePracticeLine {
-  const FeaturePracticeLine(this.description, {required this.inCurrentPlan});
-
-  /// The practice's description: the current plan's, or the latest
-  /// version's that has it.
-  final String description;
-
-  /// False when the plan for today's year doesn't have the practice, so
-  /// the sheet adds "Not in the current plan".
-  final bool inCurrentPlan;
-}
-
-/// The practice line for [practiceKey] (S03-10 AC1, AC3), or null with no
-/// practice ("No practice"). The current plan is the version in effect on
-/// [today], with the practices that apply in [today]'s year, as the feature
-/// form lists them (S03-9 AC5). A practice it doesn't have is named from the
-/// latest version that has it, and marked not in the current plan.
-FeaturePracticeLine? featurePracticeLine({
-  required String? practiceKey,
-  required PropertyPlans plans,
-  required DateTime today,
-}) {
-  if (practiceKey == null) return null;
-  final current = plans.forYear(today.year, today)?.practice(practiceKey);
-  if (current != null) {
-    return FeaturePracticeLine(current.description, inCurrentPlan: true);
-  }
-  return FeaturePracticeLine(
-    plans.latestPractice(practiceKey)?.description ??
-        unknownFeaturePracticeTitle,
-    inCurrentPlan: false,
-  );
-}
-
-/// The practice "Log work here" opens the form for (S03-10 AC7):
-/// [practiceKey] when the plan for [today]'s year has it, else null, and
-/// "Pick a practice" opens instead.
-String? logWorkPracticeKey({
-  required String? practiceKey,
-  required PropertyPlans plans,
-  required DateTime today,
-}) {
-  if (practiceKey == null) return null;
-  return plans.forYear(today.year, today)?.practice(practiceKey) == null
-      ? null
-      : practiceKey;
-}
 
 /// Where a feature an entry or a photo names was over time (S05-7 AC6;
 /// D37; map history design 6.3, "An entry's place"): a live feature's

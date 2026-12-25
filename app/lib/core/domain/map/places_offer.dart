@@ -5,10 +5,12 @@ library;
 import '../count_word.dart';
 import '../formatting.dart';
 import '../practice_unit.dart';
+import 'feature_details.dart';
 import 'geometry.dart';
 import 'map_feature.dart';
 import 'picked_places.dart';
 import 'practice_places.dart';
+import 'target_suggestion.dart';
 
 /// The list's places: [first] those offered, [other] the ones under "Other
 /// places", and the ids of those [notThere] today, which are among them.
@@ -56,7 +58,6 @@ final class PlacesOffer {
   OfferedPlaces list(Iterable<MapFeatureInfo> live, DateTime today) {
     final groups = placeGroups(
       places: ownTypes ? places! : PracticePlaces(types: const []),
-      practiceKey: null,
       date: today,
       live: live,
     );
@@ -78,11 +79,11 @@ final class PlacesOffer {
         places == null ||
             (places.measure == PlaceMeasure.count && countWord == null)
         ? const PlacesAmount()
-        : placesAmount(places, [
-            for (final place in chosen) (info: place, deleted: false),
-          ], today);
+        : planPlacesAmount(places, chosen, today);
     if (measured.amount case final amount?) {
-      final others = chosen.where((p) => !places!.types.contains(p.type));
+      final others = chosen.where(
+        (p) => !places!.types.contains(p.type) || !_there(p, today),
+      );
       final text = formatAmount(
         amount,
         places!.measure!.unit,
@@ -109,6 +110,9 @@ final class PlacesOffer {
     ?placeSizeOn((info: place, deleted: false), today),
     if (notThere) 'Not there today',
   ].join(' · ');
+
+  static bool _there(MapFeatureInfo place, DateTime day) =>
+      linkedFeatureThereOn(linkedFeatureHistory(place, deleted: false), day);
 
   static String _count(int n, String noun) =>
       '${formatNumber(n)} $noun${n == 1 ? '' : 's'}';
