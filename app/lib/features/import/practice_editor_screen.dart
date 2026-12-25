@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app/app_routes.dart';
 import '../../core/app/import_steps.dart';
 import '../../core/app/plan_reading_providers.dart';
 import '../../core/app/today.dart';
@@ -16,6 +18,9 @@ import '../../core/domain/activity.dart';
 import '../../core/domain/advice.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/frequency.dart';
+import '../../core/domain/form_changes.dart';
+import '../../core/domain/map/map_feature.dart' show MapFeatureInfo;
+import '../../core/domain/map/practice_on_map.dart';
 import '../../core/domain/number_input.dart';
 import '../../core/domain/plan_labels.dart';
 import '../../core/domain/plan_reading/plan_form.dart' show PracticeWords;
@@ -32,6 +37,7 @@ import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/learn_more.dart';
+import '../../core/widgets/practice_places_row.dart';
 import '../../core/widgets/system_bar.dart';
 import 'target_from_places.dart';
 import 'wizard_draft.dart';
@@ -208,7 +214,69 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
   /// Save runs, Back and a tapped reminder say "Saving… The form closes
   /// when it's saved." (S04-34 AC10); once it has saved, or "Delete" was
   /// chosen, "Discard changes?" doesn't ask (S04-22).
-  late final _session = FormSession(inputs: _inputs);
+  late final _session = FormSession(
+    inputs: _inputs,
+    ask: () => askDiscardChanges(
+      context,
+      text: DiscardTexts.withPlaces(DiscardTexts.text, _drawnMeanwhile()),
+    ),
+  );
+
+  /// The places ticked here (S15-7); null until "Choose places" or "Choose
+  /// it" changed them. They are kept here until Save writes them with the
+  /// practice, and go with the editor otherwise (D103).
+  Set<String>? _ticked;
+
+  /// The ids of the property's places as the editor opened.
+  Set<String>? _placesBefore;
+
+  /// The names of the places put on the map from here, which stay there.
+  List<String> _drawnMeanwhile() => [
+    if (_placesBefore case final before?)
+      for (final place in _live)
+        if (!before.contains(place.id)) place.name,
+  ];
+
+  List<MapFeatureInfo> get _live =>
+      ref.read(livePlacesProvider(widget.propertyId)).value ?? const [];
+
+  /// The places the practice has on the map; none for a new one.
+  Set<String> get _saved => switch (widget.existing) {
+    final existing? =>
+      ref
+              .read(placeUsesProvider(widget.propertyId))
+              .value
+              ?.placesOf(existing.practiceKey) ??
+          const {},
+    null => const {},
+  };
+
+  /// Ticks [ids]; the ones it has already are no change.
+  void _tick(Set<String> ids) =>
+      setState(() => _ticked = setEquals(ids, _saved) ? null : {...ids});
+
+  Future<void> _choosePlaces() async {
+    // The keyboard doesn't come back over the row.
+    FocusManager.instance.primaryFocus?.unfocus();
+    final words = _description.text.trim();
+    final ids = await context.push<Set<String>>(
+      AppRoutes.choosePlaces(
+        widget.propertyId,
+        practice: words.isEmpty ? thisPracticeLabel : words,
+        catalogKey: _catalogKey,
+        unit: _unit,
+        target: readPositiveNumber(_target.text).value,
+        planWords: trimToNull(collapseSpaces(_location.text)),
+        chosen: _ticked ?? _saved,
+      ),
+    );
+    if (ids != null && mounted) _tick(ids);
+  }
+
+  String? get _catalogKey => switch (widget.existing) {
+    final existing? => existing.catalogKey,
+    null => widget.catalogEntry?.key,
+  };
 
   @override
   void initState() {
@@ -265,6 +333,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
     _frequency == FrequencyKind.times ? _times : null,
     _everyYear,
     _savedYears,
+    _ticked,
   ];
 
   @override
@@ -306,9 +375,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
       unit: _unit!,
       targetAmount: readPositiveNumber(_target.text).value,
       location: trimToNull(collapseSpaces(_location.text)),
-      catalogKey: existing == null
-          ? widget.catalogEntry?.key
-          : existing.catalogKey,
+      catalogKey: _catalogKey,
       years: _savedYears,
       window: TimingWindow(_startMonth, _endMonth),
       frequency: _frequency == FrequencyKind.times
@@ -317,9 +384,13 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
     );
     final plans = ref.read(planRepositoryProvider);
     if (existing == null) {
-      await plans.addPractice(widget.draftId, fields);
+      await plans.addPractice(
+        widget.draftId,
+        fields,
+        placeIds: _ticked ?? const {},
+      );
     } else {
-      await plans.updatePractice(existing.id, fields);
+      await plans.updatePractice(existing.id, fields, placeIds: _ticked);
     }
   }
 
@@ -373,9 +444,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
     // What the attached plan says of this practice (S14-4): its words beside
     // the amount and the months, and a mark while the amount is still its.
     final says = ref.watch(planSaysProvider(widget.draftId));
-    final catalogKey = existing == null
-        ? widget.catalogEntry?.key
-        : existing.catalogKey;
+    final catalogKey = _catalogKey;
     final read = says.practices(widget.activity, catalogKey);
     final amountFromPlan = says.amount(
       widget.activity,
@@ -383,15 +452,14 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
       readPositiveNumber(_target.text).value,
       unit,
     );
-    // The places it has on the map, which may measure its target (S15-8). A
-    // new practice has none yet.
-    final placeIds = existing == null
-        ? const <String>{}
-        : ref
-                  .watch(placeUsesProvider(widget.propertyId))
-                  .value
-                  ?.placesOf(existing.practiceKey) ??
-              const <String>{};
+    // Its places on the map, saved or ticked here, which may measure its
+    // target (S15-7, S15-8).
+    final loaded =
+        ref.watch(placeUsesProvider(widget.propertyId)).hasValue &&
+        ref.watch(catalogProvider).hasValue;
+    final live = ref.watch(livePlacesProvider(widget.propertyId)).value;
+    if (live != null) _placesBefore ??= {for (final place in live) place.id};
+    final placeIds = _ticked ?? _saved;
     final monthItems = [
       for (var month = 1; month <= 12; month++)
         DropdownMenuItem(value: month, child: Text(monthShortName(month))),
@@ -430,12 +498,21 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                   TextFormField(
                     autovalidateMode: AutovalidateMode.onUserInteraction,
                     controller: _description,
-                    decoration: _decoration('Description'),
+                    decoration: _fieldDecoration('Description'),
                     validator: (text) => practiceDescriptionError(text ?? ''),
                     // The plan-years advice names the practice (S02-15 AC7).
                     onChanged: (_) => setState(() {}),
                     textCapitalization: TextCapitalization.sentences,
                   ),
+                ),
+                _WhereSection(
+                  propertyId: widget.propertyId,
+                  catalogKey: catalogKey,
+                  unit: unit,
+                  placeIds: placeIds,
+                  location: _location,
+                  onChoose: loaded && live != null ? _choosePlaces : null,
+                  onTick: (id) => _tick({...placeIds, id}),
                 ),
                 _gap(
                   Column(
@@ -444,7 +521,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                       TextFormField(
                         autovalidateMode: AutovalidateMode.onUserInteraction,
                         controller: _target,
-                        decoration: _decoration('Target amount').copyWith(
+                        decoration: _fieldDecoration('Target amount').copyWith(
                           suffixText: unit?.label,
                           helper: targetWarning == null
                               ? (amountFromPlan
@@ -486,7 +563,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                     autovalidateMode: AutovalidateMode.onUserInteraction,
                     initialValue: unit,
                     isExpanded: true,
-                    decoration: _decoration('Unit'),
+                    decoration: _fieldDecoration('Unit'),
                     items: [
                       for (final value in PracticeUnit.values)
                         DropdownMenuItem(
@@ -499,15 +576,6 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                     onChanged: (value) => setState(() => _unit = value),
                   ),
                 ),
-                _gap(
-                  TextFormField(
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    controller: _location,
-                    decoration: _decoration('Area or location'),
-                    validator: (text) => locationError(text ?? ''),
-                    textCapitalization: TextCapitalization.sentences,
-                  ),
-                ),
                 Row(
                   children: [
                     Expanded(
@@ -515,7 +583,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                         autovalidateMode: AutovalidateMode.onUserInteraction,
                         initialValue: _startMonth,
                         isExpanded: true,
-                        decoration: _decoration('Window starts'),
+                        decoration: _fieldDecoration('Window starts'),
                         items: monthItems,
                         onChanged: (value) =>
                             setState(() => _startMonth = value ?? _startMonth),
@@ -527,7 +595,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                         autovalidateMode: AutovalidateMode.onUserInteraction,
                         initialValue: _endMonth,
                         isExpanded: true,
-                        decoration: _decoration('Window ends'),
+                        decoration: _fieldDecoration('Window ends'),
                         items: monthItems,
                         onChanged: (value) =>
                             setState(() => _endMonth = value ?? _endMonth),
@@ -568,7 +636,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                     // Long labels ("Set number of times") wrap to the width
                     // instead of overflowing on narrow screens or large text.
                     isExpanded: true,
-                    decoration: _decoration('Frequency'),
+                    decoration: _fieldDecoration('Frequency'),
                     items: [
                       for (final MapEntry(:key, :value)
                           in _frequencyLabels.entries)
@@ -583,7 +651,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                     TextFormField(
                       autovalidateMode: AutovalidateMode.onUserInteraction,
                       controller: _times,
-                      decoration: _decoration('Times a year'),
+                      decoration: _fieldDecoration('Times a year'),
                       validator: (text) => timesAYearError(text ?? ''),
                       keyboardType: TextInputType.number,
                     ),
@@ -638,14 +706,131 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
   static bool _besideMonths(ReadWords words) =>
       words.kind == PracticeWords.dates || words.kind == PracticeWords.notes;
 
-  static InputDecoration _decoration(String label) => InputDecoration(
-    labelText: label,
-    border: const OutlineInputBorder(),
-    errorMaxLines: 3,
-  );
-
   static Widget _gap(Widget child) =>
       Padding(padding: const EdgeInsets.only(bottom: 16), child: child);
+}
+
+InputDecoration _fieldDecoration(String label) => InputDecoration(
+  labelText: label,
+  border: const OutlineInputBorder(),
+  errorMaxLines: 3,
+);
+
+/// The words of the editor's "Where" (S15-7).
+abstract final class WhereTexts {
+  static const title = 'Where';
+  static const placesOnMap = 'Places on the map';
+  static const planWords = "In the plan's words";
+  static const chooseIt = 'Choose it';
+
+  static String onYourMap(String name) => '"$name" is on your map.';
+}
+
+/// "Where" (S15-7; docs/design/plan-places.md 2 and 4.3): the practice's
+/// places on the map, which a tap changes, and the plan's own words, which
+/// are never turned into a place unasked (D104). Words that are exactly a
+/// place's name offer that place.
+class _WhereSection extends ConsumerWidget {
+  const _WhereSection({
+    required this.propertyId,
+    required this.catalogKey,
+    required this.unit,
+    required this.placeIds,
+    required this.location,
+    required this.onChoose,
+    required this.onTick,
+  });
+
+  final String propertyId;
+  final String? catalogKey;
+  final PracticeUnit? unit;
+
+  /// The places chosen, saved or not.
+  final Set<String> placeIds;
+  final TextEditingController location;
+
+  /// Null while the places load.
+  final VoidCallback? onChoose;
+  final ValueChanged<String> onTick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final live = ref.watch(livePlacesProvider(propertyId)).value;
+    final catalog = ref.watch(catalogProvider).value;
+    final onMap = live == null || catalog == null
+        ? null
+        : practiceOnMap(
+            catalog,
+            catalogKey: catalogKey,
+            unit: unit,
+            target: null,
+            chosenIds: placeIds,
+            live: live,
+            today: ref.watch(todayProvider),
+          );
+    return Padding(
+      key: const ValueKey('practice-where'),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              WhereTexts.title,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          PlacesRow(
+            label: WhereTexts.placesOnMap,
+            labelWidth: 144,
+            value: onMap?.chosenText ?? '',
+            detail: onMap?.names,
+            onTap: onChoose,
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            controller: location,
+            decoration: _fieldDecoration(WhereTexts.planWords),
+            validator: (text) => locationError(text ?? ''),
+            textCapitalization: TextCapitalization.sentences,
+          ),
+          ValueListenableBuilder(
+            valueListenable: location,
+            builder: (context, typed, _) {
+              final place = placeInPlanWords(
+                typed.text,
+                live ?? const [],
+                chosen: placeIds,
+              );
+              if (place == null || onChoose == null) {
+                return const SizedBox.shrink();
+              }
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                child: Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(WhereTexts.onYourMap(place.name)),
+                    OutlinedButton(
+                      key: const ValueKey('choose-plan-words'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: () => onTick(place.id),
+                      child: const Text(WhereTexts.chooseIt),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// The attached plan's own words about a practice (S14-4), or nothing.

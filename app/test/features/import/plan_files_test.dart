@@ -25,7 +25,9 @@ const _emptyText =
     'this.';
 
 const _stays =
-    'Property details, such as county and acres, stay on the property.';
+    'Property details, such as county and acres, stay on the property. '
+    // S15-7 (2026-12-25, D103): what the map keeps is named too.
+    'Places you drew and the boundary stay on the map.';
 
 /// An app with the current property "Home Ranch" and its draft saved at
 /// [step], with a start year and census ticked, so every step can show.

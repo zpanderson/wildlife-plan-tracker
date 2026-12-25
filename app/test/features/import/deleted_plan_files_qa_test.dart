@@ -46,7 +46,10 @@ void main() {
     expect(
       find.text(
         'The saved plan stays as it is. Property details you changed, such '
-        'as county and acres, are kept. The file you attached while editing '
+        'as county and acres, are kept. '
+        // S15-7 (2026-12-25, D103): what the map keeps is named too.
+        "Places you chose are kept for the saved plan's practices, and places "
+        'you drew and the boundary stay on the map. The file you attached while editing '
         'will be deleted.',
       ),
       findsOneWidget,
@@ -82,7 +85,9 @@ void main() {
     expect(
       find.text(
         'The saved plan stays as it is. Property details you changed, such '
-        'as county and acres, are kept.',
+        'as county and acres, are kept. '
+        "Places you chose are kept for the saved plan's practices, and places "
+        'you drew and the boundary stay on the map.',
       ),
       findsOneWidget,
     );

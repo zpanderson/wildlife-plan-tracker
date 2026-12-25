@@ -1103,14 +1103,14 @@ void main() {
       await tapVisible(tester, find.text('Prescribed burning'));
       expect(appBarText('Edit practice'), findsOneWidget);
       await refuseWrites(plan.app.db, 'planned_practices');
-      await practice.typeIn(tester, 'Area or location', 'East pasture');
+      await practice.typeIn(tester, "In the plan's words", 'East pasture');
       expect(await _tapSave(tester), isEmpty);
       expect(
         find.widgetWithText(SnackBar, practiceSaveFailedMessage),
         findsOneWidget,
       );
       expect(find.byType(PracticeEditorScreen), findsOneWidget);
-      expect(practice.textIn(tester, 'Area or location'), 'East pasture');
+      expect(practice.textIn(tester, "In the plan's words"), 'East pasture');
     });
   });
 }

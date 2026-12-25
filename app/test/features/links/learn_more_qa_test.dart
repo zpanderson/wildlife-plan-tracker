@@ -404,7 +404,7 @@ void main() {
       expect(appBarText('Add practice'), findsOneWidget);
 
       await tester.enterText(field('Description'), 'Burn the creek pasture');
-      await tester.enterText(field('Area or location'), 'Creek pasture');
+      await tester.enterText(field("In the plan's words"), 'Creek pasture');
       await tester.pumpAndSettle();
       await tapVisible(tester, linkRow(plateauGuide.title));
 

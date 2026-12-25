@@ -4,12 +4,16 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
 
+import '../../support/places_helpers.dart' show squareArea;
 import '../../support/plan_edit_helpers.dart';
 import '../../support/test_app.dart' show pickedFile;
 
@@ -58,6 +62,37 @@ void main() {
     await plan.app.plans.updatePractice(practice.id, burningWith(210));
     expect(await unchanged(), isFalse);
     await plan.app.plans.updatePractice(practice.id, burningWith(200));
+    expect(await unchanged(), isTrue);
+  });
+
+  test('S15-7 (D102): places chosen, and a practice saved with other places, '
+      'are no change', () async {
+    final app = plan.app;
+    final plot =
+        await MapFeatureRepository(
+          app.db,
+          clock: app.clock,
+          currentUserId: () async => 'local:test-user',
+        ).add(
+          plan.property.id,
+          MapFeatureFields(
+            type: MapFeatureType.burnUnit,
+            name: 'Unit 1',
+            geometry: toGeoJson(squareArea(0.001)),
+          ),
+        );
+    final practice = await draftBurning();
+    await app.plans.updatePractice(
+      practice.id,
+      burningWith(200),
+      placeIds: [plot.id],
+    );
+    expect(await unchanged(), isTrue);
+    await app.plans.updatePractice(
+      practice.id,
+      burningWith(200),
+      placeIds: const [],
+    );
     expect(await unchanged(), isTrue);
   });
 

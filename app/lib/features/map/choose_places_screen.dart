@@ -7,7 +7,6 @@ import '../../core/catalog/catalog.dart';
 import '../../core/catalog/catalog_provider.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/domain/form_changes.dart';
-import '../../core/domain/formatting.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/picked_places.dart';
 import '../../core/domain/map/places_offer.dart';
@@ -35,10 +34,8 @@ abstract final class ChoosePlacesTexts {
   static String otherPlaces(int chosen) =>
       chosen == 0 ? 'Other places' : 'Other places · $chosen chosen';
 
-  /// "Discard changes?" once places were [added] here.
-  static String discard(List<String> added) =>
-      "What you ticked here won't be saved. ${cappedList(added)} "
-      '${added.length == 1 ? 'stays' : 'stay'} on the map.';
+  /// "Discard changes?" once places were added here.
+  static const discard = "What you ticked here won't be saved.";
 }
 
 /// "Choose places" (S15-6; docs/design/plan-places.md 2, 4.2): the
@@ -57,6 +54,7 @@ class ChoosePlacesScreen extends ConsumerStatefulWidget {
     this.catalogKey,
     this.unit,
     this.target,
+    this.planWords,
   });
 
   final String propertyId;
@@ -70,6 +68,9 @@ class ChoosePlacesScreen extends ConsumerStatefulWidget {
 
   /// The plan's target in [unit], for "Your plan says 8 acres." (S15-7).
   final double? target;
+
+  /// Where the plan says it is done: the first name of a place added here.
+  final String? planWords;
 
   /// The ids ticked when it opens.
   final Set<String> chosen;
@@ -94,7 +95,9 @@ class _ChoosePlacesScreenState extends ConsumerState<ChoosePlacesScreen> {
       context,
       text: _added.isEmpty
           ? DiscardTexts.text
-          : ChoosePlacesTexts.discard([..._added.values]),
+          : DiscardTexts.withPlaces(ChoosePlacesTexts.discard, [
+              ..._added.values,
+            ]),
     ),
   );
 
@@ -143,6 +146,7 @@ class _ChoosePlacesScreenState extends ConsumerState<ChoosePlacesScreen> {
         ownTypes: entry != null,
         unit: widget.unit,
         countWord: entry?.countWord,
+        target: widget.target,
       );
     }
     return DiscardGuard(
@@ -257,6 +261,7 @@ class _ChoosePlacesScreenState extends ConsumerState<ChoosePlacesScreen> {
               propertyId: widget.propertyId,
               words: words,
               mapToo: true,
+              planWords: widget.planWords,
               onAdded: _placeAdded,
             ),
           ),

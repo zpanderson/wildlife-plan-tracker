@@ -14,7 +14,7 @@ import 'timing_window.dart';
 /// The longest practice description allowed, in characters.
 const maxPracticeDescriptionLength = 200;
 
-/// The longest "Area or location" allowed, in characters (Q45).
+/// The longest "In the plan's words" allowed, in characters (Q45).
 const maxLocationLength = 200;
 
 /// The error text for a practice description, or null when it is valid.
@@ -23,7 +23,7 @@ String? practiceDescriptionError(String text) {
   return maxLengthError(text, maxPracticeDescriptionLength);
 }
 
-/// The error text for "Area or location", or null. Empty is valid.
+/// The error text for "In the plan's words", or null. Empty is valid.
 String? locationError(String text) => maxLengthError(text, maxLocationLength);
 
 /// The error text for a target amount, or null when it is valid. Empty is

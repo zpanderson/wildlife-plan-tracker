@@ -17,6 +17,7 @@ import '../domain/map/map_feature.dart';
 import '../domain/map/near_property.dart';
 import '../domain/map/new_feature_saved.dart';
 import '../domain/map/picked_places.dart';
+import '../domain/map/practice_on_map.dart' show nameFromPlanWords;
 import '../platform/location_service.dart';
 import '../widgets/asked.dart';
 import 'map_providers.dart';
@@ -43,6 +44,7 @@ class AddPlaceButton extends ConsumerStatefulWidget {
     required this.words,
     required this.onAdded,
     this.mapToo = false,
+    this.planWords,
   });
 
   static const onMapLabel = 'Place one on the map';
@@ -57,6 +59,10 @@ class AddPlaceButton extends ConsumerStatefulWidget {
   /// Whether a point may also be placed on the map without the phone's
   /// position: a plan is set up at a desk.
   final bool mapToo;
+
+  /// Where the plan says the practice is done: the first place added starts
+  /// with it as its name (S15-7, D104).
+  final String? planWords;
 
   @override
   ConsumerState<AddPlaceButton> createState() => _AddPlaceButtonState();
@@ -116,13 +122,18 @@ class _AddPlaceButtonState extends ConsumerState<AddPlaceButton>
     );
   }
 
-  /// The next name among the property's places.
-  String _name() => widget.words.newName([
-    for (final feature
-        in ref.read(propertyMapFeaturesProvider(widget.propertyId)).value ??
-            const <StoredMapFeature>[])
-      if (feature.deletedAt == null) feature.info.name,
-  ]);
+  /// The plan's words while no place has them as its name, else the next
+  /// numbered name among the property's places.
+  String _name() {
+    final names = [
+      for (final feature
+          in ref.read(propertyMapFeaturesProvider(widget.propertyId)).value ??
+              const <StoredMapFeature>[])
+        if (feature.deletedAt == null) feature.info.name,
+    ];
+    return nameFromPlanWords(widget.planWords, names) ??
+        widget.words.newName(names);
+  }
 
   /// Opens [route], and hands on the place it saved.
   Future<void> _open(String route) async {
