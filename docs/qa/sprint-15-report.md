@@ -78,3 +78,24 @@ Run through the real app and router with a test database and a stand-in map; all
 - "(as built)" tests that remain: D15-1, D15-2, D15-3, until each is fixed.
 - Not run here: the full suite and the emulator job (CI run 51831856443, unfinished when this was written).
 - Not checked by anyone: a real phone, airplane mode, a real screen reader, and drawing on real imagery.
+
+## Round 2: D15-1 to D15-4 retested (2026-12-25, commit e498d08)
+
+**All four are fixed.** S15-6, S15-8, S15-10 and S15-11: **Done**. S15-7: **Failed QA** on one new minor
+defect, D15-5, which came with D15-2's fix.
+
+| Defect | Retest | Result |
+| --- | --- | --- |
+| D15-1 | Target taken with "Use the map", then every plot logged, for 2, 3 and 4 plots (6.49, 13.5 and 10.23 acres), in one entry and in one entry per plot: Home says "Done" all six times, "6.49 of 6.49 acres" | Fixed |
+| D15-2 | North plot ended: Home and Plan name only Creek plot, with its own acres, that day and the next year; with no other place, the plan's words. "Use it" adds Creek plot and keeps North plot stored | Fixed |
+| D15-3 | "Use these" opens "Other food plots" with South plot ticked. "Other places" wasn't tried by hand | Fixed |
+| D15-4 | At 320 dp and 2.0x both practices' names from round 1 show whole under "Choose places" | Fixed |
+
+- **D15-5** (S15-7, minor). "Choose it" seems to do nothing for a place that has ended. Steps: a practice whose
+  plan's words are "North plot"; on the map, North plot is "No longer there"; open the practice. Seen:
+  "North plot" is on your map. "Choose it"; after the tap the line goes and the row still says "None chosen",
+  though Save stores the place. Expected: no offer for a place not there today. Before the fix the row said
+  "1 chosen". Test: `practice_on_map_test` (as built).
+
+Round 1's discard and one-place-two-practices probes pass again, with the new words. Runs: seven test files
+next to the fixes, 119 passed; the full suite is CI's. The one "(as built)" test that remains is D15-5's.

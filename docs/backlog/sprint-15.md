@@ -17,12 +17,12 @@ The handoff is at most 8 lines. Every new dialog, sheet and route goes in
 | S15-3 The boundary in the Property step | M | §2, 4.2, F6 | Dev 9 | S15-1 | Done |
 | S15-4 `feature_practices` (schema v9) | L | §4.1, F1, F2 | Dev 10 | none | Done |
 | S15-5 "Used for" on the Map tab | M | §2, 4.5 | Dev 10 | S15-4 | Done |
-| S15-6 Choose places | M | §2, 4.2 | Dev 9 | S15-1, S15-4 | Ready for QA |
-| S15-7 Places in the wizard | L | §2, 4.1 to 4.3 | Dev 9 | S15-6, S15-8 | Ready for QA |
-| S15-8 The map suggests the target | M | §2, D105 | Dev 10 | S15-4 | Ready for QA |
+| S15-6 Choose places | M | §2, 4.2 | Dev 9 | S15-1, S15-4 | Done |
+| S15-7 Places in the wizard | L | §2, 4.1 to 4.3 | Dev 9 | S15-6, S15-8 | Failed QA (D15-5) |
+| S15-8 The map suggests the target | M | §2, D105 | Dev 10 | S15-4 | Done |
 | S15-9 Places from the Plan screen | S | §2 | Dev 9 | S15-6 | Done |
-| S15-10 Log work offers the practice's places first | M | §2, 4.5 | Dev 10 | S15-2, S15-4 | Ready for QA |
-| S15-11 The line under a practice, and the report's key | S | §4.3, 4.5 | Dev 10 | S15-4 | Ready for QA |
+| S15-10 Log work offers the practice's places first | M | §2, 4.5 | Dev 10 | S15-2, S15-4 | Done |
+| S15-11 The line under a practice, and the report's key | S | §4.3, 4.5 | Dev 10 | S15-4 | Done |
 
 S15-1 is the riskiest part and is reviewed on its own before S15-3 builds on it.
 If it can't be made to work, the other stories still ship: places already drawn

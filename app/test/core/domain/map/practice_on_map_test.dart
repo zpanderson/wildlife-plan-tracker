@@ -214,4 +214,11 @@ void main() {
     final row = _practice([creek], target: 1.5, chosen: {'Creek plot'});
     expect(row.text, "Creek plot · 1.99 acres, more than the plan's 1.5");
   });
+
+  test('QA S15-7 (D15-5, as built): "Choose it" is offered for a place no '
+      'longer there, and choosing it still reads "None chosen"', () {
+    final live = [_place('North plot', MapFeatureType.foodPlot, gone: true)];
+    expect(placeInPlanWords('North plot', live, chosen: {})?.id, 'North plot');
+    expect(_practice(live, chosen: {'North plot'}).chosenText, 'None chosen');
+  });
 }
