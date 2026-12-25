@@ -99,3 +99,10 @@ defect, D15-5, which came with D15-2's fix.
 
 Round 1's discard and one-place-two-practices probes pass again, with the new words. Runs: seven test files
 next to the fixes, 119 passed; the full suite is CI's. The one "(as built)" test that remains is D15-5's.
+
+### After round 2
+
+**D15-5 is fixed.** The main session made the one-line fix (a place not there today isn't offered for the plan's
+words) and turned QA's "(as built)" test into one of the right behavior in `practice_on_map_test`. It also added
+the check round 2 left open: "Use these" opens "Other places" (`places_field_test`). No "(as built)" test of this
+sprint remains. S15-7 is **Done**, so all eleven stories are.

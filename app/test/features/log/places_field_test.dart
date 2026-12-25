@@ -1008,6 +1008,32 @@ void main() {
       expect(placesRowTexts(tester), ['1 of 3 chosen', 'East plot']);
     });
 
+    testWidgets('S15-10: "Use these" opens "Other places" too, and keeps the '
+        'other list closed (D15-3)', (tester) async {
+      final practice = await ranch(tester, _plots);
+      final [north, _, east] = await plots(practice);
+      final gate = await map.add(
+        property.id,
+        'Gate 1',
+        PointGeometry(gp(30.75, -98.67)),
+        type: MapFeatureType.gate,
+      );
+      final last = await map.app.logWork(
+        propertyId: property.id,
+        practice: practice,
+        date: DateTime.utc(2026, 4, 20),
+        amount: 1,
+      );
+      await map.links.setFeatures(last.id, {north, gate.id});
+      await logWork(tester, practice);
+      await openPlaces(tester);
+      expect(placeTile(gate.id).hitTestable(), findsNothing);
+      await tester.tap(key('places-last-time-use'));
+      await tester.pumpAndSettle();
+      expect(placeTile(gate.id).hitTestable(), findsOneWidget);
+      expect(placeTile(east).hitTestable(), findsNothing);
+    });
+
     testWidgets('S15-10: with places chosen only for another practice, the '
         'list and the amount are as with none', (tester) async {
       map = FeatureTestApp(moreDetailsOpen: false);

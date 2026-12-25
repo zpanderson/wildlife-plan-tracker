@@ -757,6 +757,7 @@ class _WhereSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final live = ref.watch(livePlacesProvider(propertyId)).value;
     final catalog = ref.watch(catalogProvider).value;
+    final today = ref.watch(todayProvider);
     final onMap = live == null || catalog == null
         ? null
         : practiceOnMap(
@@ -766,7 +767,7 @@ class _WhereSection extends ConsumerWidget {
             target: null,
             chosenIds: placeIds,
             live: live,
-            today: ref.watch(todayProvider),
+            today: today,
           );
     return Padding(
       key: const ValueKey('practice-where'),
@@ -803,6 +804,7 @@ class _WhereSection extends ConsumerWidget {
                 typed.text,
                 live ?? const [],
                 chosen: placeIds,
+                today: today,
               );
               if (place == null || onChoose == null) {
                 return const SizedBox.shrink();

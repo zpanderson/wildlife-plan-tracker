@@ -172,7 +172,12 @@ void main() {
     test('S15-7: words that are exactly a name match it, case and spaces '
         'aside; part of a name, or none, matches nothing', () {
       MapFeatureInfo? found(String words, [Set<String> chosen = const {}]) =>
-          placeInPlanWords(words, [creek, pasture], chosen: chosen);
+          placeInPlanWords(
+            words,
+            [creek, pasture],
+            chosen: chosen,
+            today: _today,
+          );
       expect(found('  north   Pasture '), pasture);
       expect(found('North pasture and the creek'), isNull);
       expect(found('North'), isNull);
@@ -215,10 +220,13 @@ void main() {
     expect(row.text, "Creek plot · 1.99 acres, more than the plan's 1.5");
   });
 
-  test('QA S15-7 (D15-5, as built): "Choose it" is offered for a place no '
-      'longer there, and choosing it still reads "None chosen"', () {
-    final live = [_place('North plot', MapFeatureType.foodPlot, gone: true)];
-    expect(placeInPlanWords('North plot', live, chosen: {})?.id, 'North plot');
-    expect(_practice(live, chosen: {'North plot'}).chosenText, 'None chosen');
+  test("S15-7: a place no longer there isn't offered for the plan's words; one "
+      'there with the same name is (D15-5)', () {
+    final gone = _place('North plot', MapFeatureType.foodPlot, gone: true);
+    MapFeatureInfo? found(List<MapFeatureInfo> live) =>
+        placeInPlanWords('North plot', live, chosen: const {}, today: _today);
+    expect(found([gone]), isNull);
+    final here = _place('north plot', MapFeatureType.foodPlot);
+    expect(found([gone, here]), here);
   });
 }

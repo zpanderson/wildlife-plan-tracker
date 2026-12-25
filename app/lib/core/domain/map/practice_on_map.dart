@@ -148,18 +148,19 @@ final class PracticeOnMap {
 String _plain(String text) => collapseSpaces(text).toLowerCase();
 
 /// The place whose name is exactly the [planWords], case and spaces aside
-/// (D104): it is offered, never chosen. Null when none is, and once one of
-/// that name is among the [chosen].
+/// (D104): it is offered, never chosen. Null when none on the map [today]
+/// is (D15-5), and once one of that name is among the [chosen].
 MapFeatureInfo? placeInPlanWords(
   String planWords,
   Iterable<MapFeatureInfo> live, {
   required Set<String> chosen,
+  required DateTime today,
 }) {
   final words = _plain(planWords);
   if (words.isEmpty) return null;
   final called = [
     for (final place in live)
-      if (_plain(place.name) == words) place,
+      if (_plain(place.name) == words && isThereOn(place, today)) place,
   ];
   if (called.any((place) => chosen.contains(place.id))) return null;
   return called.firstOrNull;

@@ -18,7 +18,7 @@ The handoff is at most 8 lines. Every new dialog, sheet and route goes in
 | S15-4 `feature_practices` (schema v9) | L | §4.1, F1, F2 | Dev 10 | none | Done |
 | S15-5 "Used for" on the Map tab | M | §2, 4.5 | Dev 10 | S15-4 | Done |
 | S15-6 Choose places | M | §2, 4.2 | Dev 9 | S15-1, S15-4 | Done |
-| S15-7 Places in the wizard | L | §2, 4.1 to 4.3 | Dev 9 | S15-6, S15-8 | Failed QA (D15-5) |
+| S15-7 Places in the wizard | L | §2, 4.1 to 4.3 | Dev 9 | S15-6, S15-8 | Done |
 | S15-8 The map suggests the target | M | §2, D105 | Dev 10 | S15-4 | Done |
 | S15-9 Places from the Plan screen | S | §2 | Dev 9 | S15-6 | Done |
 | S15-10 Log work offers the practice's places first | M | §2, 4.5 | Dev 10 | S15-2, S15-4 | Done |
@@ -45,7 +45,9 @@ The mock-ups in §2 are the texts. Where one doesn't say:
 
 ## Open questions
 
-None.
+**Q311 (owner, later; doesn't block v0.12.0).** A plot that reads "2.0 acres" can be 1.99, so a plan for 2 acres
+stays at "1.99 of 2 acres" and isn't done, as it has since v0.8.2. Should a practice count as done when its total
+matches the target to a tenth of an acre? It changes when a practice counts, so it is the owner's call.
 
 ## Handoffs
 
