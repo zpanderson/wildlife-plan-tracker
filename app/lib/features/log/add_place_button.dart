@@ -28,8 +28,9 @@ const addPlacePositionWait = Duration(seconds: 10);
 /// "Add a box here" (S12-3; docs/design/map-work.md 4.1): opens the feature
 /// form with the phone's position, the practice's type and the next name.
 /// Without a position, or with one off the property, it opens the
-/// property's map under a cross instead. The place is saved as its own row
-/// by that form, and [onAdded] gets it.
+/// property's map under a cross instead. For an area or a line it is "Draw a
+/// food plot" (S15-2), which opens the drawing screen and needs no position.
+/// The place is saved as its own row by that form, and [onAdded] gets it.
 ///
 /// This tap is what may show Android's location prompt; nothing here asks
 /// before it.
@@ -43,7 +44,7 @@ class AddPlaceButton extends ConsumerStatefulWidget {
 
   final String propertyId;
 
-  /// What the practice picks; its `addedType` isn't null.
+  /// What the practice picks.
   final PlaceWords words;
   final ValueChanged<MapFeatureInfo> onAdded;
 
@@ -54,12 +55,22 @@ class AddPlaceButton extends ConsumerStatefulWidget {
 class _AddPlaceButtonState extends ConsumerState<AddPlaceButton>
     with SheetAsking<AddPlaceButton> {
   var _finding = false;
-  var _open = false;
+  var _opened = false;
 
   Future<void> _add() async {
-    if (_finding || _open) return;
+    if (_finding || _opened) return;
+    if (widget.words.drawn case final target?) {
+      await _open(
+        AppRoutes.drawOnMap(
+          widget.propertyId,
+          target,
+          type: widget.words.addedType,
+          name: _name(),
+        ),
+      );
+      return;
+    }
     final asked = ask();
-    final type = widget.words.addedType!;
     setState(() => _finding = true);
     final LocationFound? here;
     try {
@@ -69,34 +80,39 @@ class _AddPlaceButtonState extends ConsumerState<AddPlaceButton>
     }
     // The form or the list was left while the phone looked.
     if (!asked.still || !mounted) return;
-    final name = widget.words.newName([
-      for (final feature
-          in ref.read(propertyMapFeaturesProvider(widget.propertyId)).value ??
-              const <StoredMapFeature>[])
-        if (feature.deletedAt == null) feature.info.name,
-    ]);
-    _open = true;
+    final type = widget.words.addedType.name;
+    final name = _name();
+    await _open(
+      here == null
+          ? AppRoutes.placeNewPoint(widget.propertyId, type: type, name: name)
+          : AppRoutes.newMapFeature(
+              widget.propertyId,
+              geometry: toGeoJson(
+                PointGeometry(GeoPoint(here.latitude, here.longitude)),
+              ),
+              accuracyMeters: here.accuracyMeters,
+              type: type,
+              name: name,
+            ),
+    );
+  }
+
+  /// The next name among the property's places.
+  String _name() => widget.words.newName([
+    for (final feature
+        in ref.read(propertyMapFeaturesProvider(widget.propertyId)).value ??
+            const <StoredMapFeature>[])
+      if (feature.deletedAt == null) feature.info.name,
+  ]);
+
+  /// Opens [route], and hands on the place it saved.
+  Future<void> _open(String route) async {
+    _opened = true;
     final Object? saved;
     try {
-      saved = await context.push<Object?>(
-        here == null
-            ? AppRoutes.placeNewPoint(
-                widget.propertyId,
-                type: type.name,
-                name: name,
-              )
-            : AppRoutes.newMapFeature(
-                widget.propertyId,
-                geometry: toGeoJson(
-                  PointGeometry(GeoPoint(here.latitude, here.longitude)),
-                ),
-                accuracyMeters: here.accuracyMeters,
-                type: type.name,
-                name: name,
-              ),
-      );
+      saved = await context.push<Object?>(route);
     } finally {
-      _open = false;
+      _opened = false;
     }
     if (mounted && saved is NewFeatureSaved) widget.onAdded(saved.feature);
   }
@@ -143,7 +159,7 @@ class _AddPlaceButtonState extends ConsumerState<AddPlaceButton>
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           : const Icon(Icons.add),
-      label: Text(_finding ? findingPositionLabel : widget.words.addHere),
+      label: Text(_finding ? findingPositionLabel : widget.words.addLabel),
     ),
   );
 }

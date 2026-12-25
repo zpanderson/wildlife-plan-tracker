@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import '../count_word.dart';
 import '../formatting.dart';
 import '../practice_unit.dart';
+import 'drawing.dart';
 import 'feature_details.dart';
 import 'geo_point.dart';
 import 'geometry.dart';
@@ -230,21 +231,17 @@ final class PlaceWords {
 
   static const noneThatDay = 'None there on that date';
 
-  /// Under [noneOnMap] for areas and lines, which are drawn on the Map tab:
-  /// how to put one there, or go on without. Null for points, which
-  /// [addHere] adds.
-  String? get drawIt => _kind == GeometryKind.point
-      ? null
-      : switch (places.measure) {
-          null => 'Draw it on the Map tab.',
-          final measure =>
-            'Draw it on the Map tab, or type the ${measure.unit.label} now.',
-        };
+  /// The type "Add a box here" (S12-3) and "Draw a food plot" (S15-2) add:
+  /// the first the practice picks.
+  MapFeatureType get addedType => places.types.first;
 
-  /// The type "Add a box here" adds (S12-3): the first the practice picks;
-  /// null for areas and lines.
-  MapFeatureType? get addedType =>
-      _kind == GeometryKind.point ? places.types.first : null;
+  /// What adding a place draws (S15-2): an area or a line; null for points,
+  /// which are placed.
+  DrawingTarget? get drawn => switch (_kind) {
+    GeometryKind.point => null,
+    GeometryKind.line => DrawingTarget.line,
+    GeometryKind.area => DrawingTarget.area,
+  };
 
   /// One of the places, in the plan's word when they are counted: "box",
   /// "trap".
@@ -253,9 +250,11 @@ final class PlaceWords {
     _ => _lower(places.types.first.defaultName),
   };
 
-  /// "Add a box here".
-  String get addHere =>
-      'Add ${'aeiou'.contains(_one[0]) ? 'an' : 'a'} $_one here';
+  /// The button that adds one: "Add a box here", "Draw a food plot".
+  String get addLabel => switch (drawn) {
+    null => 'Add ${'aeiou'.contains(_one[0]) ? 'an' : 'a'} $_one here',
+    final target => drawTitle(target, addedType),
+  };
 
   /// The name of a new place among the property's [names]: the next number
   /// after "Box 13", or after "Nest box 13" where the map's own name is the

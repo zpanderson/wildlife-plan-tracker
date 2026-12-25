@@ -22,6 +22,7 @@ import '../../core/widgets/county_field.dart';
 import '../../core/widgets/district_section.dart';
 import '../../core/widgets/ecoregion_field.dart';
 import '../../core/widgets/form_validation.dart';
+import 'boundary_section.dart';
 import 'wizard_layout.dart';
 
 /// Shown when saving the step fails (S03-31 AC13).
@@ -249,6 +250,17 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
             ),
           ),
           const SizedBox(height: 8),
+          BoundarySection(
+            property: widget.property,
+            totalAcres: _totalAcres,
+            wildlifeAcres: _wildlifeAcres,
+            onUse: (acres) {
+              _totalAcres.text = acres;
+              // As typing it does.
+              _wildlifeKey.currentState?.validate();
+            },
+          ),
+          const SizedBox(height: 24),
           Text('Plan', style: headingStyle),
           const SizedBox(height: 16),
           _field(

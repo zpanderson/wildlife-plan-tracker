@@ -2391,13 +2391,11 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       offered: pickable,
       // Until the map is read, neither "none" nor the field shows.
       onMap: read == null || _anyOnMap(places),
-      addPlace: words.addedType == null
-          ? null
-          : AddPlaceButton(
-              propertyId: widget.propertyId,
-              words: words,
-              onAdded: _placeAdded,
-            ),
+      addPlace: AddPlaceButton(
+        propertyId: widget.propertyId,
+        words: words,
+        onAdded: _placeAdded,
+      ),
       added: _addedNames,
       names: linkedFeaturesText([
         for (final feature in chosen) linkedFeatureOf(feature),

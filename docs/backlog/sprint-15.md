@@ -13,8 +13,8 @@ The handoff is at most 8 lines. Every new dialog, sheet and route goes in
 | Story | Size | Reads | Who | After | Status |
 | --- | --- | --- | --- | --- | --- |
 | S15-1 Draw outside the Map tab | L | §2 "Drawing", 4.4, F3 | Dev 9 | none | Ready for QA |
-| S15-2 Log work draws an area or a line | S | §4.5 | Dev 9 | S15-1 | To do |
-| S15-3 The boundary in the Property step | M | §2, 4.2, F6 | Dev 9 | S15-1 | To do |
+| S15-2 Log work draws an area or a line | S | §4.5 | Dev 9 | S15-1 | Ready for QA |
+| S15-3 The boundary in the Property step | M | §2, 4.2, F6 | Dev 9 | S15-1 | Ready for QA |
 | S15-4 `feature_practices` (schema v9) | L | §4.1, F1, F2 | Dev 10 | none | In progress |
 | S15-5 "Used for" on the Map tab | M | §2, 4.5 | Dev 10 | S15-4 | To do |
 | S15-6 Choose places | M | §2, 4.2 | Dev 9 | S15-1, S15-4 | To do |
@@ -57,3 +57,18 @@ start and zoom buttons. `map_screen.dart`, `core/data/` and the form are unchang
 Verify: `draw_screen_test.dart`, `drawing_controller_test.dart`. Assumed: a property that
 has a boundary is sent to the Map tab. A name without a type isn't filled in (the form's
 own rule). Not done: P1's check on the owner's phone, with airplane mode on.
+
+**S15-2 (Dev 9).** `AddPlaceButton` draws where the practice picks areas or lines
+(`PlaceWords.drawn`, `addLabel`), on the form with none on the map and at the end of the
+list; it asks for no position. It replaces "Draw it on the Map tab, or type the acres
+now" (`drawIt` is gone), so two tests of that text now expect the button. The list's
+order and groups are as they were. Verify: the "S15-2" tests in
+`add_place_button_test.dart` and `picked_places_test.dart`.
+
+**S15-3 (Dev 9).** `features/import/boundary_section.dart`, the last row of the Property
+step's property part. It reads the stored property, so it is right after "Use these" and
+after a restart. "Use" fills the step's field; Next saves it. Texts of mine: "Not drawn
+yet. The map opens where you marked it." once it is marked; "Total acres is empty."; and
+no "Use" while Wildlife acres is over the boundary (S03-12 AC4's rule), with why.
+Verify: `boundary_section_test.dart`. Not done: a check on a phone. The discard dialogs'
+new words are S15-7's.

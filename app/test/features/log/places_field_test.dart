@@ -342,26 +342,19 @@ void main() {
       expect(await map.linked(entry.id), {late});
     });
 
-    testWidgets('S12-2, S12-3: with no plot on the map the row says so and '
-        'how to draw one, with no "Add", and the acres are typed straight '
-        'away', (tester) async {
+    testWidgets('S12-2, S15-2: with no plot on the map the row says so and '
+        'offers to draw one, and the acres are typed straight away', (
+      tester,
+    ) async {
       final practice = await ranch(tester, _plots);
       await logWork(tester, practice);
       expect(placesRowTexts(tester), ['None on the map yet']);
       expect(find.text('Food plots on the map'), findsOneWidget);
-      expect(
-        find.text('Draw it on the Map tab, or type the acres now.'),
-        findsOneWidget,
-      );
+      expect(find.text('Draw a food plot'), findsOneWidget);
       expect(typeNumberLink, findsNothing);
-      expect(addPlace, findsNothing);
       await _type(tester, 'Acres', '2');
       await openPlaces(tester);
-      expect(
-        find.text('Draw it on the Map tab, or type the acres now.'),
-        findsOneWidget,
-      );
-      expect(addPlace, findsNothing);
+      expect(find.text('Draw a food plot'), findsOneWidget);
       await donePlaces(tester);
       await _save(tester);
       expect((await only(tester)).amount, 2);

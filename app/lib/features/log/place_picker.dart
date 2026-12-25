@@ -228,8 +228,6 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
                     some: groups.notThere.any(pick.words.picks),
                   ),
                 ),
-                if (pick.words.drawIt case final drawIt?)
-                  Text(drawIt, style: Theme.of(context).secondaryText),
               ],
             ),
           )
@@ -266,15 +264,14 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
           ),
           ...tiles(groups.deleted, deleted: true),
         ],
-        if (pick.words.addedType != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-            child: AddPlaceButton(
-              propertyId: pick.propertyId,
-              words: pick.words,
-              onAdded: _placeAdded,
-            ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+          child: AddPlaceButton(
+            propertyId: pick.propertyId,
+            words: pick.words,
+            onAdded: _placeAdded,
           ),
+        ),
         if (_added.isNotEmpty)
           Padding(
             key: const ValueKey('places-added'),
