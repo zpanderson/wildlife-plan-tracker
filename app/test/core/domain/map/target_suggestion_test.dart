@@ -6,10 +6,13 @@ import 'package:wildlife_plan_tracker/core/domain/map/feature_details.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/picked_places.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/placements.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/practice_places.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/target_suggestion.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+
+import '../../../support/places_helpers.dart' show squareArea;
 
 final _today = DateTime.utc(2026, 6, 15);
 
@@ -231,5 +234,18 @@ void main() {
       suggest(_plots, PracticeUnit.acres, [north, pasture, gone])!.amount,
       suggest(_plots, PracticeUnit.acres, [north])!.amount,
     );
+  });
+
+  test('QA S15-8 (D15-1, as built): a target taken from "Use the map" can be '
+      'more than Log work gives for the same places, so it is never met', () {
+    final chosen = [
+      _place('North plot', squareArea(0.00131)),
+      _place('Creek plot', squareArea(0.00087)),
+    ];
+    final offered = suggest(_plots, PracticeUnit.acres, chosen)!.amount;
+    final logged = placesAmount(_plots, [
+      for (final place in chosen) (info: place, deleted: false),
+    ], _today).amount;
+    expect((offered, logged), (6.5, 6.49));
   });
 }

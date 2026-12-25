@@ -984,6 +984,31 @@ void main() {
       expect(placesRowTexts(tester), ['1 of 1 chosen', 'Box 1']);
     });
 
+    testWidgets('QA S15-10 (D15-3, as built): "Use these" ticks a place in '
+        'the closed "Other food plots", and nothing in view changes to say '
+        'so', (tester) async {
+      final practice = await ranch(tester, _plots);
+      final [_, _, east] = await plots(practice);
+      final last = await map.app.logWork(
+        propertyId: property.id,
+        practice: practice,
+        date: DateTime.utc(2026, 4, 20),
+        amount: 1,
+      );
+      await map.links.setFeatures(last.id, {east});
+      await logWork(tester, practice);
+      await openPlaces(tester);
+      await tester.tap(key('places-last-time-use'));
+      await tester.pumpAndSettle();
+      expect(placeTile(east).hitTestable(), findsNothing);
+      expect([
+        for (final box in tester.widgetList<Checkbox>(find.byType(Checkbox)))
+          box.value,
+      ], everyElement(isFalse));
+      await donePlaces(tester);
+      expect(placesRowTexts(tester), ['1 of 3 chosen', 'East plot']);
+    });
+
     testWidgets('S15-10: with places chosen only for another practice, the '
         'list and the amount are as with none', (tester) async {
       map = FeatureTestApp(moreDetailsOpen: false);

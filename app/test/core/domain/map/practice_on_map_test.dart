@@ -189,4 +189,22 @@ void main() {
       expect(nameFromPlanWords(null, const []), isNull);
     });
   });
+
+  test('QA S15-7 (D15-2, as built): a chosen place no longer there is still '
+      'named, beside an amount without it', () {
+    final row = _practice(
+      [
+        _place(
+          'North plot',
+          MapFeatureType.foodPlot,
+          size: 0.00131,
+          gone: true,
+        ),
+        _place('Creek plot', MapFeatureType.foodPlot, size: 0.00087),
+      ],
+      target: 8,
+      chosen: {'North plot', 'Creek plot'},
+    );
+    expect(row.text, "Creek plot, North plot · 2 of the plan's 8 acres");
+  });
 }
