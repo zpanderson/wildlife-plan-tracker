@@ -1,0 +1,50 @@
+# Sprint 15: choose and draw places during plan setup (v0.12.0)
+
+Source: O99, O101; the design is `docs/design/plan-places.md` ("§" is its
+section; D102 to D107). One schema change, v9: `feature_practices`. No new
+package.
+
+**How a story is done.** Its acceptance is its row in the design's section 6
+(S15-1 is P1, and so on), each with a passing test named after the story here
+(T1). Read only the sections cited. Focused tests only: CI runs the full suite.
+The handoff is at most 8 lines. Every new dialog, sheet and route goes in
+`test/support/system_bar_surfaces.dart`.
+
+| Story | Size | Reads | Who | After | Status |
+| --- | --- | --- | --- | --- | --- |
+| S15-1 Draw outside the Map tab | L | §2 "Drawing", 4.4, F3 | Dev 9 | none | In progress |
+| S15-2 Log work draws an area or a line | S | §4.5 | Dev 9 | S15-1 | To do |
+| S15-3 The boundary in the Property step | M | §2, 4.2, F6 | Dev 9 | S15-1 | To do |
+| S15-4 `feature_practices` (schema v9) | L | §4.1, F1, F2 | Dev 10 | none | In progress |
+| S15-5 "Used for" on the Map tab | M | §2, 4.5 | Dev 10 | S15-4 | To do |
+| S15-6 Choose places | M | §2, 4.2 | Dev 9 | S15-1, S15-4 | To do |
+| S15-7 Places in the wizard | L | §2, 4.1 to 4.3 | Dev 9 | S15-6, S15-8 | To do |
+| S15-8 The map suggests the target | M | §2, D105 | Dev 10 | S15-4 | To do |
+| S15-9 Places from the Plan screen | S | §2 | Dev 9 | S15-6 | To do |
+| S15-10 Log work offers the practice's places first | M | §2, 4.5 | Dev 10 | S15-2, S15-4 | To do |
+| S15-11 The line under a practice, and the report's key | S | §4.3, 4.5 | Dev 10 | S15-4 | To do |
+
+S15-1 is the riskiest part and is reviewed on its own before S15-3 builds on it.
+If it can't be made to work, the other stories still ship: places already drawn
+on the Map tab can be chosen.
+
+**Whose files.** Dev 9: `features/import/`, the new screens in `features/map/`,
+the Plan screen. Dev 10: `core/data/`, the Map tab's form and sheet, Home, the
+report. `features/log/`'s place files are Dev 9's until S15-2 is merged, then
+Dev 10's.
+
+## Texts
+
+The mock-ups in §2 are the texts. Where one doesn't say:
+
+- With no signal and no saved imagery, the drawing screen still draws, with the
+  line in §2 in view and nothing waiting for the map.
+- "Places" is the word on every screen; "features" and "links" on none.
+- A place chosen for a practice and then deleted on the Map tab is simply gone
+  from the list; nothing asks about it.
+
+## Open questions
+
+None.
+
+## Handoffs

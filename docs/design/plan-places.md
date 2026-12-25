@@ -2,7 +2,8 @@
 
 Written by the architect on 2026-12-24, at `sprint-15`'s commit `e3cb45e`
 (v0.11.0; schema v8; catalog version 9). Line numbers are that commit's.
-It answers O99. Nothing here is built until the owner accepts it.
+It answers O99. **Accepted by the owner on 2026-12-25 (O101), with every
+recommendation in 1.2, and all of it in v0.12.0.**
 
 ## 1. For the owner
 
