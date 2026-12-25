@@ -21,8 +21,8 @@ The handoff is at most 8 lines. Every new dialog, sheet and route goes in
 | S15-7 Places in the wizard | L | §2, 4.1 to 4.3 | Dev 9 | S15-6, S15-8 | Ready for QA |
 | S15-8 The map suggests the target | M | §2, D105 | Dev 10 | S15-4 | Ready for QA |
 | S15-9 Places from the Plan screen | S | §2 | Dev 9 | S15-6 | Ready for QA |
-| S15-10 Log work offers the practice's places first | M | §2, 4.5 | Dev 10 | S15-2, S15-4 | To do |
-| S15-11 The line under a practice, and the report's key | S | §4.3, 4.5 | Dev 10 | S15-4 | To do |
+| S15-10 Log work offers the practice's places first | M | §2, 4.5 | Dev 10 | S15-2, S15-4 | Ready for QA |
+| S15-11 The line under a practice, and the report's key | S | §4.3, 4.5 | Dev 10 | S15-4 | Ready for QA |
 
 S15-1 is the riskiest part and is reviewed on its own before S15-3 builds on it.
 If it can't be made to work, the other stories still ship: places already drawn
@@ -109,3 +109,17 @@ Verify: `practice_places_row_test`, `practice_where_test`, `practice_on_map_test
 
 **S15-9** (Dev 9, 2026-12-25). The same row under each practice of the Plan screen: its places, else the plan's words, else what is on the map with "Use all 6". Done saves at once, with no draft and no version.
 Verify: the "S15-9" tests in `practice_places_row_test`. `plan_screen_test` expects the new row.
+
+**S15-10** (Dev 10, 2026-12-25). `placeGroups(used:)` gives the practice's chosen places as `forPractice`, whatever their type; `place_picker.dart` lists them first and folds the rest of its types under "Other food plots". With none chosen the list, the row and the amounts are v0.11.0's.
+"2 of 2 chosen" is of that group. A place ticked beside it is counted too ("1 of 3 chosen"), so the count, the names and the amount agree.
+An entry saved with a place not chosen opens the fold that place is in; under a long group it can still need a scroll. A place just drawn opens the fold too, and isn't chosen for the practice.
+With none of the chosen places there on the entry's date, the list is of the practice's types again.
+A practice that names no types gets "Places on the map" (where only, no amount) once it has places, with no button to add one: nothing says what to draw. In acres or miles it keeps its measured row. Census work keeps "Location on map".
+Verify: `picked_places_test`, `places_field_test`, `add_place_button_test`. S15-4's test of the used-first order is rewritten (dated). Not tested on a phone.
+
+**S15-11** (Dev 10, 2026-12-25). `practicePlaceNamesProvider(propertyId)` gives each practice's place names; pass them with the plan's words to `practiceWhere`. Home and Pick a practice do; Review and the Plan screen are Dev 9's.
+The key: "For warm-season food plots · no work logged in 2026" (`keyUsesText`). It names the practices of the report year's plan only, since a use has no dates; others are left out.
+A place whose uses all have dated work in the row isn't given "For" as well. The practice's first word is put in lower case only where the catalog's name starts with it.
+At most three practices, fewer when they pass 80 characters, then "and 4 more"; a single very long name goes under the row, as long work does.
+The report now reads `feature_practices`, so a changed use works it out again. PWD-888's lines are the same with and without uses (tested).
+Verify: `place_uses_test`, `map_key_test`, `report_layout_test`, `report_service_test`, `dashboard_test`, `log_work_test`.

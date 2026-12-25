@@ -6,6 +6,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/map_key.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 
 import '../../../support/report_fixtures.dart';
 import '../../../support/report_map_fixtures.dart';
@@ -152,5 +153,46 @@ void main() {
       ),
       isNull,
     );
+  });
+
+  group('S15-11: what a place is used for', () {
+    ReportPlaceUse use(String name) => (practiceKey: name, name: name);
+
+    test('S15-11: every practice by name, unless all of them have dated work '
+        'in the row', () {
+      final uses = [use('warm-season food plots'), use('cool-season plots')];
+      expect(keyUsesText(const []), isNull);
+      expect(
+        keyUsesText(uses),
+        'For warm-season food plots and cool-season plots',
+      );
+      expect(
+        keyUsesText(uses, worked: {uses.first.practiceKey}),
+        'For warm-season food plots and cool-season plots',
+      );
+      expect(
+        keyUsesText(uses, worked: {for (final use in uses) use.practiceKey}),
+        isNull,
+      );
+    });
+
+    test('S15-11: a long list says how many more, so with "no work logged" '
+        'it fits its cell', () {
+      final many = keyUsesText([
+        for (var i = 1; i <= 9; i++) use('managing tame pasture $i'),
+      ])!;
+      expect(
+        many,
+        'For managing tame pasture 1, managing tame pasture 2 and 7 more',
+      );
+      expect(
+        '15.9 acres · $many · no work logged in 2026'.length,
+        lessThanOrEqualTo(keyCellMaxLength),
+      );
+      expect(
+        keyUsesText([use('a'), use('b'), use('c'), use('d')]),
+        'For a, b, c and 1 more',
+      );
+    });
   });
 }

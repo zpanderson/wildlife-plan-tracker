@@ -7,7 +7,6 @@ import '../data/mappers.dart';
 import '../data/watch_providers.dart';
 import '../domain/formatting.dart';
 import '../domain/map/place_uses.dart';
-import '../domain/map/practice_on_map.dart';
 import '../domain/practice_input.dart';
 import 'practice_places_row.dart';
 
@@ -102,17 +101,10 @@ class PracticeSummary extends ConsumerWidget {
     );
   }
 
-  /// Its places by name, else the plan's words; null while they load.
-  String? _where(WidgetRef ref) {
-    final uses = ref.watch(placeUsesProvider(propertyId));
-    final live = ref.watch(livePlacesProvider(propertyId));
-    if (uses.isLoading || live.isLoading) return null;
-    final chosen = placesWithIds(
-      uses.value?.placesOf(practice.practiceKey) ?? const {},
-      live.value ?? const [],
-    );
-    return practiceWhere([
-      for (final place in chosen) place.name,
-    ], practice.location);
-  }
+  /// Its places by name, else the plan's words.
+  String? _where(WidgetRef ref) => practiceWhere(
+    ref.watch(practicePlaceNamesProvider(propertyId))[practice.practiceKey] ??
+        const [],
+    practice.location,
+  );
 }

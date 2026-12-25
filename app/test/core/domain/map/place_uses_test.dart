@@ -2,6 +2,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/place_uses.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
@@ -144,5 +145,30 @@ void main() {
     expect(practiceWhere(plots.sublist(0, 1), 'x'), 'North plot');
     expect(practiceWhere([], 'North pasture'), 'North pasture');
     expect(practiceWhere([], null), isNull);
+  });
+
+  test('S15-11: each practice has the names of its live places, numbers in '
+      'order', () {
+    MapFeatureInfo box(String id, String name) => MapFeatureInfo(
+      id: id,
+      type: MapFeatureType.nestBox,
+      name: name,
+      geometry: null,
+    );
+    final uses = PlaceUses([
+      for (final id in ['a', 'b', 'gone']) (featureId: id, practiceKey: 'nest'),
+      (featureId: 'b', practiceKey: 'count'),
+    ]);
+    expect(
+      placeNamesByPractice(uses, [
+        box('a', 'Box 10'),
+        box('b', 'Box 2'),
+        box('c', 'Box 3'),
+      ]),
+      {
+        'nest': ['Box 2', 'Box 10'],
+        'count': ['Box 2'],
+      },
+    );
   });
 }

@@ -5,6 +5,8 @@ library;
 
 import '../dashboard.dart';
 import '../plan_rules.dart';
+import 'map_feature.dart' show MapFeatureInfo;
+import 'picked_places.dart' show comparePlaceNames;
 
 /// The live places of a property and the practices they are used for, read
 /// both ways. A deleted place isn't in it; a practice is its stable key, so
@@ -157,6 +159,23 @@ UsedForChoices usedForChoices({
 
 List<PlannedPracticeInfo> _thisYears(PropertyPlans plans, DateTime today) =>
     plans.forYear(today.year, today)?.practices ?? const [];
+
+/// The names of each practice's places, by practice key, numbers in order:
+/// [practiceWhere]'s. [live] are the property's places.
+Map<String, List<String>> placeNamesByPractice(
+  PlaceUses uses,
+  Iterable<MapFeatureInfo> live,
+) {
+  final names = <String, List<String>>{};
+  for (final place in [
+    ...live,
+  ]..sort((a, b) => comparePlaceNames(a.name, b.name))) {
+    for (final key in uses.practicesOf(place.id)) {
+      (names[key] ??= []).add(place.name);
+    }
+  }
+  return names;
+}
 
 /// The one line that says where a practice is done, wherever a practice is
 /// listed (S15-11; plan places design 4.3): its places on the map by name,

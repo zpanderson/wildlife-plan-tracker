@@ -171,7 +171,8 @@ const mapBoundaryUnreadableText =
 
 /// The map's legend.
 String workLoggedText(int year) => 'Work logged in $year';
-String noWorkLoggedText(int year) => 'No work logged in $year';
+String noWorkLoggedText(int year, {bool follows = false}) =>
+    '${follows ? 'no' : 'No'} work logged in $year';
 const boundaryLegendText = 'Property boundary';
 const sharedMarkerText = 'Places close together';
 
@@ -1093,21 +1094,29 @@ final class _ReportLayouter {
     ];
   }
 
-  /// The key (S13-4): each place by number with its size, its work in the
-  /// year, its notes and its photos. Places that share a marker on the map
+  /// The key (S13-4): each place by number with its size, what it is used
+  /// for (S15-11), its work in the year, its notes and its photos. Places that share a marker on the map
   /// follow a line that says so.
   List<ReportBlock> _key(ReportMap map) {
     final blocks = <ReportBlock>[];
     var isCut = false;
     void add(ReportMapPlace place) {
       final id = place.feature.id;
+      final entries = report.workByPlace[id] ?? const <ReportWorkEntry>[];
       final work = keyWork(
-        report.workByPlace[id] ?? const [],
+        entries,
         details: report.workDetails,
         answers: report.entryDetails,
       );
       isCut = isCut || (work?.isCut ?? false);
-      final words = work?.text ?? noWorkLoggedText(map.year);
+      final uses = keyUsesText(
+        report.placeUses[id] ?? const [],
+        worked: {for (final entry in entries) ?entry.practice?.practiceKey},
+      );
+      final words = [
+        ?uses,
+        work?.text ?? noWorkLoggedText(map.year, follows: uses != null),
+      ].join(lineSeparator);
       final long = words.characters.length > keyCellMaxLength;
       blocks.add(
         _row(

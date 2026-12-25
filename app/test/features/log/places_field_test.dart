@@ -57,6 +57,13 @@ final _hogs = _practice(
   'feral_hog_control',
 );
 
+final _burning = _practice(
+  'Burn the north side',
+  Activity.habitatControl,
+  PracticeUnit.each,
+  null,
+);
+
 Finder _field(String label) => find.widgetWithText(TextFormField, label);
 
 String _text(WidgetTester tester, String label) =>
@@ -799,6 +806,216 @@ void main() {
     });
   });
 
+  group('S15-10: places chosen for the practice', () {
+    Finder key(String key) => find.byKey(ValueKey(key));
+    bool ticked(WidgetTester tester, String id) => tester
+        .widget<CheckboxListTile>(
+          find.byKey(ValueKey('picker-feature-$id'), skipOffstage: false),
+        )
+        .value!;
+
+    /// Three plots, the first two chosen for [practice].
+    Future<List<String>> plots(PlannedPractice practice) async {
+      final ids = [
+        await plot('North plot', squareArea(0.001)),
+        await plot('Creek plot', squareArea(0.002)),
+        await plot('East plot', squareArea(0.003)),
+      ];
+      await map.uses.setPlaces(property.id, practice.practiceKey, ids.take(2));
+      return ids;
+    }
+
+    testWidgets('S15-10: they are first, as "For this practice"; "All" and '
+        '"2 of 2" are of them, and the other plots are folded', (tester) async {
+      final practice = await ranch(tester, _plots);
+      final [north, creek, east] = await plots(practice);
+      await logWork(tester, practice);
+      expect(placesRowTexts(tester), ['None of 2 chosen']);
+      await openPlaces(tester);
+      expect(find.text('For this practice'), findsOneWidget);
+      expect(
+        tester.getTopLeft(placeTile(creek)).dy,
+        lessThan(tester.getTopLeft(placeTile(north)).dy),
+      );
+      expect(
+        tester.getTopLeft(key('places-rest')).dy,
+        greaterThan(tester.getTopLeft(placeTile(north)).dy),
+      );
+      expect(find.text('Other food plots'), findsOneWidget);
+      expect(placeTile(east).hitTestable(), findsNothing);
+      await tester.tap(key('places-all'));
+      await tester.pumpAndSettle();
+      expect(
+        [
+          for (final id in [north, creek, east]) ticked(tester, id),
+        ],
+        [true, true, false],
+      );
+      await donePlaces(tester);
+      expect(placesRowTexts(tester), [
+        '2 of 2 chosen',
+        'Creek plot and North plot',
+      ]);
+      // One beside them is counted beside them.
+      await openPlaces(tester);
+      await _tapShown(tester, key('places-rest'));
+      await tickPlaces(tester, [east]);
+      await donePlaces(tester);
+      expect(placesRowTexts(tester).first, '3 of 3 chosen');
+    });
+
+    testWidgets('S15-10: a gate chosen for it is one of them, and the acres '
+        'are still the plots\'', (tester) async {
+      final practice = await ranch(tester, _plots);
+      final shape = squareArea(0.002);
+      final id = await plot('North plot', shape);
+      final gate = await map.add(
+        property.id,
+        'Gate 1',
+        PointGeometry(gp(30.75, -98.67)),
+        type: MapFeatureType.gate,
+      );
+      await map.uses.setPlaces(property.id, practice.practiceKey, [
+        id,
+        gate.id,
+      ]);
+      await logWork(tester, practice);
+      await openPlaces(tester);
+      expect(key('places-other'), findsNothing);
+      await tester.tap(key('places-all'));
+      await tester.pumpAndSettle();
+      await donePlaces(tester);
+      expect(placesRowTexts(tester).first, '2 of 2 chosen');
+      await _save(tester);
+      final entry = await only(tester);
+      expect(entry.amount, storedAcres(shape));
+      expect(await map.linked(entry.id), {id, gate.id});
+    });
+
+    testWidgets("S15-10: an entry saved with a place that isn't chosen for "
+        'the practice opens with it ticked and shown, and closing the fold '
+        'keeps it', (tester) async {
+      final practice = await ranch(tester, _plots);
+      final [north, _, east] = await plots(practice);
+      final entry = await logged(
+        tester,
+        practice,
+        january,
+        amount: storedAcres(squareArea(0.003)),
+        places: [east],
+        fromMap: true,
+      );
+      await pushTo(tester, AppRoutes.editEntry(entry.id));
+      expect(placesRowTexts(tester), ['1 of 3 chosen', 'East plot']);
+      await openPlaces(tester);
+      expect(placeTile(east).hitTestable(), findsOneWidget);
+      expect(ticked(tester, east), isTrue);
+      expect(ticked(tester, north), isFalse);
+      await _tapShown(tester, key('places-rest'));
+      expect(placeTile(east).hitTestable(), findsNothing);
+      await donePlaces(tester);
+      expect(placesRowTexts(tester), ['1 of 3 chosen', 'East plot']);
+      await _save(tester);
+      expect(await map.linked(entry.id), {east});
+      expect((await stored(entry.id)).amount, entry.amount);
+    });
+
+    testWidgets('S15-10: with those chosen not there that day, the list is '
+        'of its types again', (tester) async {
+      final practice = await ranch(tester, _boxes);
+      final ids = await boxes(2);
+      final late = await box('Box 3', since: DateTime.utc(2026, 11, 25));
+      await map.uses.setPlaces(property.id, practice.practiceKey, [late]);
+      final entry = await logged(tester, practice, january);
+      await pushTo(tester, AppRoutes.editEntry(entry.id));
+      expect(placesRowTexts(tester), ['None of 2 chosen']);
+      await openPlaces(tester);
+      expect(find.text('For this practice'), findsNothing);
+      expect(key('places-rest'), findsNothing);
+      expect(placeTile(ids.first).hitTestable(), findsOneWidget);
+      expect(find.text('Not there on that date'), findsOneWidget);
+    });
+
+    testWidgets("S15-10: a practice in the plan's own words has a row that "
+        'only says where, once it has places', (tester) async {
+      final practice = await ranch(tester, _burning);
+      final id = await plot('North pasture', squareArea(0.004));
+      final other = await plot('East pasture', squareArea(0.004));
+      await logWork(tester, practice);
+      expect(placesRow, findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await map.uses.setPlaces(property.id, practice.practiceKey, [id]);
+      await logWork(tester, practice);
+      expect(find.text('Places on the map'), findsOneWidget);
+      expect(placesRowTexts(tester), ['None of 1 chosen']);
+      expect(typeNumberLink, findsNothing);
+      await openPlaces(tester);
+      expect(find.text('Choose places'), findsOneWidget);
+      expect(placeTile(id).hitTestable(), findsOneWidget);
+      expect(placeTile(other).hitTestable(), findsNothing);
+      expect(addPlace, findsNothing);
+      await tickPlaces(tester, [id]);
+      await donePlaces(tester);
+      expect(placesRowTexts(tester), ['1 of 1 chosen', 'North pasture']);
+      await _tapShown(tester, key('more-details'));
+      expect(key('location-on-map'), findsNothing);
+      await _save(tester);
+      final entry = await only(tester);
+      expect(entry.amount, isNull);
+      expect(await map.linked(entry.id), {id});
+
+      await pushTo(tester, AppRoutes.editEntry(entry.id));
+      expect(placesRowTexts(tester), ['1 of 1 chosen', 'North pasture']);
+    });
+
+    testWidgets('S15-10: a where-only practice with none of its types on the '
+        'map has the row too, once it has places', (tester) async {
+      final practice = await ranch(tester, _hogs);
+      final id = await box('Box 1');
+      await map.uses.setPlaces(property.id, practice.practiceKey, [id]);
+      await logWork(tester, practice);
+      expect(find.text('Traps on the map'), findsOneWidget);
+      expect(addPlace, findsNothing);
+      await openPlaces(tester);
+      await tickPlaces(tester, [id]);
+      await donePlaces(tester);
+      expect(placesRowTexts(tester), ['1 of 1 chosen', 'Box 1']);
+    });
+
+    testWidgets('S15-10: with places chosen only for another practice, the '
+        'list and the amount are as with none', (tester) async {
+      map = FeatureTestApp(moreDetailsOpen: false);
+      property = await map.property('Home Ranch');
+      final (_, added) = await map.app.addPlan(
+        property.id,
+        startYear: 2025,
+        practices: [_plots, _burning],
+      );
+      await map.pump(tester);
+      final [north, creek, _] = await plots(added.last);
+      await logWork(tester, added.first);
+      expect(placesRowTexts(tester), ['None of 3 chosen']);
+      await openPlaces(tester);
+      expect(find.text('For this practice'), findsNothing);
+      expect(key('places-rest'), findsNothing);
+      expect(
+        tester.getTopLeft(placeTile(creek)).dy,
+        lessThan(tester.getTopLeft(placeTile(north)).dy),
+      );
+      await tester.tap(key('places-all'));
+      await tester.pumpAndSettle();
+      await donePlaces(tester);
+      expect(placesRowTexts(tester).first, '3 of 3 chosen');
+      await _save(tester);
+      final sum = [
+        for (final size in [.001, .002, .003]) areaAcres(squareArea(size))!,
+      ].reduce((a, b) => a + b);
+      expect((await only(tester)).amount, (sum * 100).round() / 100);
+    });
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets('S12-2 (NFR-5): at 320 dp with 2.0x text, ${brightness.name}, '
         'the row, its links and the list fit, with 48 dp targets', (
@@ -820,6 +1037,8 @@ void main() {
 
       final practice = await ranch(tester, _boxes);
       final ids = await boxes(12);
+      // S15-10: a few of them chosen for it, and the rest in the fold.
+      await map.uses.setPlaces(property.id, practice.practiceKey, ids.take(3));
       await logged(
         tester,
         practice,
@@ -835,6 +1054,17 @@ void main() {
       await check();
       await tester.tap(find.byKey(const ValueKey('places-all')));
       await tester.pumpAndSettle();
+      final fold = find.byKey(const ValueKey('places-rest'));
+      await tester.scrollUntilVisible(
+        fold,
+        100,
+        scrollable: find.descendant(
+          of: find.byType(PlacePickerScreen),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await _tapShown(tester, fold);
+      await check();
       await donePlaces(tester);
       await tester.ensureVisible(typeNumberLink);
       await tester.pumpAndSettle();

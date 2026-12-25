@@ -30,9 +30,11 @@ import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/place_uses.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart'
     show SymbolChoices;
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/attached_pdfs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/census_section.dart'
@@ -1125,6 +1127,150 @@ void main() {
       );
       expect(blocks[row].cells.last, '15.9 acres');
       expect((blocks[row + 1] as ReportParagraph).text, contains('Mar 3'));
+    });
+
+    group('S15-11: what a place is used for', () {
+      const names = {
+        'food_plots_warm_season': 'Warm-season food plots',
+        'brush_management': 'Brush management',
+      };
+      final plots = planPractice(
+        'plots',
+        Activity.supplementalFood,
+        catalogKey: 'food_plots_warm_season',
+        description: 'Warm-season food plots',
+      );
+      final own = planPractice(
+        'own',
+        Activity.habitatControl,
+        description: 'Llano pasture burn',
+      );
+      YearReport used(
+        Map<String, List<String>> places, {
+        List<PlannedPracticeInfo>? practices,
+        List<ReportEntry> entries = const [],
+        int year = 2026,
+      }) => reportOf(
+        year: year,
+        practices: practices ?? [plots, own],
+        catalogNames: names,
+        features: ranchPlaces,
+        boundary: BoundaryReading.readable(ranchBoundary),
+        entries: entries,
+        placeUses: PlaceUses([
+          for (final MapEntry(key: place, value: keys) in places.entries)
+            for (final key in keys) (featureId: place, practiceKey: key),
+        ]),
+      );
+      String wordsOf(List<ReportBlock> blocks, String name) => blocks
+          .whereType<ReportRow>()
+          .singleWhere((row) => row.cells.contains(name))
+          .cells
+          .last;
+
+      test('S15-11: a place with no work says what it is for; one the '
+          "year's plan has no practice for reads as before, and a practice "
+          "in the plan's own words is as typed", () {
+        final blocks = mapBlocks(
+          used({
+            'plot': ['plots'],
+            'gate': ['own', 'dropped'],
+            'box': ['dropped'],
+          }),
+        );
+        expect(
+          wordsOf(blocks, 'North plot'),
+          '15.9 acres · For warm-season food plots · no work logged in 2026',
+        );
+        expect(
+          wordsOf(blocks, 'Main gate'),
+          'For Llano pasture burn · no work logged in 2026',
+        );
+        expect(wordsOf(blocks, 'Box 1'), 'No work logged in 2026');
+        final legend = blocks.whereType<ReportMapLegend>().single;
+        expect([
+          for (final item in legend.items) item.label,
+        ], contains('No work logged in 2026'));
+      });
+
+      test('S15-11: work the row already dates is not said twice; with '
+          'another use still to do, both are', () {
+        final entries = [
+          workEntry(
+            'e1',
+            DateTime.utc(2026, 4, 12),
+            practice: plots,
+            featureIds: ['plot'],
+          ),
+        ];
+        expect(
+          wordsOf(
+            mapBlocks(
+              used({
+                'plot': ['plots'],
+              }, entries: entries),
+            ),
+            'North plot',
+          ),
+          '15.9 acres · Warm-season food plots: Apr 12',
+        );
+        expect(
+          wordsOf(
+            mapBlocks(
+              used({
+                'plot': ['own', 'plots'],
+              }, entries: entries),
+            ),
+            'North plot',
+          ),
+          '15.9 acres · For warm-season food plots and Llano pasture burn · '
+          'Warm-season food plots: Apr 12',
+        );
+      });
+
+      test('S15-11: a very long name is a paragraph under the row, as long '
+          'work is', () {
+        final long = planPractice(
+          'long',
+          Activity.habitatControl,
+          description: 'Clear brush ${'by the old windmill ' * 9}'.trim(),
+        );
+        final blocks = mapBlocks(
+          used(
+            {
+              'plot': ['long'],
+            },
+            practices: [long],
+          ),
+        );
+        expect(wordsOf(blocks, 'North plot'), '15.9 acres');
+        expect(
+          texts(blocks),
+          contains('For ${long.description} · no work logged in 2026'),
+        );
+      });
+
+      test("S15-11: PWD-888's own lines are the same with places used", () {
+        final entries = [
+          workEntry(
+            'e1',
+            DateTime.utc(2026, 4, 12),
+            practice: plots,
+            amount: 2,
+            featureIds: ['plot'],
+          ),
+        ];
+        Map<String, String> printed(Map<String, List<String>> uses) =>
+            used(uses, entries: entries).filledForm.printedValues;
+        final before = printed(const {});
+        expect(before, isNotEmpty);
+        expect(
+          printed({
+            for (final place in ranchPlaces) place.info.id: ['plots', 'own'],
+          }),
+          before,
+        );
+      });
     });
 
     test('S13-4: shared markers are said before their places, with the '

@@ -118,10 +118,11 @@ int comparePlaceNames(String a, String b) {
   return order != 0 ? order : a.compareTo(b);
 }
 
-/// The place list's groups: the [offered] places there on the entry's date,
-/// the [other] features there, those [notThere] that day and the [deleted]
-/// ones the entry names.
+/// The place list's groups: the places chosen [forPractice] (S15-10), the
+/// others [offered] and the [other] features, each there on the entry's
+/// date; those [notThere] that day; and the [deleted] ones the entry names.
 typedef PlaceGroups = ({
+  List<MapFeatureInfo> forPractice,
   List<MapFeatureInfo> offered,
   List<MapFeatureInfo> other,
   List<MapFeatureInfo> notThere,
@@ -129,9 +130,9 @@ typedef PlaceGroups = ({
 });
 
 /// Splits the property's features for a job that picks [places] on [date].
-/// The offered are in this order: those [used] for the practice, by id
-/// (`PlaceUses.placesOf`), then by type as [places] names them, then by
-/// name.
+/// Those [used] for the practice, by id (`PlaceUses.placesOf`), are its own
+/// group whatever their type. That group and the offered are by type as
+/// [places] names them, then by name.
 PlaceGroups placeGroups({
   required PracticePlaces places,
   required DateTime date,
@@ -144,25 +145,32 @@ PlaceGroups placeGroups({
     return order != 0 ? order : a.id.compareTo(b.id);
   }
 
-  int rank(MapFeatureInfo f) =>
-      (used.contains(f.id) ? 0 : places.types.length) +
-      places.types.indexOf(f.type);
+  // A type the practice doesn't name comes after those it does.
+  int rank(MapFeatureInfo f) => switch (places.types.indexOf(f.type)) {
+    -1 => places.types.length,
+    final named => named,
+  };
+  int byType(MapFeatureInfo a, MapFeatureInfo b) {
+    final order = rank(a).compareTo(rank(b));
+    return order != 0 ? order : byName(a, b);
+  }
+
+  final forPractice = <MapFeatureInfo>[];
   final offered = <MapFeatureInfo>[];
   final other = <MapFeatureInfo>[];
   final notThere = <MapFeatureInfo>[];
   for (final f in live) {
     if (!linkedFeatureThereOn(linkedFeatureHistory(f, deleted: false), date)) {
       notThere.add(f);
+    } else if (used.contains(f.id)) {
+      forPractice.add(f);
     } else {
       (places.types.contains(f.type) ? offered : other).add(f);
     }
   }
   return (
-    offered: offered
-      ..sort((a, b) {
-        final order = rank(a).compareTo(rank(b));
-        return order != 0 ? order : byName(a, b);
-      }),
+    forPractice: forPractice..sort(byType),
+    offered: offered..sort(byType),
     other: other..sort(byName),
     notThere: notThere..sort(byName),
     deleted: [...deletedLinked]..sort(byName),
@@ -206,17 +214,20 @@ final class PlaceWords {
 
   GeometryKind get _kind => places.types.first.kind;
 
-  /// Whether [place] is of the practice's types.
-  bool picks(MapFeatureInfo place) => places.types.contains(place.type);
+  /// Whether [place] is of the practice's types; any place is when it names
+  /// none (S15-10).
+  bool picks(MapFeatureInfo place) =>
+      places.types.isEmpty || places.types.contains(place.type);
 
   /// What is picked, "Boxes", "Food plots", "Fence", "Areas": the practice's
   /// count word when the places are counted, else their type, else their
-  /// kind.
+  /// kind; "Places" when it names no types.
   String get label {
     if (places.measure == PlaceMeasure.count && countWord != null) {
       return amountFieldLabel(PracticeUnit.each, word: countWord);
     }
     return switch (places.types) {
+      [] => 'Places',
       [MapFeatureType.nestBox, ...] => 'Nest boxes',
       [MapFeatureType.fence] => 'Fence',
       [final type] => '${type.defaultName}s',
@@ -230,6 +241,9 @@ final class PlaceWords {
 
   /// The list's title: "Choose boxes".
   String get chooseTitle => 'Choose ${_lower(label)}';
+
+  /// The fold after "For this practice" (S15-10): "Other food plots".
+  String get otherLabel => 'Other ${_lower(label)}';
 
   /// The row with [chosen] of [offered] ticked: "12 of 14 chosen", "None of
   /// 14 chosen". With none to offer, [noneThatDay] when there are [some] on
@@ -246,6 +260,10 @@ final class PlaceWords {
   static const noneOnMap = 'None on the map yet';
 
   static const noneThatDay = 'None there on that date';
+
+  /// Whether the list can add one: a practice that names no types doesn't
+  /// say what that would be, and has none of the words below.
+  bool get canAdd => places.types.isNotEmpty;
 
   /// The type "Add a box here" (S12-3) and "Draw a food plot" (S15-2) add:
   /// the first the practice picks.

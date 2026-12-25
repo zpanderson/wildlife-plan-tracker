@@ -11,8 +11,10 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
 import 'package:wildlife_plan_tracker/core/widgets/coverage_banner.dart';
 
+import '../../support/feature_helpers.dart' show FeatureTestApp;
 import '../../support/home_helpers.dart';
 import '../../support/marked_entry_helpers.dart';
+import '../../support/places_helpers.dart' show squareArea;
 import '../../support/test_app.dart';
 
 void main() {
@@ -730,6 +732,42 @@ void main() {
         ),
       );
       expect(started.style?.color, gray);
+    });
+
+    testWidgets("S15-11: a practice's line is its places on the map, and "
+        "the plan's words again once it has none", (tester) async {
+      useTallScreen(tester);
+      final map = FeatureTestApp();
+      final property = await map.property('Home Ranch');
+      final (_, [plots]) = await map.app.addPlan(
+        property.id,
+        startYear: 2025,
+        practices: [
+          PracticeFields(
+            activity: Activity.supplementalFood,
+            description: 'Food plots',
+            unit: PracticeUnit.acres,
+            location: 'North pasture',
+          ),
+        ],
+      );
+      await map.app.setLastProperty(property.id);
+      await map.pump(tester);
+      expect(find.text('North pasture'), findsOneWidget);
+      for (final name in ['North plot', 'Creek plot']) {
+        await map.add(
+          property.id,
+          name,
+          squareArea(0.001),
+          practiceKey: plots.practiceKey,
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Creek plot, North plot'), findsOneWidget);
+      expect(find.text('North pasture'), findsNothing);
+      await map.uses.setPlaces(property.id, plots.practiceKey, const []);
+      await tester.pumpAndSettle();
+      expect(find.text('North pasture'), findsOneWidget);
     });
 
     testWidgets('S08-10 H5: "2026 annual report" is the card\'s last row and '

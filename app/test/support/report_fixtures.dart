@@ -16,6 +16,8 @@ import 'package:wildlife_plan_tracker/core/domain/map/boundary.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/counted_once.dart'
     show PickedPlaces;
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/place_uses.dart'
+    show PlaceUses;
 import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart'
     show SymbolChoices;
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
@@ -152,6 +154,8 @@ YearReport reportOf({
   List<String> additionalCounties = const [],
   List<ReportFeature> features = const [],
   Map<String, PickedPlaces> pickedPlaces = const {},
+  PlaceUses placeUses = PlaceUses.none,
+  Map<String, String> catalogNames = const {},
   BoundaryReading boundary = const BoundaryReading.none(),
   SymbolChoices symbolChoices = SymbolChoices.none,
   List<ReportPhoto> photos = const [],
@@ -183,6 +187,8 @@ YearReport reportOf({
     completions: completions,
     features: features,
     pickedPlaces: pickedPlaces,
+    placeUses: placeUses,
+    catalogNames: catalogNames,
     boundary: boundary,
     symbolChoices: symbolChoices,
     photos: photos,

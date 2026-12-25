@@ -26,6 +26,7 @@ import 'mappers.dart';
 import 'repositories/appraisal_account_repository.dart';
 import 'repositories/completion_repository.dart';
 import 'repositories/entry_detail_repository.dart';
+import 'repositories/feature_practice_repository.dart';
 import 'repositories/log_entry_repository.dart';
 import 'repositories/map_feature_repository.dart';
 import 'repositories/map_symbol_choice_repository.dart';
@@ -92,6 +93,11 @@ class ReportService {
     currentUserId: answers.currentUserId,
   );
 
+  late final _featurePractices = FeaturePracticeRepository(
+    db,
+    clock: answers.clock,
+    currentUserId: answers.currentUserId,
+  );
   late final _symbolChoices = MapSymbolChoiceRepository(
     db,
     clock: answers.clock,
@@ -105,10 +111,10 @@ class ReportService {
   /// practices, the year's live entries with their live feature links,
   /// photos and documents, the year's done marks, the property's features
   /// (deleted ones too, for an entry's names) with their live placements,
-  /// its own map icons (D26), its boundary and live boundary rows (D37), the
-  /// year's live answers, and [form] and [catalog] as given. Whether this
-  /// phone holds a photo or a document is its `file_states` row (D12), passed
-  /// on as a flag. Instants the report reads as dates are converted to the
+  /// what its live places are used for (S15-11), its own map icons (D26),
+  /// its boundary and live boundary rows (D37), the year's live answers, and
+  /// [form] and [catalog] as given. Whether this phone holds a photo or a
+  /// document is its `file_states` row (D12), passed on as a flag. Instants the report reads as dates are converted to the
   /// phone's local dates here, so the model reads no time zone.
   ///
   /// The census (S07-13 AC1): the live surveys and harvest records of the
@@ -292,6 +298,7 @@ class ReportService {
       ],
       plans: plans,
       pickedPlaces: pickedPlacesIn(work, plans: plans, catalog: catalog),
+      placeUses: await _featurePractices.getForProperty(propertyId),
       entries: [
         for (final entry in entries)
           ReportEntry(

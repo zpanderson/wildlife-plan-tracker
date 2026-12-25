@@ -1,5 +1,5 @@
 /// The words of the report map's key (S13-4; map-work.md 1.2, 4.6): a
-/// place's size and the year's work there. Pure.
+/// place's size, what it is used for and the year's work there. Pure.
 library;
 
 import 'package:characters/characters.dart';
@@ -21,7 +21,12 @@ const keyWorkMaxDates = 4;
 /// The longest answer the key repeats, in characters.
 const keyAnswerMaxLength = 60;
 
-/// The most characters the work has beside its place's name; longer, it is
+/// How much of what a place is used for its key says (S15-11): this many
+/// practices, fewer when their names are longer than this together.
+const keyUsesMax = 3;
+const keyUsesMaxLength = 80;
+
+/// The most characters the uses and the work have beside its place's name; longer, it is
 /// a paragraph under the row (D53).
 const keyCellMaxLength = 120;
 
@@ -39,6 +44,23 @@ String? keySizeText(MapFeatureInfo place) {
 /// What was done at a place in the year, in words, and whether some of its
 /// entries were left out.
 typedef KeyWork = ({String text, bool isCut});
+
+/// What a place is used for: "For warm-season food plots, cool-season food
+/// plots and 2 more"; null for nothing, and when its [worked] practices,
+/// which the key names with their dates, are all it is used for.
+String? keyUsesText(
+  List<ReportPlaceUse> uses, {
+  Set<String> worked = const {},
+}) {
+  if (uses.every((use) => worked.contains(use.practiceKey))) return null;
+  final names = {for (final use in uses) use.name}.toList();
+  var shown = keyUsesMax;
+  while (shown > 1 &&
+      cappedList(names, max: shown).characters.length > keyUsesMaxLength) {
+    shown--;
+  }
+  return 'For ${cappedList(names, max: shown)}';
+}
 
 /// The year's [entries] at one place: "Food plots (Milo, cowpeas): Apr 12,
 /// Oct 3". Each practice in its own words with the answer Log work asked

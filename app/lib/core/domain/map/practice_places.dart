@@ -49,7 +49,8 @@ final class PracticePlaces {
     );
   }
 
-  /// The types offered, in that order. Never empty in the catalog's.
+  /// The types offered, in that order. Never empty in the catalog's; empty
+  /// for a practice that names none, whose places only say where (S15-10).
   final List<MapFeatureType> types;
 
   /// What the map measures for the amount; null when the places only say
