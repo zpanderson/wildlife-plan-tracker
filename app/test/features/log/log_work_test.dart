@@ -10,13 +10,16 @@
 // work, with its own unit, keeps "Amount".
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
+import '../../support/feature_helpers.dart' show FeatureTestApp, pushTo;
 import '../../support/home_helpers.dart';
+import '../../support/places_helpers.dart' show squareArea;
 import '../../support/source_links.dart';
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';
@@ -911,6 +914,39 @@ void main() {
       );
       expect(subtitleOf('supplementalWater', 'Water source checks'), 'Done');
       expect(subtitleOf('census', 'Spotlight counts'), 'No entries');
+    });
+
+    testWidgets('S15-11: a row says its places on the map after its progress, '
+        "else the plan's words", (tester) async {
+      useTallScreen(tester);
+      final map = FeatureTestApp();
+      final property = await map.property('Home Ranch');
+      final (_, [plots, brush]) = await map.app.addPlan(
+        property.id,
+        startYear: 2025,
+        practices: [
+          for (final what in ['Food plots', 'Brush management'])
+            PracticeFields(
+              activity: Activity.supplementalFood,
+              description: what,
+              unit: PracticeUnit.each,
+              location: 'North pasture',
+            ),
+        ],
+      );
+      for (final name in ['Plot 10', 'Plot 2', 'Plot 3']) {
+        await map.add(
+          property.id,
+          name,
+          squareArea(0.001),
+          practiceKey: plots.practiceKey,
+        );
+      }
+      await map.pump(tester);
+      await pushTo(tester, AppRoutes.logPick);
+      expect(find.text('No entries · Plot 2 and 2 more'), findsOneWidget);
+      expect(find.text('No entries · North pasture'), findsOneWidget);
+      expect(brush.location, 'North pasture');
     });
   });
 }

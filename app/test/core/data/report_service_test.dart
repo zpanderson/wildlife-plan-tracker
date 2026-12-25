@@ -16,6 +16,8 @@ import 'package:wildlife_plan_tracker/core/data/report_service.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/appraisal_account_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/entry_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart'
+    show PracticeFields;
 import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/report_answer_repository.dart';
@@ -40,6 +42,7 @@ import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 
 import '../../support/census_helpers.dart';
+import '../../support/feature_helpers.dart' show FeatureTestApp;
 import '../../support/fixture_ecoregions.dart' show diskCountyDirectory;
 import '../../support/placement_helpers.dart' show outline;
 import '../../support/report_rows.dart';
@@ -751,6 +754,37 @@ void main() {
       };
       expect(read, {for (final table in reportTables(p.db)) table.entityName});
     });
+  });
+
+  test('S15-11: readInputs has what the live places are used for', () async {
+    final map = FeatureTestApp();
+    addTearDown(map.db.close);
+    final property = await map.property('Home Ranch');
+    final (_, [plots]) = await map.app.addPlan(
+      property.id,
+      startYear: 2025,
+      practices: [
+        PracticeFields(
+          activity: Activity.supplementalFood,
+          description: 'Food plots',
+          unit: PracticeUnit.acres,
+        ),
+      ],
+    );
+    final place = await map.feeder(
+      property.id,
+      'Feeder 1',
+      practiceKey: plots.practiceKey,
+    );
+    final inputs = await ReportService(
+      db: map.db,
+      answers: ReportAnswerRepository(
+        map.db,
+        clock: map.app.clock,
+        currentUserId: () async => 'local:test-user',
+      ),
+    ).readInputs(property.id, 2026, form: form);
+    expect(inputs!.placeUses.practicesOf(place.id), {plots.practiceKey});
   });
 
   group('QA S06-7 AC9 (round 3): "Logged on site" from the rows', () {

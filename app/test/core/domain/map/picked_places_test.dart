@@ -203,30 +203,67 @@ void main() {
       expect(names(groups.deleted), ['Box 9']);
     });
 
-    test(
-      'S12-2, S15-4: places used for the practice lead, then the types in the '
-      "file's order",
-      () {
-        final groups = placeGroups(
-          places: PracticePlaces(
-            types: const [MapFeatureType.pasture, MapFeatureType.foodPlot],
-            measure: PlaceMeasure.acres,
+    test('S12-2: the practice\'s types are in the file\'s order', () {
+      // S15-10 (2026-12-25): was with S15-4's order for the places used,
+      // which are a group of their own now.
+      final groups = placeGroups(
+        places: PracticePlaces(
+          types: const [MapFeatureType.pasture, MapFeatureType.foodPlot],
+          measure: PlaceMeasure.acres,
+        ),
+        date: _day,
+        live: [
+          _place('A plot', MapFeatureType.foodPlot, shape: _square(.001)),
+          _place('B pasture', MapFeatureType.pasture, shape: _square(.001)),
+        ],
+      );
+      expect(groups.offered.map((p) => p.name), ['B pasture', 'A plot']);
+      expect(groups.forPractice, isEmpty);
+    });
+
+    test('S15-10: the places chosen for the practice are a group of their '
+        'own, whatever their type, its types first; one not there that day '
+        'stays with those not there', () {
+      final groups = placeGroups(
+        places: _boxes,
+        used: {'Box 10', 'Box 2', 'Gate', 'Box 4'},
+        date: _day,
+        live: [
+          for (final n in [10, 2, 1]) _place('Box $n', MapFeatureType.nestBox),
+          _place('Gate', MapFeatureType.gate),
+          _place('Barn gate', MapFeatureType.gate),
+          _place(
+            'Box 4',
+            MapFeatureType.nestBox,
+            was: [(DateTime.utc(2026, 7, 1), PointGeometry(GeoPoint(30, -98)))],
           ),
-          used: {'C plot'},
-          date: _day,
-          live: [
-            _place('A plot', MapFeatureType.foodPlot, shape: _square(.001)),
-            _place('B pasture', MapFeatureType.pasture, shape: _square(.001)),
-            _place('C plot', MapFeatureType.foodPlot, shape: _square(.001)),
-          ],
-        );
-        expect(groups.offered.map((p) => p.name), [
-          'C plot',
-          'B pasture',
-          'A plot',
-        ]);
-      },
-    );
+        ],
+      );
+      List<String> names(List<MapFeatureInfo> places) => [
+        for (final place in places) place.name,
+      ];
+      expect(names(groups.forPractice), ['Box 2', 'Box 10', 'Gate']);
+      expect(names(groups.offered), ['Box 1']);
+      expect(names(groups.other), ['Barn gate']);
+      expect(names(groups.notThere), ['Box 4']);
+    });
+
+    test('S15-10: a practice that names no types has its chosen places, and '
+        'every other place by name', () {
+      final groups = placeGroups(
+        places: PracticePlaces(types: const []),
+        used: {'Tank'},
+        date: _day,
+        live: [
+          _place('Gate', MapFeatureType.gate),
+          _place('Tank', MapFeatureType.waterSource),
+          _place('Box 1', MapFeatureType.nestBox),
+        ],
+      );
+      expect(groups.forPractice.map((p) => p.name), ['Tank']);
+      expect(groups.offered, isEmpty);
+      expect(groups.other.map((p) => p.name), ['Box 1', 'Gate']);
+    });
 
     test('S12-2: nearest first goes by where each place is', () {
       MapFeatureInfo at(String name, double lat) => _place(
@@ -280,6 +317,20 @@ void main() {
         words([MapFeatureType.foodPlot], PlaceMeasure.acres).chooseTitle,
         'Choose food plots',
       );
+    });
+
+    test('S15-10: the fold after "For this practice" is named for the '
+        'others; a practice that names no types picks "Places", and any '
+        'place is one', () {
+      final plots = words([MapFeatureType.foodPlot], PlaceMeasure.acres);
+      final none = words([], null);
+      expect(plots.otherLabel, 'Other food plots');
+      expect(plots.canAdd, isTrue);
+      expect(plots.picks(_place('Gate', MapFeatureType.gate)), isFalse);
+      expect(none.rowLabel, 'Places on the map');
+      expect(none.chooseTitle, 'Choose places');
+      expect(none.canAdd, isFalse);
+      expect(none.picks(_place('Gate', MapFeatureType.gate)), isTrue);
     });
 
     test('S12-2: how many are chosen, and their amount', () {

@@ -7,11 +7,13 @@ import '../../core/app/app_theme.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/data/providers.dart';
+import '../../core/data/watch_providers.dart' show practicePlaceNamesProvider;
 import '../../core/domain/coverage.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_rules.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/home_practices.dart';
+import '../../core/domain/map/place_uses.dart' show practiceWhere;
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/coverage_banner.dart';
 import '../../core/widgets/schedule_widgets.dart'
@@ -88,6 +90,7 @@ class PlanDashboard extends ConsumerWidget {
       today: isCurrentYear ? today : null,
       plans: plans.requireValue,
     );
+    final placeNames = ref.watch(practicePlaceNamesProvider(propertyId));
     return ListView(
       // Room below the last row for the "Log work" button (H6).
       padding: const EdgeInsets.fromLTRB(
@@ -149,6 +152,10 @@ class PlanDashboard extends ConsumerWidget {
                 PracticeRow(
                   key: ValueKey('practice-${row.practiceKey}'),
                   row: row,
+                  where: practiceWhere(
+                    placeNames[row.practiceKey] ?? const [],
+                    row.progress.practice.location,
+                  ),
                   onTap: () => logShownYearPractice(context, row.practiceKey),
                   onMarkDone: () => markDone(row.practiceKey),
                   onUndo: () => undo(row.practiceKey),

@@ -285,11 +285,13 @@ void main() {
     test('S04-37: the functions that call accuracyFeet are the ones listed '
         'here, and only accuracyFeet turns an accuracy into feet', () {
       expect(callersOf('accuracyFeet'), feetTexts.keys.toSet());
-      // feetPerMeter also gives a line's length (lengthLabel), which is
-      // not an accuracy.
+      // feetPerMeter also gives a line's length (lengthLabel; since S15-8,
+      // 2026-12-25, the shortest one shown in miles, planPlacesAmount),
+      // which is not an accuracy.
       expect(callersOf('feetPerMeter'), {
         'core/domain/map/feature_form.dart accuracyFeet',
         'core/domain/map/geometry.dart lengthLabel',
+        'core/domain/map/target_suggestion.dart planPlacesAmount',
       });
       // QA round 8 (2026-12-04): two parses of lib/ take about 5 s on an
       // idle machine; room for a loaded one, as the write-path scans have.

@@ -467,6 +467,33 @@ void main() {
       expect(await map.linked(entry.id), {added.id});
     });
 
+    testWidgets('S15-10: drawn from the list, it is ticked and shown among '
+        "the other plots, and isn't chosen for the practice", (tester) async {
+      final practice = await ranch(tester, fields: plots);
+      final own = (await map.add(
+        property.id,
+        'North plot',
+        squareArea(0.001),
+        practiceKey: practice.practiceKey,
+      )).id;
+      await logWork(tester, practice);
+      await openPlaces(tester);
+      expect(find.byKey(const ValueKey('places-rest')), findsNothing);
+      await _tapShown(tester, addPlace);
+      await draw(tester, square.parts.single.outer);
+      await _save(tester);
+      final added = await placeCalled('Food plot 1');
+      expect(_ticked(tester, added.id), isTrue);
+      expect(placeTile(added.id).hitTestable(), findsOneWidget);
+      expect(find.text('Other food plots'), findsOneWidget);
+      await donePlaces(tester);
+      expect(placesRowTexts(tester), ['1 of 2 chosen', 'Food plot 1']);
+      await _save(tester);
+      expect(await map.linked((await entries()).single.id), {added.id});
+      final uses = await map.uses.getForProperty(property.id);
+      expect(uses.placesOf(practice.practiceKey), {own});
+    });
+
     testWidgets('S15-2 (D92): drawn from the form with none on the map; the '
         'form says it stays, and it does when the entry is discarded', (
       tester,

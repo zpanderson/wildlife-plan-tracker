@@ -24,6 +24,7 @@ abstract final class PlacePickerTexts {
   static const all = 'All';
   static const none = 'None';
   static const nearestFirst = 'Nearest first';
+  static const forPractice = 'For this practice';
   static const otherPlaces = 'Other places';
   static const done = 'Done';
 
@@ -92,8 +93,10 @@ Future<Set<String>?> choosePlaces(
 /// The places a practice picks on the map, each with a checkbox (S12-2):
 /// its own types first, by name with numbers in order, with "All" and
 /// "None"; "Other places"; those not there on the entry's date; and deleted
-/// ones the entry names. While nothing is ticked it offers the last entry's
-/// places, which are never ticked unasked.
+/// ones the entry names. With places chosen for the practice (S15-10), those
+/// are first as "For this practice", which "All" ticks, and the others of
+/// its types are folded under "Other food plots". While nothing is ticked it
+/// offers the last entry's places, which are never ticked unasked.
 class PlacePickerScreen extends ConsumerStatefulWidget {
   const PlacePickerScreen({
     super.key,
@@ -115,8 +118,10 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
   late final List<String> _added = [...widget.pick.added];
   var _nearestFirst = false;
 
-  /// Whether "Other places" is open; null until tapped: then it is while one
-  /// of them was ticked as the list opened.
+  /// Whether "Other food plots" and "Other places" are open; null until
+  /// tapped: then each is while one of its places was ticked as the list
+  /// opened.
+  bool? _restOpen;
   bool? _otherOpen;
 
   void _tick(Iterable<String> ids, {required bool on}) =>
@@ -128,6 +133,9 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
     setState(() {
       _added.add(place.name);
       _chosen.add(place.id);
+      // It isn't chosen for the practice, so it is in the fold when there is
+      // one: in view, as it is ticked (S15-10).
+      _restOpen = true;
     });
   }
 
@@ -191,12 +199,18 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
         )
         .value;
     final position = pick.position;
-    final offered = position != null && _nearestFirst
-        ? nearestFirst(groups.offered, position, pick.date)
-        : groups.offered;
-    final otherOpen =
-        _otherOpen ??
-        groups.other.any((place) => widget.chosen.contains(place.id));
+    List<MapFeatureInfo> sorted(List<MapFeatureInfo> places) =>
+        position != null && _nearestFirst
+        ? nearestFirst(places, position, pick.date)
+        : places;
+    // Those chosen for the practice, else every place of its types.
+    final hasOwn = groups.forPractice.isNotEmpty;
+    final offered = sorted(hasOwn ? groups.forPractice : groups.offered);
+    final rest = hasOwn ? sorted(groups.offered) : const <MapFeatureInfo>[];
+    bool opensWith(List<MapFeatureInfo> places) =>
+        places.any((place) => widget.chosen.contains(place.id));
+    final restOpen = _restOpen ?? opensWith(rest);
+    final otherOpen = _otherOpen ?? opensWith(groups.other);
 
     List<Widget> tiles(List<MapFeatureInfo> places, {bool deleted = false}) => [
       for (final place in places)
@@ -239,20 +253,34 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
           _choices(offered, canSort: position != null),
         if (_chosen.isEmpty)
           ?_lastTime(work, {
-            for (final place in [...groups.offered, ...groups.other]) place.id,
+            for (final place in [
+              ...groups.forPractice,
+              ...groups.offered,
+              ...groups.other,
+            ])
+              place.id,
           }),
+        if (hasOwn)
+          const PickerHeading(
+            PlacePickerTexts.forPractice,
+            key: ValueKey('places-for-practice'),
+          ),
         ...tiles(offered),
+        if (rest.isNotEmpty)
+          _fold(
+            'places-rest',
+            pick.words.otherLabel,
+            open: restOpen,
+            onToggle: () => setState(() => _restOpen = !restOpen),
+            tiles: tiles(rest),
+          ),
         if (groups.other.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: MoreDetails(
-              label: PlacePickerTexts.otherPlaces,
-              toggleKey: const ValueKey('places-other'),
-              fieldsKey: const ValueKey('places-other-list'),
-              open: otherOpen,
-              onToggle: () => setState(() => _otherOpen = !otherOpen),
-              children: tiles(groups.other),
-            ),
+          _fold(
+            'places-other',
+            PlacePickerTexts.otherPlaces,
+            open: otherOpen,
+            onToggle: () => setState(() => _otherOpen = !otherOpen),
+            tiles: tiles(groups.other),
           ),
         if (groups.notThere.isNotEmpty) ...[
           const PickerHeading(
@@ -268,14 +296,15 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
           ),
           ...tiles(groups.deleted, deleted: true),
         ],
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-          child: AddPlaceButton(
-            propertyId: pick.propertyId,
-            words: pick.words,
-            onAdded: _placeAdded,
+        if (pick.words.canAdd)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: AddPlaceButton(
+              propertyId: pick.propertyId,
+              words: pick.words,
+              onAdded: _placeAdded,
+            ),
           ),
-        ),
         if (_added.isNotEmpty)
           Padding(
             key: const ValueKey('places-added'),
@@ -288,6 +317,25 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
       ],
     );
   }
+
+  /// Places a tap shows, under [label].
+  Widget _fold(
+    String key,
+    String label, {
+    required bool open,
+    required VoidCallback onToggle,
+    required List<Widget> tiles,
+  }) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    child: MoreDetails(
+      label: label,
+      toggleKey: ValueKey(key),
+      fieldsKey: ValueKey('$key-list'),
+      open: open,
+      onToggle: onToggle,
+      children: tiles,
+    ),
+  );
 
   /// "All" ticks the practice's own places there that day; "None" unticks
   /// everything. "Nearest first" when the phone knows where it is.
