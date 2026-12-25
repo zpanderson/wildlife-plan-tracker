@@ -8,6 +8,8 @@ import '../app/app_theme.dart';
 /// too long for the button shrinks to one line rather than overflow;
 /// screen readers read it in full.
 ///
+/// [note] is a line above the button that stays in view with it.
+///
 /// Give it to a Scaffold's `bottomNavigationBar`, so the Scaffold knows
 /// it: snack bars ("The entry couldn't be saved.") show above it rather
 /// than over Save, and the body ends above it (and loses its bottom
@@ -21,6 +23,7 @@ class BottomActionBar extends StatelessWidget {
     required this.onPressed,
     this.buttonKey,
     this.secondary,
+    this.note,
   });
 
   /// The button's word: "Save", or what Save waits for ("Saving photos…").
@@ -34,6 +37,9 @@ class BottomActionBar extends StatelessWidget {
 
   /// A text button to the left, e.g. "Back" or "Export CSV".
   final Widget? secondary;
+
+  /// What the button would keep, e.g. "6.5 acres chosen." (S15-6).
+  final Widget? note;
 
   @override
   Widget build(BuildContext context) {
@@ -50,6 +56,16 @@ class BottomActionBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Divider(height: 1),
+          if (note case final note?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.screenEdge,
+                AppSpace.s,
+                AppSpace.screenEdge,
+                0,
+              ),
+              child: note,
+            ),
           SafeArea(
             top: false,
             child: Padding(

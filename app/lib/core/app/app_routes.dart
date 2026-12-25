@@ -4,6 +4,7 @@ import '../domain/map/drawing.dart' show DrawingTarget;
 import '../domain/map/map_feature.dart' show MapFeatureType;
 import '../domain/map/map_symbol.dart';
 import '../domain/map/placements.dart' show workDateText;
+import '../domain/practice_unit.dart';
 import 'import_steps.dart';
 
 /// Router locations. Screens outside the shell (forms, the import wizard)
@@ -128,6 +129,33 @@ abstract final class AppRoutes {
       'name': ?name,
     },
   ).toString();
+
+  /// "Choose places" (S15-6): the places of [propertyId] for one practice,
+  /// with [chosen] ticked. [practice] is the practice's words in the plan;
+  /// its [catalogKey] gives its types and what it counts, and is null for
+  /// one in the plan's own words. It writes nothing: "Done" gives back the
+  /// ticked ids as a `Set<String>`, and leaving gives back null.
+  static String choosePlaces(
+    String propertyId, {
+    required String practice,
+    String? catalogKey,
+    PracticeUnit? unit,
+    double? target,
+    Iterable<String> chosen = const [],
+  }) => Uri(
+    path: choosePlacesPath,
+    queryParameters: {
+      'propertyId': propertyId,
+      'practice': practice,
+      'catalogKey': ?catalogKey,
+      'unit': ?unit?.name,
+      'target': ?target?.toString(),
+      if (chosen.isNotEmpty) 'chosen': chosen.join(','),
+    },
+  ).toString();
+
+  /// The path of [choosePlaces].
+  static const choosePlacesPath = '/map-features/choose';
 
   /// The path of [drawOnMap].
   static const drawOnMapPath = '/map-features/draw';

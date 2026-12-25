@@ -2,24 +2,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/app/app_routes.dart';
-import '../../core/app/app_theme.dart';
-import '../../core/data/location_service_provider.dart';
-import '../../core/data/providers.dart';
-import '../../core/data/repositories/map_feature_repository.dart';
-import '../../core/domain/map/boundary.dart';
-import '../../core/domain/map/geo_point.dart';
-import '../../core/domain/map/geojson.dart';
-import '../../core/domain/map/geometry.dart';
-import '../../core/domain/map/inner_point.dart';
-import '../../core/domain/map/logged_site.dart' show findingPositionLabel;
-import '../../core/domain/map/map_feature.dart';
-import '../../core/domain/map/near_property.dart';
-import '../../core/domain/map/new_feature_saved.dart';
-import '../../core/domain/map/picked_places.dart';
-import '../../core/platform/location_service.dart';
-import '../../core/widgets/asked.dart';
-import 'entry_providers.dart';
+import '../app/app_routes.dart';
+import '../app/app_theme.dart';
+import '../data/location_service_provider.dart';
+import '../data/providers.dart';
+import '../data/repositories/map_feature_repository.dart';
+import '../domain/map/boundary.dart';
+import '../domain/map/geo_point.dart';
+import '../domain/map/geojson.dart';
+import '../domain/map/geometry.dart';
+import '../domain/map/inner_point.dart';
+import '../domain/map/logged_site.dart' show findingPositionLabel;
+import '../domain/map/map_feature.dart';
+import '../domain/map/near_property.dart';
+import '../domain/map/new_feature_saved.dart';
+import '../domain/map/picked_places.dart';
+import '../platform/location_service.dart';
+import '../widgets/asked.dart';
+import 'map_providers.dart';
 
 /// How long "Add a box here" waits for the phone's position before it opens
 /// the map instead.
@@ -30,6 +30,8 @@ const addPlacePositionWait = Duration(seconds: 10);
 /// Without a position, or with one off the property, it opens the
 /// property's map under a cross instead. For an area or a line it is "Draw a
 /// food plot" (S15-2), which opens the drawing screen and needs no position.
+/// With [mapToo] a point has two buttons (S15-6): "Place one on the map",
+/// which opens the map at once, and "Add one where I'm standing".
 /// The place is saved as its own row by that form, and [onAdded] gets it.
 ///
 /// This tap is what may show Android's location prompt; nothing here asks
@@ -40,13 +42,21 @@ class AddPlaceButton extends ConsumerStatefulWidget {
     required this.propertyId,
     required this.words,
     required this.onAdded,
+    this.mapToo = false,
   });
+
+  static const onMapLabel = 'Place one on the map';
+  static const standingLabel = "Add one where I'm standing";
 
   final String propertyId;
 
   /// What the practice picks.
   final PlaceWords words;
   final ValueChanged<MapFeatureInfo> onAdded;
+
+  /// Whether a point may also be placed on the map without the phone's
+  /// position: a plan is set up at a desk.
+  final bool mapToo;
 
   @override
   ConsumerState<AddPlaceButton> createState() => _AddPlaceButtonState();
@@ -80,20 +90,29 @@ class _AddPlaceButtonState extends ConsumerState<AddPlaceButton>
     }
     // The form or the list was left while the phone looked.
     if (!asked.still || !mounted) return;
-    final type = widget.words.addedType.name;
-    final name = _name();
+    if (here == null) return _placeOnMap();
     await _open(
-      here == null
-          ? AppRoutes.placeNewPoint(widget.propertyId, type: type, name: name)
-          : AppRoutes.newMapFeature(
-              widget.propertyId,
-              geometry: toGeoJson(
-                PointGeometry(GeoPoint(here.latitude, here.longitude)),
-              ),
-              accuracyMeters: here.accuracyMeters,
-              type: type,
-              name: name,
-            ),
+      AppRoutes.newMapFeature(
+        widget.propertyId,
+        geometry: toGeoJson(
+          PointGeometry(GeoPoint(here.latitude, here.longitude)),
+        ),
+        accuracyMeters: here.accuracyMeters,
+        type: widget.words.addedType.name,
+        name: _name(),
+      ),
+    );
+  }
+
+  /// The property's map under a cross.
+  Future<void> _placeOnMap() async {
+    if (_finding || _opened) return;
+    await _open(
+      AppRoutes.placeNewPoint(
+        widget.propertyId,
+        type: widget.words.addedType.name,
+        name: _name(),
+      ),
     );
   }
 
@@ -145,21 +164,49 @@ class _AddPlaceButtonState extends ConsumerState<AddPlaceButton>
   }
 
   @override
-  Widget build(BuildContext context) => Align(
+  Widget build(BuildContext context) {
+    final two = widget.mapToo && widget.words.drawn == null;
+    final add = _button(
+      key: const ValueKey('places-add'),
+      onPressed: _add,
+      finding: _finding,
+      label: two ? AddPlaceButton.standingLabel : widget.words.addLabel,
+    );
+    if (!two) return add;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _button(
+          key: const ValueKey('places-add-on-map'),
+          onPressed: _placeOnMap,
+          label: AddPlaceButton.onMapLabel,
+        ),
+        add,
+      ],
+    );
+  }
+
+  /// One of the buttons; both wait while the phone looks for its position.
+  Widget _button({
+    required Key key,
+    required VoidCallback onPressed,
+    required String label,
+    bool finding = false,
+  }) => Align(
     alignment: AlignmentDirectional.centerStart,
     child: TextButton.icon(
-      key: const ValueKey('places-add'),
+      key: key,
       style: TextButton.styleFrom(
         minimumSize: const Size(AppSpace.minTarget, AppSpace.minTarget),
       ),
-      onPressed: _finding ? null : _add,
-      icon: _finding
+      onPressed: _finding ? null : onPressed,
+      icon: finding
           ? const SizedBox.square(
               dimension: 18,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           : const Icon(Icons.add),
-      label: Text(_finding ? findingPositionLabel : widget.words.addLabel),
+      label: Text(finding ? findingPositionLabel : label),
     ),
   );
 }

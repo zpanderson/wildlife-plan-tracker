@@ -6,16 +6,14 @@ import '../../core/app/year_providers.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/domain/details/last_time.dart';
 import '../../core/domain/formatting.dart';
-import '../../core/domain/map/feature_details.dart' show featureMeasure;
 import '../../core/domain/map/counted_once.dart' show CountedYear;
 import '../../core/domain/map/geo_point.dart';
-import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/picked_places.dart';
+import '../../core/map/add_place_button.dart';
 import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/more_details.dart';
 import '../../core/widgets/system_bar.dart';
-import 'add_place_button.dart';
 import 'detail_questions.dart' show DetailQuestionTexts;
 import 'entry_providers.dart';
 import 'map_location_picker.dart';
@@ -356,17 +354,6 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
   }) {
     final pick = widget.pick;
     final named = (info: place, deleted: deleted);
-    final shape = placeShapeOn(named, pick.date);
-    final size = shape == null || shape is PointGeometry
-        ? null
-        : featureMeasure(
-            MapFeatureInfo(
-              id: place.id,
-              type: place.type,
-              name: place.name,
-              geometry: shape,
-            ),
-          ).text;
     final again =
         pick.measures &&
         (counted?.countsAlready(
@@ -378,7 +365,7 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
             ) ??
             false);
     final parts = [
-      ?size,
+      ?placeSizeOn(named, pick.date),
       if (worked != null) PlacePickerTexts.worked(worked),
       if (worked != null && again) PlacePickerTexts.countsOnce,
     ];

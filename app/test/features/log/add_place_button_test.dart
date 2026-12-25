@@ -1,5 +1,5 @@
 // S12-3 (design A3): a point added to the map from "Log work" and its list
-// (features/log/add_place_button.dart; docs/design/map-work.md 4.1; D92), and
+// (core/map/add_place_button.dart; docs/design/map-work.md 4.1; D92), and
 // S15-2: an area or a line drawn from there.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

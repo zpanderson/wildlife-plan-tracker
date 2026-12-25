@@ -112,18 +112,20 @@ class _DiscardGuardState extends ConsumerState<DiscardGuard> {
 }
 
 /// Asks "Discard changes?" (S04-19 AC2), or [title] for a form with its
-/// own (S04-33's "Discard changes to this shape?"). True for "Discard";
+/// own (S04-33's "Discard changes to this shape?"), saying [text]. True for
+/// "Discard";
 /// "Keep editing", system back and a tap outside are false.
 Future<bool> askDiscardChanges(
   BuildContext context, {
   String title = DiscardTexts.title,
+  String text = DiscardTexts.text,
 }) async {
   final discard = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       scrollable: true,
       title: Text(title),
-      content: const Text(DiscardTexts.text),
+      content: Text(text),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),

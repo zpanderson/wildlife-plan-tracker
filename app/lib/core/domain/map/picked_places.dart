@@ -29,6 +29,23 @@ Geometry? placeShapeOn(NamedFeature feature, DateTime date) {
   return lastStood(history)?.shape;
 }
 
+/// The size of an area or a line for work on [date] ([placeShapeOn]), "4.5
+/// acres" or "3.18 miles". Null for a point and for a shape this version
+/// can't read.
+String? placeSizeOn(NamedFeature place, DateTime date) {
+  final shape = placeShapeOn(place, date);
+  if (shape == null || shape is PointGeometry) return null;
+  final info = place.info;
+  return featureMeasure(
+    MapFeatureInfo(
+      id: info.id,
+      type: info.type,
+      name: info.name,
+      geometry: shape,
+    ),
+  ).text;
+}
+
 /// What [measure] makes of one place with [shape]; null when it can't be
 /// measured. A place counts as one whatever its shape.
 double? _measured(PlaceMeasure measure, Geometry? shape) => switch (measure) {

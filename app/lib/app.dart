@@ -19,6 +19,7 @@ import 'core/domain/map/geojson.dart';
 import 'core/domain/map/geometry.dart' show GeometryKind;
 import 'core/domain/map/map_feature.dart' show MapFeatureType;
 import 'core/domain/map/map_symbol.dart';
+import 'core/domain/practice_unit.dart';
 import 'core/widgets/photo_list.dart';
 import 'features/home/home_screen.dart';
 import 'features/import/catalog_picker_screen.dart';
@@ -31,6 +32,7 @@ import 'features/log/entry_form_screen.dart';
 import 'features/log/entry_screen.dart';
 import 'features/log/pick_practice_screen.dart';
 import 'features/log/unplanned_activity_screen.dart';
+import 'features/map/choose_places_screen.dart';
 import 'features/map/draw_screen.dart';
 import 'features/map/feature_form_screen.dart';
 import 'features/map/map_icons_screen.dart';
@@ -240,6 +242,33 @@ GoRouter buildRouter({
             target: target,
             type: type,
             name: query['name'],
+          ),
+        );
+      },
+    ),
+    // The places a practice is for (S15-6): it gives back the ticked ids.
+    GoRoute(
+      path: AppRoutes.choosePlacesPath,
+      redirect: (_, state) => _guardProperty(state, propertyExists),
+      builder: (_, state) {
+        final query = state.uri.queryParameters;
+        final propertyId = query[propertyIdParam];
+        final practice = query['practice'];
+        if (propertyId == null || practice == null) {
+          return const NotFoundScreen();
+        }
+        return OpensForProperty(
+          propertyId: propertyId,
+          child: ChoosePlacesScreen(
+            propertyId: propertyId,
+            practice: practice,
+            catalogKey: query['catalogKey'],
+            unit: PracticeUnit.values.asNameMap()[query['unit']],
+            target: double.tryParse(query['target'] ?? ''),
+            chosen: {
+              for (final id in (query['chosen'] ?? '').split(','))
+                if (id.isNotEmpty) id,
+            },
           ),
         );
       },

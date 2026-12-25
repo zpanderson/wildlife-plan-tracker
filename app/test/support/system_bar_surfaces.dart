@@ -41,6 +41,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminder_rule.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_review.dart'
     show beforeYouBuildTitle;
@@ -69,6 +70,7 @@ import 'package:wildlife_plan_tracker/features/log/pick_practice_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/unplanned_activity_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/choose_places_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/draw_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
@@ -473,6 +475,20 @@ final barSurfaces = <BarSurface>[
         DrawingTarget.area,
         type: MapFeatureType.foodPlot,
         name: 'Food plot 1',
+      ),
+    ),
+  ),
+  // S15-6: the places a practice of the plan is for.
+  BarSurface(
+    'Places for a practice',
+    'route AppRoutes.choosePlacesPath',
+    shows: find.byType(ChoosePlacesScreen),
+    open: push(
+      (w) => AppRoutes.choosePlaces(
+        w.property.id,
+        practice: 'Warm-season food plots',
+        catalogKey: 'food_plots_warm_season',
+        unit: PracticeUnit.acres,
       ),
     ),
   ),
