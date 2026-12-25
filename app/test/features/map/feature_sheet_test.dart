@@ -31,6 +31,7 @@ import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 
 import '../../support/used_for_helpers.dart';
 import '../../support/feature_helpers.dart';
+import '../../support/places_helpers.dart' show placesRow, placesRowTexts;
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';
 
@@ -825,9 +826,11 @@ void main() {
     // entry's, is read from the clock in the zone the test runs in (D2),
     // where it was Nov 28, 2026, which is Nov 29 east of UTC+9. The clock
     // and the assertions are as they were.
+    // Changed on 2026-12-25 by S15-10 (QA): the feeder is chosen for the
+    // practice, so the form has its places row, not "Location on map".
     testWidgets('S03-10 AC7: a practice in the plan for today\'s year opens '
-        'its form, dated today, with "Location on map" set to the feature; '
-        'saving links the entry, which the sheet lists', (tester) async {
+        'its form, dated today, with the feature chosen; saving links the '
+        'entry, which the sheet lists', (tester) async {
       final (map, property, practices) = await ranch();
       final feeder = await map.feeder(
         property.id,
@@ -842,12 +845,8 @@ void main() {
       expect(appBarText('Log work'), findsOneWidget);
       expect(find.text('Fill feeders'), findsOneWidget);
       expect(find.text(localDateText(map.app.now)), findsOneWidget);
-      final field = find.byKey(const ValueKey('location-on-map'));
-      await tester.ensureVisible(field);
-      expect(
-        find.descendant(of: field, matching: find.text('Feeder 4')),
-        findsOneWidget,
-      );
+      await tester.ensureVisible(placesRow);
+      expect(placesRowTexts(tester), ['1 of 1 chosen', 'Feeder 4']);
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
 
