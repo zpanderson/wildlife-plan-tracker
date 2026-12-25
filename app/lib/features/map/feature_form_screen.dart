@@ -1002,7 +1002,11 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
                       decoration: _decoration(
                         UsedForTexts.title,
                       ).copyWith(suffixIcon: const Icon(Icons.chevron_right)),
-                      child: Text(usedFor ?? UsedForTexts.none),
+                      child: Text(
+                        usedFor ?? UsedForTexts.none,
+                        // As the fields around it (D04-3).
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                     ),
                   ),
                 ),
