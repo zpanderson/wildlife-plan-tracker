@@ -157,3 +157,15 @@ UsedForChoices usedForChoices({
 
 List<PlannedPracticeInfo> _thisYears(PropertyPlans plans, DateTime today) =>
     plans.forYear(today.year, today)?.practices ?? const [];
+
+/// The one line that says where a practice is done, wherever a practice is
+/// listed (S15-11; plan places design 4.3): its places on the map by name,
+/// as "North plot, Creek plot" or "North plot and 2 more", else the plan's
+/// own [planWords]. Null when neither says.
+String? practiceWhere(List<String> placeNames, String? planWords) =>
+    switch (placeNames) {
+      [] => planWords,
+      [final one] => one,
+      [final one, final two] => '$one, $two',
+      [final one, ...] => '$one and ${placeNames.length - 1} more',
+    };

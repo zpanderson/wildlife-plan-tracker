@@ -135,4 +135,14 @@ void main() {
     expect(choices.others, isEmpty);
     expect(choices.notInPlan, isEmpty);
   });
+
+  test("S15-11: where a practice is done: its places by name, else the plan's "
+      'words', () {
+    const plots = ['North plot', 'Creek plot', 'South plot'];
+    expect(practiceWhere(plots, 'North pasture'), 'North plot and 2 more');
+    expect(practiceWhere(plots.sublist(0, 2), null), 'North plot, Creek plot');
+    expect(practiceWhere(plots.sublist(0, 1), 'x'), 'North plot');
+    expect(practiceWhere([], 'North pasture'), 'North pasture');
+    expect(practiceWhere([], null), isNull);
+  });
 }

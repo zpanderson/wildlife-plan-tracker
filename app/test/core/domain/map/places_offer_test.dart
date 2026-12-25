@@ -69,7 +69,7 @@ List<String> _names(List<MapFeatureInfo> places) => [
 
 void main() {
   final live = [_pond, _north, _pasture, _creek];
-  final acre = storedAcres(squareArea(0.001));
+  final acre = (areaAcres(squareArea(0.001))! * 10).round() / 10;
 
   group('S15-6: the list', () {
     test("S15-6: the practice's types first, by name; the rest are other "
