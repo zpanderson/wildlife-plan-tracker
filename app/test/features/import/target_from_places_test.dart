@@ -73,7 +73,7 @@ Future<double?> _savedTarget(FeatureTestApp map, String id) async =>
     )..where((p) => p.id.equals(id))).getSingle()).targetAmount;
 
 void main() {
-  final acres = (areaAcres(rectangle)! * 10).round() / 10;
+  final acres = (areaAcres(rectangle)! * 100).round() / 100;
 
   testWidgets('S15-8: with no target the map offers its measure; a tap fills '
       'it in, and only Save writes it', (tester) async {

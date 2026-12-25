@@ -87,7 +87,7 @@ final class PlacesOffer {
         : planPlacesAmount(places, chosen, today);
     if (measured.amount case final amount?) {
       final others = chosen.where(
-        (p) => !places!.types.contains(p.type) || !_there(p, today),
+        (p) => !places!.types.contains(p.type) || !isThereOn(p, today),
       );
       final text = formatAmount(
         amount,
@@ -126,9 +126,6 @@ final class PlacesOffer {
     ?placeSizeOn((info: place, deleted: false), today),
     if (notThere) 'Not there today',
   ].join(' · ');
-
-  static bool _there(MapFeatureInfo place, DateTime day) =>
-      linkedFeatureThereOn(linkedFeatureHistory(place, deleted: false), day);
 
   static String _count(int n, String noun) =>
       '${formatNumber(n)} $noun${n == 1 ? '' : 's'}';

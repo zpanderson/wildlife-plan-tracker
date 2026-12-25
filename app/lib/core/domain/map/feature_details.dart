@@ -146,6 +146,10 @@ PlaceHistory linkedFeatureHistory(
 bool linkedFeatureThereOn(PlaceHistory history, DateTime date) =>
     history.isEmpty || history.onDate(date) != null;
 
+/// Whether the live [place] is on the map on [date] ([linkedFeatureThereOn]).
+bool isThereOn(MapFeatureInfo place, DateTime date) =>
+    linkedFeatureThereOn(linkedFeatureHistory(place, deleted: false), date);
+
 /// A feature an entry names, and whether it is deleted.
 typedef NamedFeature = ({MapFeatureInfo info, bool deleted});
 

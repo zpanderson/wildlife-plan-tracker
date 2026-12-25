@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placement.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/place_uses.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
@@ -83,7 +86,7 @@ void main() {
     ]);
     expect(labels({'pond', 'burn', 'new', 'cool'}), [
       'Cool-season food plots',
-      "$unsavedPlanPractice (not in this year's plan)",
+      unsavedPlanPractice,
       "Fish pond (not in this year's plan)",
       "Prescribed burning (not in this year's plan)",
     ]);
@@ -164,11 +167,33 @@ void main() {
         box('a', 'Box 10'),
         box('b', 'Box 2'),
         box('c', 'Box 3'),
-      ]),
+      ], today: today),
       {
         'nest': ['Box 2', 'Box 10'],
         'count': ['Box 2'],
       },
     );
+  });
+
+  test("S15-11: a place no longer there isn't named, so its practice says the "
+      "plan's words again (D15-2)", () {
+    final point = PointGeometry(GeoPoint(30, -98));
+    final box = MapFeatureInfo(
+      id: 'a',
+      type: MapFeatureType.nestBox,
+      name: 'Box 1',
+      geometry: point,
+      placements: [
+        Placement(id: 'in', shapeText: 'shape', geometry: point),
+        Placement(id: 'out', effectiveFrom: DateTime.utc(2026, 5)),
+      ],
+    );
+    final uses = PlaceUses([(featureId: 'a', practiceKey: 'nest')]);
+    Map<String, List<String>> on(DateTime day) =>
+        placeNamesByPractice(uses, [box], today: day);
+    expect(on(DateTime.utc(2026, 4, 30)), {
+      'nest': ['Box 1'],
+    });
+    expect(on(DateTime.utc(2026, 5)), isEmpty);
   });
 }

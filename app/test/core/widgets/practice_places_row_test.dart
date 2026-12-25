@@ -70,7 +70,7 @@ void main() {
       expect(find.text(placesOptionalText), findsOneWidget);
       expect(rowTexts(tester, _stepRow(ranch)), [
         'Places',
-        "Creek plot, North plot · 6.5 of the plan's 8 acres",
+        "Creek plot, North plot · 6.49 of the plan's 8 acres",
       ]);
       expect(rowTexts(tester, _stepRow(ranch, 1)), [
         'Places',
@@ -128,7 +128,7 @@ void main() {
       await ranch.choose(key, [north]);
       await _openStep(tester, ranch);
       await tapVisible(tester, _stepRow(ranch));
-      expect(find.text('Places for Warm-season food plots'), findsOneWidget);
+      expect(find.text('For Warm-season food plots'), findsOneWidget);
       expect(
         find.text('4.5 acres chosen. Your plan says 8 acres.'),
         findsOneWidget,

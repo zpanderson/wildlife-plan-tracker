@@ -109,22 +109,22 @@ void main() {
     expect(suggest(_boxes, PracticeUnit.each, boxes(12), target: 12), isNull);
   });
 
-  test('S15-8: acres are added up as each place reads, offered, and the '
+  test('S15-8: acres are added up and rounded once, offered, and the '
       'difference said; equal once rounded is no difference', () {
-    // As drawn, each a little under what its line reads: 2.0 and 4.5.
+    // As drawn, each a little under what its line reads.
     final north = _place('North plot', _acres(1.96));
     final creek = _place('Creek plot', _acres(4.46));
     expect(featureMeasure(north).text, '2.0 acres');
     expect(featureMeasure(creek).text, '4.5 acres');
     final chosen = [north, creek];
     final offer = suggest(_plots, PracticeUnit.acres, chosen)!;
-    expect(offer.amount, 6.5);
-    expect(offer.offer, 'Use the map: 6.5 acres');
+    expect(offer.amount, 6.42);
+    expect(offer.offer, 'Use the map: 6.42 acres');
     expect(
       suggest(_plots, PracticeUnit.acres, chosen, target: 8)!.advice,
-      'Your plan says 8 acres. The places you chose measure 6.5 acres.',
+      'Your plan says 8 acres. The places you chose measure 6.42 acres.',
     );
-    for (final same in [6.5, 6.49, 6.54]) {
+    for (final same in [6.4, 6.42, 6.44]) {
       expect(
         suggest(_plots, PracticeUnit.acres, chosen, target: same),
         isNull,
@@ -132,22 +132,22 @@ void main() {
       );
     }
     expect(
-      suggest(_plots, PracticeUnit.acres, chosen, target: 6.6)!.advice,
-      'Your plan says 6.6 acres. The places you chose measure 6.5 acres.',
+      suggest(_plots, PracticeUnit.acres, chosen, target: 6.5)!.advice,
+      'Your plan says 6.5 acres. The places you chose measure 6.42 acres.',
     );
   });
 
-  test('S15-8: places too small for a tenth of an acre add their exact '
-      'size, and never make nothing', () {
+  test('S15-8: places too small for a tenth of an acre count in hundredths, '
+      'and never make nothing', () {
     double? of(int count) => suggest(_plots, PracticeUnit.acres, [
       for (var i = 0; i < count; i++) _place('Plot $i', _acres(0.04)),
     ])!.amount;
-    expect(of(1), 0.1);
+    expect(of(1), 0.04);
     expect(of(10), 0.4);
   });
 
-  test('S15-8: miles are added as each line reads, and short ones, which '
-      'read in feet, exactly', () {
+  test('S15-8: miles are added up the same way, short lines, which read in '
+      'feet, too', () {
     MapFeatureInfo fence(String name, double miles) => _place(
       name,
       LineGeometry([GeoPoint(30, -98), GeoPoint(30 + _degrees(miles), -98)]),
@@ -157,13 +157,13 @@ void main() {
     expect(featureMeasure(chosen.first).text, '1.25 miles');
     expect(
       suggest(_fences, PracticeUnit.miles, chosen)!.offer,
-      'Use the map: 3.5 miles',
+      'Use the map: 3.49 miles',
     );
     expect(
       suggest(_fences, PracticeUnit.miles, chosen, target: 3)!.advice,
-      'Your plan says 3 miles. The places you chose measure 3.5 miles.',
+      'Your plan says 3 miles. The places you chose measure 3.49 miles.',
     );
-    expect(suggest(_fences, PracticeUnit.miles, chosen, target: 3.5), isNull);
+    expect(suggest(_fences, PracticeUnit.miles, chosen, target: 3.49), isNull);
     final short = [fence('Gap 1', 0.054), fence('Gap 2', 0.054)];
     expect(featureMeasure(short.first).text, endsWith('ft'));
     expect(suggest(_fences, PracticeUnit.miles, short)!.amount, 0.11);
@@ -236,8 +236,8 @@ void main() {
     );
   });
 
-  test('QA S15-8 (D15-1, as built): a target taken from "Use the map" can be '
-      'more than Log work gives for the same places, so it is never met', () {
+  test('S15-8: a target taken from "Use the map" is what Log work gives for '
+      'the same places, so that work meets it (D15-1)', () {
     final chosen = [
       _place('North plot', squareArea(0.00131)),
       _place('Creek plot', squareArea(0.00087)),
@@ -246,6 +246,7 @@ void main() {
     final logged = placesAmount(_plots, [
       for (final place in chosen) (info: place, deleted: false),
     ], _today).amount;
-    expect((offered, logged), (6.5, 6.49));
+    expect(offered, 6.49);
+    expect(logged, offered);
   });
 }

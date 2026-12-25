@@ -160,7 +160,7 @@ PlaceGroups placeGroups({
   final other = <MapFeatureInfo>[];
   final notThere = <MapFeatureInfo>[];
   for (final f in live) {
-    if (!linkedFeatureThereOn(linkedFeatureHistory(f, deleted: false), date)) {
+    if (!isThereOn(f, date)) {
       notThere.add(f);
     } else if (used.contains(f.id)) {
       forPractice.add(f);

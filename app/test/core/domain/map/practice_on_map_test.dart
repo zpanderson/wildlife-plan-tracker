@@ -72,7 +72,8 @@ PracticeOnMap _feeders(
 );
 
 void main() {
-  // 2.0 and 4.5 acres as their sizes show.
+  // 2.0 and 4.5 acres as their sizes show; 1.99 and 4.5 as work logs them,
+  // 6.49 together (D15-1).
   final creek = _place('Creek plot', MapFeatureType.foodPlot, size: 0.00087);
   final north = _place('North plot', MapFeatureType.foodPlot, size: 0.00131);
   final feeders = [
@@ -86,12 +87,12 @@ void main() {
       final live = [north, creek, ...feeders];
       expect(
         _practice(live, chosen: both, target: 8).text,
-        "Creek plot, North plot · 6.5 of the plan's 8 acres",
+        "Creek plot, North plot · 6.49 of the plan's 8 acres",
       );
       for (final target in [6.5, null]) {
         expect(
           _practice(live, chosen: both, target: target).text,
-          'Creek plot, North plot · 6.5 acres',
+          'Creek plot, North plot · 6.49 acres',
         );
       }
     });
@@ -156,7 +157,7 @@ void main() {
       expect(_practice([north, creek]).chosenText, 'None chosen');
       expect(_practice(const []).chosenText, 'None on the map yet');
       final chosen = _practice([north, creek], chosen: both, target: 8);
-      expect(chosen.chosenText, '2 chosen · 6.5 acres');
+      expect(chosen.chosenText, '2 chosen · 6.49 acres');
       expect(chosen.names, 'Creek plot, North plot');
       expect(
         _feeders(feeders, chosen: {'Feeder 1', 'Feeder 2'}).chosenText,
@@ -190,21 +191,27 @@ void main() {
     });
   });
 
-  test('QA S15-7 (D15-2, as built): a chosen place no longer there is still '
-      'named, beside an amount without it', () {
+  test('S15-7: a chosen place no longer there is neither named nor counted, '
+      'and "Use all" is offered again once none is left (D15-2)', () {
+    final gone = _place('North plot', MapFeatureType.foodPlot, gone: true);
+    final creek = _place('Creek plot', MapFeatureType.foodPlot, size: 0.00087);
     final row = _practice(
-      [
-        _place(
-          'North plot',
-          MapFeatureType.foodPlot,
-          size: 0.00131,
-          gone: true,
-        ),
-        _place('Creek plot', MapFeatureType.foodPlot, size: 0.00087),
-      ],
+      [gone, creek],
       target: 8,
       chosen: {'North plot', 'Creek plot'},
     );
-    expect(row.text, "Creek plot, North plot · 2 of the plan's 8 acres");
+    expect(row.text, "Creek plot · 1.99 of the plan's 8 acres");
+    expect(row.chosenText, '1 chosen · 1.99 acres');
+
+    final none = _practice([gone, creek], chosen: {'North plot'});
+    expect(none.names, isNull);
+    expect(none.useAllLabel, 'Use it');
+    expect(none.chosenIds, {'North plot'}, reason: 'it stays chosen');
+  });
+
+  test('S15-7: with more on the map than planned, the row says so', () {
+    final creek = _place('Creek plot', MapFeatureType.foodPlot, size: 0.00087);
+    final row = _practice([creek], target: 1.5, chosen: {'Creek plot'});
+    expect(row.text, "Creek plot · 1.99 acres, more than the plan's 1.5");
   });
 }

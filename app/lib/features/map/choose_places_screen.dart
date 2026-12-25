@@ -21,7 +21,8 @@ import '../../core/widgets/system_bar.dart';
 
 /// The texts of "Choose places" (S15-6).
 abstract final class ChoosePlacesTexts {
-  static String title(String practice) => 'Places for $practice';
+  static const title = 'Choose places';
+  static String practice(String words) => 'For $words';
 
   static const all = 'All';
   static const none = 'None';
@@ -152,7 +153,7 @@ class _ChoosePlacesScreenState extends ConsumerState<ChoosePlacesScreen> {
     return DiscardGuard(
       session: _session,
       child: Scaffold(
-        appBar: _appBar(context),
+        appBar: AppBar(title: const Text(ChoosePlacesTexts.title)),
         bottomNavigationBar: BottomActionBar(
           label: ChoosePlacesTexts.done,
           buttonKey: const ValueKey('places-done'),
@@ -179,26 +180,6 @@ class _ChoosePlacesScreenState extends ConsumerState<ChoosePlacesScreen> {
     );
   }
 
-  /// The practice's words over two lines, since most don't fit beside the
-  /// back arrow on one.
-  PreferredSizeWidget _appBar(BuildContext context) {
-    final style = Theme.of(context).screenTitleText;
-    final line = MediaQuery.textScalerOf(context)
-        .clamp(maxScaleFactor: _maxTitleScale)
-        .scale((style?.fontSize ?? 22) * (style?.height ?? 1.3));
-    return AppBar(
-      toolbarHeight: line * 2 + AppSpace.s,
-      title: Text(
-        ChoosePlacesTexts.title(widget.practice),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-    );
-  }
-
-  /// The most an app bar grows its title (Material's own limit).
-  static const _maxTitleScale = 1.34;
-
   Widget _list(PlacesOffer offer, List<MapFeatureInfo> live, DateTime today) {
     final places = offer.list(live, today);
     final otherOpen =
@@ -223,6 +204,15 @@ class _ChoosePlacesScreenState extends ConsumerState<ChoosePlacesScreen> {
     return ListView(
       padding: padAboveSystemBar(context, const EdgeInsets.only(bottom: 24)),
       children: [
+        // Here and not in the title, which would cut a long one off (D15-4).
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Text(
+            ChoosePlacesTexts.practice(widget.practice),
+            key: const ValueKey('places-practice'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
         if (live.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),

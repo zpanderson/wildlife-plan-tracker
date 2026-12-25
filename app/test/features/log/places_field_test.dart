@@ -984,9 +984,8 @@ void main() {
       expect(placesRowTexts(tester), ['1 of 1 chosen', 'Box 1']);
     });
 
-    testWidgets('QA S15-10 (D15-3, as built): "Use these" ticks a place in '
-        'the closed "Other food plots", and nothing in view changes to say '
-        'so', (tester) async {
+    testWidgets('S15-10: "Use these" opens "Other food plots" when it ticks a '
+        'place in it (D15-3)', (tester) async {
       final practice = await ranch(tester, _plots);
       final [_, _, east] = await plots(practice);
       final last = await map.app.logWork(
@@ -1000,11 +999,11 @@ void main() {
       await openPlaces(tester);
       await tester.tap(key('places-last-time-use'));
       await tester.pumpAndSettle();
-      expect(placeTile(east).hitTestable(), findsNothing);
+      expect(placeTile(east).hitTestable(), findsOneWidget);
       expect([
         for (final box in tester.widgetList<Checkbox>(find.byType(Checkbox)))
-          box.value,
-      ], everyElement(isFalse));
+          if (box.value ?? false) box,
+      ], hasLength(1));
       await donePlaces(tester);
       expect(placesRowTexts(tester), ['1 of 3 chosen', 'East plot']);
     });

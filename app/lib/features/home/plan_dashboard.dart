@@ -7,7 +7,7 @@ import '../../core/app/app_theme.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/data/providers.dart';
-import '../../core/data/watch_providers.dart' show practicePlaceNamesProvider;
+import '../../core/app/practice_place_names.dart';
 import '../../core/domain/coverage.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_rules.dart';

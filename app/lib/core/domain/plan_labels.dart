@@ -105,7 +105,7 @@ const discardEditTitle = 'Discard your plan changes?';
 String discardEditMessage(int attachedCount) {
   const base =
       'The saved plan stays as it is. Property details you changed, such as '
-      'county and acres, are kept. Places you chose are kept for the saved '
+      'county and acres, are kept. Changes to places are kept for the saved '
       "plan's practices, and places you drew and the boundary stay on the "
       'map.';
   return switch (attachedCount) {

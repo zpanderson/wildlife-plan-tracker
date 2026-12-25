@@ -69,7 +69,7 @@ List<String> _names(List<MapFeatureInfo> places) => [
 
 void main() {
   final live = [_pond, _north, _pasture, _creek];
-  final acre = (areaAcres(squareArea(0.001))! * 10).round() / 10;
+  final acre = storedAcres(squareArea(0.001));
 
   group('S15-6: the list', () {
     test("S15-6: the practice's types first, by name; the rest are other "
@@ -191,7 +191,7 @@ void main() {
         unit: PracticeUnit.acres,
         target: target,
       );
-      final shown = acresLabel(areaAcres(squareArea(0.001)));
+      final shown = '$acre acres';
       expect(
         offer(8).chosenText([_north], _today),
         '$shown chosen. Your plan says 8 acres.',

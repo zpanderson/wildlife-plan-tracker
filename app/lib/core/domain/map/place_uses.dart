@@ -5,6 +5,7 @@ library;
 
 import '../dashboard.dart';
 import '../plan_rules.dart';
+import 'feature_details.dart' show isThereOn;
 import 'map_feature.dart' show MapFeatureInfo;
 import 'picked_places.dart' show comparePlaceNames;
 
@@ -57,8 +58,9 @@ final class PlaceUse {
 
   /// "Warm-season food plots", or "Prescribed burning (not in this year's
   /// plan)": a mark, never a block (O18).
-  String get label =>
-      inPlan ? description : "$description (not in this year's plan)";
+  String get label => inPlan || description == unsavedPlanPractice
+      ? description
+      : "$description (not in this year's plan)";
 
   @override
   String toString() => 'PlaceUse($practiceKey, "$label")';
@@ -161,14 +163,17 @@ List<PlannedPracticeInfo> _thisYears(PropertyPlans plans, DateTime today) =>
     plans.forYear(today.year, today)?.practices ?? const [];
 
 /// The names of each practice's places, by practice key, numbers in order:
-/// [practiceWhere]'s. [live] are the property's places.
+/// [practiceWhere]'s. [live] are the property's places; one no longer there
+/// [today] isn't where the work is done now (D15-2).
 Map<String, List<String>> placeNamesByPractice(
   PlaceUses uses,
-  Iterable<MapFeatureInfo> live,
-) {
+  Iterable<MapFeatureInfo> live, {
+  required DateTime today,
+}) {
   final names = <String, List<String>>{};
   for (final place in [
-    ...live,
+    for (final place in live)
+      if (isThereOn(place, today)) place,
   ]..sort((a, b) => comparePlaceNames(a.name, b.name))) {
     for (final key in uses.practicesOf(place.id)) {
       (names[key] ??= []).add(place.name);

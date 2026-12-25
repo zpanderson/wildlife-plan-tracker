@@ -102,16 +102,16 @@ void main() {
     await donePlaces(tester);
     expect(rowTexts(tester, _row), [
       'Places on the map',
-      '2 chosen · 6.5 acres',
+      '2 chosen · 6.49 acres',
       'Creek plot, North plot',
     ]);
     expect(await ranch.placesOf(key), {north});
     await tapVisible(tester, _useMap);
-    expect(_text(tester, _field('Target amount')), '6.5');
+    expect(_text(tester, _field('Target amount')), '6.49');
     await _save(tester);
     expect(_editor, findsNothing);
     expect(await ranch.placesOf(key), {north, creek});
-    expect((await _practices(ranch)).single.targetAmount, 6.5);
+    expect((await _practices(ranch)).single.targetAmount, 6.49);
   });
 
   testWidgets('S15-7: Back with other places ticked asks, and drops them; '

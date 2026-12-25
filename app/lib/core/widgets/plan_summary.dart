@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../catalog/catalog_provider.dart';
 import '../data/database.dart';
 import '../data/mappers.dart';
-import '../data/watch_providers.dart';
+import '../app/practice_place_names.dart';
 import '../domain/formatting.dart';
 import '../domain/map/place_uses.dart';
 import '../domain/practice_input.dart';

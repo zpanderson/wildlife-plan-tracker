@@ -27,22 +27,26 @@ List<MapFeatureInfo> placesWithIds(
 final class PracticeOnMap {
   /// [places] is what it picks (`placesFor(entry, unit)`), and [ownTypes]
   /// whether its catalog entry says so. [chosenIds] are its places, saved or
-  /// not, and [live] the property's.
+  /// not, and [live] the property's. One no longer there [today] isn't where
+  /// the work is done now, so nothing here names or counts it (D15-2).
   PracticeOnMap({
     required this.places,
     required bool ownTypes,
     required this.unit,
     required this.target,
     required this.countWord,
-    required Set<String> chosenIds,
+    required this.chosenIds,
     required Iterable<MapFeatureInfo> live,
     required this.today,
-  }) : chosen = placesWithIds(chosenIds, live),
+  }) : chosen = [
+         for (final place in placesWithIds(chosenIds, live))
+           if (isThereOn(place, today)) place,
+       ],
        onMap = live.isNotEmpty,
        _firstType = switch (places) {
          final places? when ownTypes && !_catchAll(places.types.first) => [
            for (final place in live)
-             if (place.type == places.types.first && _there(place, today))
+             if (place.type == places.types.first && isThereOn(place, today))
                place,
          ],
          _ => const [],
@@ -54,6 +58,10 @@ final class PracticeOnMap {
   final CountWord? countWord;
   final DateTime today;
 
+  /// Every place chosen, those no longer there too.
+  final Set<String> chosenIds;
+
+  /// Those of them there [today], by name.
   final List<MapFeatureInfo> chosen;
 
   /// Whether the property has any place.
@@ -108,7 +116,8 @@ final class PracticeOnMap {
     ].join(' · ');
   }
 
-  /// "6.5 acres", or "6.5 of the plan's 8 acres" where the two differ.
+  /// "6.5 acres"; where the two differ, "6.5 of the plan's 8 acres", or
+  /// "6.5 acres, more than the plan's 4.5".
   String? get _measured {
     final amount = _amount;
     if (amount == null) return null;
@@ -120,8 +129,9 @@ final class PracticeOnMap {
       target: target,
       countWord: countWord,
     );
-    return says?.plan == null
-        ? _text(amount)
+    if (says?.plan == null) return _text(amount);
+    return amount > target!
+        ? "${_text(amount)}, more than the plan's ${formatNumber(target!)}"
         : "${formatNumber(amount)} of the plan's ${_text(target!)}";
   }
 
@@ -133,9 +143,6 @@ final class PracticeOnMap {
 
   static bool _catchAll(MapFeatureType type) =>
       type == MapFeatureType.otherOf(type.kind);
-
-  static bool _there(MapFeatureInfo place, DateTime day) =>
-      linkedFeatureThereOn(linkedFeatureHistory(place, deleted: false), day);
 }
 
 String _plain(String text) => collapseSpaces(text).toLowerCase();

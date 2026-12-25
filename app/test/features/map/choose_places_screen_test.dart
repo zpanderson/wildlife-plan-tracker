@@ -11,7 +11,6 @@ import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/app/form_guards.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/domain/form_changes.dart';
-import 'package:wildlife_plan_tracker/core/domain/formatting.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
@@ -124,7 +123,7 @@ void main() {
       final pasture = await ranch.area('East pasture', MapFeatureType.pasture);
       await ranch.open(tester);
 
-      expect(find.text('Places for Warm-season food plots'), findsOneWidget);
+      expect(find.text('For Warm-season food plots'), findsOneWidget);
       final size = acresLabel(areaAcres(squareArea(0.002)));
       expect(
         find.descendant(
@@ -163,10 +162,7 @@ void main() {
       expect(_line(tester), 'None chosen.');
       await tapVisible(tester, _all);
       expect(_ticked(tester, pasture), isFalse);
-      // Each plot as its row shows it, then added.
-      final acres = formatNumber(
-        (areaAcres(squareArea(0.002))! * 10).round() * 2 / 10,
-      );
+      final acres = (areaAcres(squareArea(0.002))! * 200).round() / 100;
       expect(_line(tester), '$acres acres chosen.');
       await donePlaces(tester);
       expect(_screen, findsNothing);

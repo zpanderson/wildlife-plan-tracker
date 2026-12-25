@@ -130,8 +130,9 @@ class _PracticePlacesRowState extends ConsumerState<PracticePlacesRow> {
         ),
       ),
       useAll: words == null ? onMap.useAllLabel : null,
-      onUseAll: () =>
-          _set(() async => {for (final place in onMap.useAll) place.id}),
+      onUseAll: () => _set(
+        () async => {...chosen, for (final place in onMap.useAll) place.id},
+      ),
     );
   }
 }

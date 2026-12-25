@@ -122,12 +122,23 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
   /// tapped: then each is while one of its places was ticked as the list
   /// opened.
   bool? _restOpen;
+
+  /// The places whose fold is open until it is tapped.
+  late Set<String> _opensWith = widget.chosen;
   bool? _otherOpen;
 
   void _tick(Iterable<String> ids, {required bool on}) =>
       setState(() => on ? _chosen.addAll(ids) : _chosen.removeAll(ids));
 
   /// A place added from here is on the map, and ticked (S12-3).
+  /// The last entry's places, ticked in view: a fold with one of them opens
+  /// (D15-3).
+  void _useThese(Iterable<String> ids) {
+    _opensWith = {..._opensWith, ...ids};
+    _restOpen = _otherOpen = null;
+    _tick(ids, on: true);
+  }
+
   void _placeAdded(MapFeatureInfo place) {
     widget.pick.onAdded?.call(place);
     setState(() {
@@ -208,7 +219,7 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
     final offered = sorted(hasOwn ? groups.forPractice : groups.offered);
     final rest = hasOwn ? sorted(groups.offered) : const <MapFeatureInfo>[];
     bool opensWith(List<MapFeatureInfo> places) =>
-        places.any((place) => widget.chosen.contains(place.id));
+        places.any((place) => _opensWith.contains(place.id));
     final restOpen = _restOpen ?? opensWith(rest);
     final otherOpen = _otherOpen ?? opensWith(groups.other);
 
@@ -390,7 +401,7 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
           _button(
             DetailQuestionTexts.useThese,
             const ValueKey('places-last-time-use'),
-            () => _tick(last.featureIds, on: true),
+            () => _useThese(last.featureIds),
           ),
         ],
       ),

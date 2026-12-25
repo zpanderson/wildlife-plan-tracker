@@ -100,7 +100,8 @@ Places   None on the map yet                                     ›
 **Choose places (new; from the step, the editor and the Plan screen):**
 
 ```
-←  Places for Warm-season food plots        [ All ] [ None ]
+←  Choose places
+For Warm-season food plots                  [ All ] [ None ]
 ☑ North plot     Food plot · 4.5 acres
 ☑ Creek plot     Food plot · 2.0 acres
 ☐ South plot     Food plot · 1.5 acres
@@ -191,6 +192,12 @@ ticks exactly and each version would keep its own list, but a map change
 would become a plan change (F2), the Map tab's form would have to write to
 the saved version and to any open draft, and four places would need copy
 code. Choose it only if Q307 is answered the other way.
+
+**As built (QA round 1, D15-1 to D15-4).** What the places measure is always
+`placesAmount`, the amount work at them logs, so "Use the map" is met by that
+work: plots that read 4.5 and 2.0 acres may be 6.49 together. A place no longer
+there today isn't named or counted for a practice, and stays chosen. The
+practice's name is in Choose places' list, where it is never cut off.
 
 **As built (S15-4).** v9 also rebuilds `map_features` without its CHECK "a
 practice needs an activity": the retired column keeps its value, so an upgraded

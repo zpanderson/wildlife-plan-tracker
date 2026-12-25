@@ -3,13 +3,10 @@
 /// wins: nothing here changes a number or blocks a save (NFR-15). Pure.
 library;
 
-import 'dart:math' as math;
-
 import '../count_word.dart';
 import '../formatting.dart';
 import '../practice_unit.dart';
 import 'feature_details.dart';
-import 'geometry.dart';
 import 'map_feature.dart';
 import 'picked_places.dart';
 import 'practice_places.dart';
@@ -38,55 +35,20 @@ final class TargetSuggestion {
   String toString() => 'TargetSuggestion($amount; $offer; $advice)';
 }
 
-/// What a practice's [chosen] places measure together, as the plan's words
-/// say it (S15-8): each as its own size reads, acres to a tenth and miles to
-/// a hundredth, then added, so 2.0 and 4.5 acres are 6.5 and never 6.49. A
-/// place too small for that ("<0.1 acres", "850 ft") adds its exact size,
-/// and a total is never less than the smallest one shown. A count is whole.
-///
-/// Only places of the types [places] offers count, and only those on the map
-/// [today]. No amount when none does, or when one can't be measured
-/// ([PlacesAmount.unmeasured]). Log work's own amounts are [placesAmount]'s.
+/// What a practice's [chosen] places measure together: [placesAmount], the
+/// amount work at all of them logs, in one entry or several. So a target
+/// taken from the map is met by that work (D15-1), though 6.49 acres may be
+/// plots that read 4.5 and 2.0. Only places of the types [places]
+/// offers count, and only those on the map [today]. No amount when none
+/// does, or when one can't be measured ([PlacesAmount.unmeasured]).
 PlacesAmount planPlacesAmount(
   PracticePlaces places,
   Iterable<MapFeatureInfo> chosen,
   DateTime today,
-) {
-  final measure = places.measure;
-  if (measure == null) return const PlacesAmount();
-  final scale = _scale(measure);
-  // The smallest size a place shows in the plan's unit.
-  final shownFrom = switch (measure) {
-    PlaceMeasure.count => 0,
-    PlaceMeasure.acres => 0.05,
-    PlaceMeasure.miles => 999.5 / (feetPerMeter * metersPerMile),
-  };
-  var steps = 0.0;
-  final unmeasured = <String>[];
-  for (final info in chosen) {
-    final place = (info: info, deleted: false);
-    if (!places.types.contains(info.type) ||
-        !linkedFeatureThereOn(
-          linkedFeatureHistory(info, deleted: false),
-          today,
-        )) {
-      continue;
-    }
-    final size = placeMeasureOn(measure, place, today);
-    if (size == null) {
-      unmeasured.add(info.name);
-    } else {
-      final exact = size * scale;
-      steps += size < shownFrom ? exact : exact.round();
-    }
-  }
-  return PlacesAmount(
-    amount: unmeasured.isEmpty && steps > 0
-        ? math.max(steps.round(), 1) / scale
-        : null,
-    unmeasured: unmeasured,
-  );
-}
+) => placesAmount(places, [
+  for (final info in chosen)
+    if (isThereOn(info, today)) (info: info, deleted: false),
+], today);
 
 /// How many steps a whole acre, mile or thing has in the size shown.
 int _scale(PlaceMeasure measure) => switch (measure) {
