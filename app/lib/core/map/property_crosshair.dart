@@ -35,6 +35,32 @@ final _featuresProvider = StreamProvider.autoDispose
       retry: noRetry,
     );
 
+/// Where the map of [property] starts, as the Map tab does (`mapStart`,
+/// S04-4 AC2): its [boundary], or its [features], or its own point, or
+/// Texas.
+CameraMove propertyStartMove(
+  Property property,
+  AreaGeometry? boundary,
+  List<MapFeatureInfo> features,
+) {
+  final reading = propertyMapPoint(
+    boundary: property.boundary,
+    mapPoint: property.mapPoint,
+    addressPoint: property.addressPoint,
+  );
+  return startMove(
+    mapStart(
+      boundary: boundary,
+      features: features,
+      visible: features,
+      mapPoint: switch (reading.source) {
+        MapPointSource.address || MapPointSource.placed => reading.point,
+        _ => null,
+      },
+    ),
+  );
+}
+
 /// The height of the bar's buttons, as the Map tab's crosshair bar.
 const _buttonHeight = 56.0;
 
@@ -103,24 +129,7 @@ class _PropertyCrosshairState extends ConsumerState<PropertyCrosshair> {
       _controller.move(CenterOn(placed, pointZoom));
       return;
     }
-    final reading = propertyMapPoint(
-      boundary: property.boundary,
-      mapPoint: property.mapPoint,
-      addressPoint: property.addressPoint,
-    );
-    _controller.move(
-      startMove(
-        mapStart(
-          boundary: boundary,
-          features: features,
-          visible: features,
-          mapPoint: switch (reading.source) {
-            MapPointSource.address || MapPointSource.placed => reading.point,
-            _ => null,
-          },
-        ),
-      ),
-    );
+    _controller.move(propertyStartMove(property, boundary, features));
   }
 
   void _act() {
@@ -232,7 +241,7 @@ class _Body extends StatelessWidget {
                     Positioned(
                       right: 16,
                       bottom: credit + 8,
-                      child: _ZoomButtons(controller: controller),
+                      child: MapZoomButtons(controller: controller),
                     ),
                   ],
                 );
@@ -259,8 +268,8 @@ class _Body extends StatelessWidget {
 }
 
 /// "+" and "−", 48 dp each, for one-handed zoom (S03-8 AC14).
-class _ZoomButtons extends StatelessWidget {
-  const _ZoomButtons({required this.controller});
+class MapZoomButtons extends StatelessWidget {
+  const MapZoomButtons({super.key, required this.controller});
 
   final MapSurfaceController controller;
 

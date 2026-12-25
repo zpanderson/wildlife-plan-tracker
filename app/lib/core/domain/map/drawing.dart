@@ -10,6 +10,7 @@ library;
 
 import 'geo_point.dart';
 import 'geometry.dart';
+import 'map_feature.dart' show MapFeatureType;
 
 /// What is being drawn.
 enum DrawingTarget {
@@ -28,6 +29,15 @@ enum DrawingTarget {
 
   /// Whether it is closed into a ring.
   bool get closed => this != line;
+}
+
+/// What drawing [target] is called, for a place of [type] when it is known:
+/// "Draw a food plot", "Draw an area", "Draw boundary" (S15-1).
+String drawTitle(DrawingTarget target, [MapFeatureType? type]) {
+  if (target == DrawingTarget.boundary) return 'Draw boundary';
+  final name = (type ?? MapFeatureType.otherOf(target.kind)).defaultName;
+  final one = '${name[0].toLowerCase()}${name.substring(1)}';
+  return 'Draw ${'aeiou'.contains(one[0]) ? 'an' : 'a'} $one';
 }
 
 /// How an area's points are made (S03-11 AC5, Q50): each tap a vertex, two

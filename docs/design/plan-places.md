@@ -72,7 +72,7 @@ with the type and name filled in; Save returns with the place ticked:**
 │ the map, the boundary dashed, other places,  │
 │ a cross at the center                        │
 └──────────────────────────────────────────────┘
-No signal. Walk it with "Add my position", or draw it later.
+No signal. Walk it with "Add my position", or draw it later.   (until a point is drawn)
 Tap the map to add points.                  1.8 acres
 [ Points ] [ Rectangle ] [ Circle ]
 [ Undo ] [ Add my position ] [ Add point ]

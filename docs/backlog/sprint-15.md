@@ -12,7 +12,7 @@ The handoff is at most 8 lines. Every new dialog, sheet and route goes in
 
 | Story | Size | Reads | Who | After | Status |
 | --- | --- | --- | --- | --- | --- |
-| S15-1 Draw outside the Map tab | L | §2 "Drawing", 4.4, F3 | Dev 9 | none | In progress |
+| S15-1 Draw outside the Map tab | L | §2 "Drawing", 4.4, F3 | Dev 9 | none | Ready for QA |
 | S15-2 Log work draws an area or a line | S | §4.5 | Dev 9 | S15-1 | To do |
 | S15-3 The boundary in the Property step | M | §2, 4.2, F6 | Dev 9 | S15-1 | To do |
 | S15-4 `feature_practices` (schema v9) | L | §4.1, F1, F2 | Dev 10 | none | In progress |
@@ -37,8 +37,8 @@ Dev 10's.
 
 The mock-ups in §2 are the texts. Where one doesn't say:
 
-- With no signal and no saved imagery, the drawing screen still draws, with the
-  line in §2 in view and nothing waiting for the map.
+- With no signal and no saved imagery, the drawing screen still draws, with
+  nothing waiting for the map. The line in §2 shows until the first point.
 - "Places" is the word on every screen; "features" and "links" on none.
 - A place chosen for a practice and then deleted on the Map tab is simply gone
   from the list; nothing asks about it.
@@ -48,3 +48,12 @@ The mock-ups in §2 are the texts. Where one doesn't say:
 None.
 
 ## Handoffs
+
+**S15-1 (Dev 9).** `AppRoutes.drawOnMap(propertyId, target, type:, name:)` opens
+`features/map/draw_screen.dart`; its state is `drawing/drawing_controller.dart`. An
+area or a line gives back `NewFeatureSaved`, the boundary `BoundarySaved(acres)`.
+Shared files touched: `DrawingBar` takes a `note`; `property_crosshair.dart` shares its
+start and zoom buttons. `map_screen.dart`, `core/data/` and the form are unchanged.
+Verify: `draw_screen_test.dart`, `drawing_controller_test.dart`. Assumed: a property that
+has a boundary is sent to the Map tab. A name without a type isn't filled in (the form's
+own rule). Not done: P1's check on the owner's phone, with airplane mode on.

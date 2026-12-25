@@ -1,5 +1,7 @@
 import '../domain/activity.dart';
 import '../domain/agenda.dart';
+import '../domain/map/drawing.dart' show DrawingTarget;
+import '../domain/map/map_feature.dart' show MapFeatureType;
 import '../domain/map/map_symbol.dart';
 import '../domain/map/placements.dart' show workDateText;
 import 'import_steps.dart';
@@ -106,6 +108,29 @@ abstract final class AppRoutes {
 
   /// The path of [placeNewPoint].
   static const placeNewPointPath = '/map-features/place';
+
+  /// Drawing an area, a line or the boundary of [propertyId] outside the
+  /// Map tab (S15-1; D106). A place opens [newMapFeature] at Finish, with
+  /// [type] and [name] filled in, and gives back what that form does; [type]
+  /// must be of [target]'s kind. The boundary is saved here and gives back a
+  /// `BoundarySaved`.
+  static String drawOnMap(
+    String propertyId,
+    DrawingTarget target, {
+    MapFeatureType? type,
+    String? name,
+  }) => Uri(
+    path: drawOnMapPath,
+    queryParameters: {
+      'propertyId': propertyId,
+      'draw': target.name,
+      'type': ?type?.name,
+      'name': ?name,
+    },
+  ).toString();
+
+  /// The path of [drawOnMap].
+  static const drawOnMapPath = '/map-features/draw';
 
   /// The path of [newMapFeature].
   static const newMapFeaturePath = '/map-features/new';

@@ -53,9 +53,14 @@ class DrawingBar extends StatelessWidget {
     required this.onTool,
     this.accuracyMeters,
     this.locating = false,
+    this.note,
   });
 
   final Drawing drawing;
+
+  /// A line over the prompt, such as the one for no signal (S15-1). It
+  /// gives its room to the bar's error.
+  final String? note;
 
   /// The accuracy of the last point added from a GPS fix, in meters.
   final double? accuracyMeters;
@@ -80,6 +85,7 @@ class DrawingBar extends StatelessWidget {
     };
     return _Bar(
       key: const ValueKey('drawing-bar'),
+      note: drawing.error == null ? note : null,
       prompt: drawing.prompt,
       measure: measure,
       // None for an accuracy too large to show (S04-37 AC4).
@@ -199,6 +205,7 @@ class _Bar extends StatelessWidget {
     required this.onCancel,
     required this.done,
     required this.onDone,
+    this.note,
     this.measure,
     this.accuracy,
     this.warning,
@@ -206,6 +213,7 @@ class _Bar extends StatelessWidget {
     this.tools,
   });
 
+  final String? note;
   final String prompt;
   final String? measure;
   final String? accuracy;
@@ -225,6 +233,7 @@ class _Bar extends StatelessWidget {
     final secondary = theme.textTheme.bodyMedium?.copyWith(
       color: scheme.onSurfaceVariant,
     );
+    final note = this.note;
     final measure = this.measure;
     final accuracy = this.accuracy;
     final warning = this.warning;
@@ -250,6 +259,15 @@ class _Bar extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (note != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              note,
+                              key: const ValueKey('drawing-note'),
+                              style: secondary,
+                            ),
+                          ),
                         Text(
                           prompt,
                           key: const ValueKey('drawing-prompt'),
