@@ -508,4 +508,208 @@ void main() {
       expect(off.mapAmount, 1.5);
     });
   });
+
+  group('QA S16-1 (round 1)', () {
+    final north = _plot('North', 1.2);
+    final creek = _plot('Creek', 0.79);
+    final east = _plot('East', 1);
+
+    PropertyPlaces places(Map<String, List<NamedFeature>> chosen) => (
+      uses: PlaceUses.stored([
+        for (final MapEntry(:key, :value) in chosen.entries)
+          for (final place in value)
+            (
+              featureId: place.info.id,
+              practiceKey: key,
+              sinceYear: 2026,
+              deleted: place.deleted,
+            ),
+      ]),
+      live: [
+        for (final place in {...chosen.values.expand((places) => places)})
+          place.info,
+      ],
+    );
+
+    /// Each practice's line for the year, and the size of its food plots on
+    /// the form.
+    (Map<String, String>, double) read(
+      PropertyPlans plans,
+      List<_Work> work,
+      Map<String, List<NamedFeature>> chosen,
+    ) {
+      final entries = [for (final (entry, _) in work) entry];
+      final picked = pickedPlacesOf(
+        entries: entries,
+        places: {for (final (entry, places) in work) entry.id: places},
+        plans: plans,
+        picksOf: (_, _) => _plots,
+        chosen: places(chosen),
+        today: _today,
+      );
+      final counted = countedOnce(entries, picked, year: 2026).entries;
+      final practices = [
+        ...plans.forYear(2026, _today)!.practices,
+        for (final retired in plans.retiredIn(2026, _today)) retired.practice,
+      ];
+      return (
+        {
+          for (final practice in practices)
+            practice.practiceKey: switch (evaluatePractice(
+              practice: practice,
+              year: 2026,
+              entries: counted,
+            )) {
+              final p => '${p.status.label}: ${p.progressLabel}',
+            },
+        },
+        distinctPlacesAmount(
+          entries,
+          picked,
+          year: 2026,
+          unit: PracticeUnit.acres,
+        ),
+      );
+    }
+
+    test('QA S16-1: two practices share plots under targets of their own: '
+        "each counts its own plan's, and the form's size counts a shared "
+        'plot once', () {
+      final chosen = {
+        'warm': [north, creek],
+        'cool': [north, creek, east],
+      };
+      final warm = (_entry('a', _may, 2, practice: 'warm'), [north, creek]);
+      final cool = (
+        _entry('b', _aug, 3, practice: 'cool'),
+        [north, creek, east],
+      );
+      final (lines, size) = read(_plans({'warm': 2, 'cool': 3}), [
+        warm,
+        cool,
+      ], chosen);
+      expect(lines, {
+        'warm': 'Done: 2 of 2 acres',
+        'cool': 'Done: 3 of 3 acres',
+      });
+      expect(size, 3);
+
+      // Far from the plan in one, near it in the other.
+      final (apart, apartSize) = read(_plans({'warm': 2, 'cool': 8}), [
+        warm,
+        cool,
+      ], chosen);
+      expect(apart['warm'], 'Done: 2 of 2 acres');
+      expect(apart['cool'], endsWith(': 2.99 of 8 acres'));
+      expect(apartSize, closeTo(2.99, 0.011));
+
+      // Overlapping, neither within the other: 2.99 acres of ground.
+      final (_, overlap) = read(
+        _plans({'warm': 2, 'cool': 1.8}),
+        [
+          warm,
+          (_entry('b', _aug, 1.79, practice: 'cool'), [creek, east]),
+        ],
+        {
+          'warm': [north, creek],
+          'cool': [creek, east],
+        },
+      );
+      expect(overlap, closeTo(2.99, 0.011));
+    });
+
+    test('QA S16-1: a target changed, or a practice dropped, by a new plan '
+        'version in the middle of the year', () {
+      PropertyPlans versions(double? second) => PropertyPlans(
+        versions: [
+          PlanVersionInfo(
+            id: 'v1',
+            versionNumber: 1,
+            status: PlanVersionStatus.superseded,
+            effectiveFrom: DateTime.utc(2026),
+            effectiveTo: DateTime.utc(2026, 6, 30),
+            startYear: 2026,
+          ),
+          PlanVersionInfo(
+            id: 'v2',
+            versionNumber: 2,
+            status: PlanVersionStatus.active,
+            effectiveFrom: DateTime.utc(2026, 7),
+            startYear: 2026,
+          ),
+        ],
+        practicesByVersion: {
+          for (final (id, target) in [('v1', 2.0), ('v2', second)])
+            id: [
+              if (target != null)
+                PlannedPracticeInfo(
+                  practiceKey: 'plots',
+                  activity: Activity.supplementalFood,
+                  description: 'plots',
+                  unit: PracticeUnit.acres,
+                  targetAmount: target,
+                  catalogKey: 'plots',
+                ),
+            ],
+        },
+      );
+      final work = [
+        (_entry('a', _may, 2), [north, creek]),
+      ];
+      final chosen = {
+        'plots': [north, creek],
+      };
+      expect(read(versions(2.1), work, chosen).$1, {
+        'plots': 'Done: 2.1 of 2.1 acres',
+      });
+      expect(
+        read(versions(5), work, chosen).$1['plots'],
+        endsWith(': 1.99 of 5 acres'),
+      );
+      expect(
+        read(versions(null), work, chosen).$1['plots'],
+        contains('2 of 2'),
+      );
+    });
+
+    test('QA S16-1: a plot that grew between two days of work counts as it '
+        'is now, near the plan or past it', () {
+      NamedFeature grown(double acres) {
+        final shapes = [_acres(1.2), _acres(acres)];
+        return (
+          info: MapFeatureInfo(
+            id: 'North',
+            type: MapFeatureType.foodPlot,
+            name: 'North',
+            geometry: shapes.last,
+            placements: [
+              for (final (i, from) in [DateTime.utc(2025), _may].indexed)
+                Placement(
+                  id: 'North-$i',
+                  effectiveFrom: from,
+                  shapeText: 'shape $i',
+                  geometry: shapes[i],
+                ),
+            ],
+          ),
+          deleted: false,
+        );
+      }
+
+      for (final (acres, total) in [(1.3, 2.0), (2.2, 2.99)]) {
+        final plot = grown(acres);
+        final year = _Year(
+          [
+            (_entry('a', _jan, 2), [plot, creek]),
+            (_entry('b', _aug, acres), [plot]),
+          ],
+          target: 2,
+          chosen: [plot, creek],
+        );
+        expect(year.adds.first, 2);
+        expect(year.total, total, reason: 'grown to $acres');
+        expect(year.done, isTrue);
+      }
+    });
+  });
 }

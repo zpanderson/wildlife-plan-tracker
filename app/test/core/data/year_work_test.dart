@@ -649,4 +649,42 @@ void main() {
     await pumpEventQueue(times: 200);
     await reads('In progress: 1.99 of 2 acres', size: '1.99');
   });
+
+  group('QA S16-1 (round 1)', () {
+    test('QA S16-1: other plots chosen for a practice next year leave this '
+        "year's work done", () async {
+      final ranch = _Ranch();
+      await ranch.seed(coolSeason: 2);
+      final [creek, north, east] = [
+        for (final (name, size) in [
+          ('Creek', 0.0006),
+          ('North', 0.000632),
+          ('East', 0.000632),
+        ])
+          await ranch.place(name, MapFeatureType.foodPlot, squareArea(size)),
+      ];
+      const cool = 'Cool-season plots';
+      final key = ranch.practices[cool]!.practiceKey;
+      await ranch.map.uses.setPlaces(ranch.property.id, key, [creek, north]);
+      await ranch.log(
+        cool,
+        DateTime.utc(2026, 9),
+        2,
+        places: [creek, north],
+        fromMap: true,
+      );
+      Future<List<String>> reads() async => [
+        for (final lines in (await ranch.readers(2026)).values) lines[cool]!,
+        _field(await ranch.report(2026), 'food.food_plots.size'),
+      ];
+      final done = [for (var i = 0; i < 4; i++) 'Done: 2 of 2 acres', '2'];
+      expect(await reads(), done);
+
+      // January: North plot rests this year, and East plot takes its place.
+      ranch.map.app.now = DateTime.utc(2027, 1, 15, 18);
+      await ranch.map.uses.setPlaces(ranch.property.id, key, [creek, east]);
+      await pumpEventQueue(times: 200);
+      expect(await reads(), done);
+    });
+  });
 }

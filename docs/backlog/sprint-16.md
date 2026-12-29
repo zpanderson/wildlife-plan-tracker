@@ -5,7 +5,7 @@ Focused tests only: CI runs the full suite.
 
 | Story | Size | Who | Status |
 | --- | --- | --- | --- |
-| S16-1 Places that measure close to the plan count as its acres | S | Main session | Ready for QA |
+| S16-1 Places that measure close to the plan count as its acres | S | Main session | Failed QA (D16-1, D16-2) |
 
 ## S16-1
 
