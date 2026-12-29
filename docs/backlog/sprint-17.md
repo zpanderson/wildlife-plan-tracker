@@ -9,14 +9,14 @@ after the story (T1). Read only the sections cited. Focused tests only: CI runs 
 
 | Story | Size | Reads | Who | After | Status |
 | --- | --- | --- | --- | --- | --- |
-| S17-1 Tables, saving, deleting and restoring (schema v10) | L | §5.3, 5.8 | Dev A | none | Ready for QA |
-| S17-2 A box says which species it is for | S | §5.2 | Dev A | S17-1 | Ready for QA |
-| S17-3 The nest box rules | M | §5.4, 5.6 | Dev B | none | Ready for QA |
-| S17-4 The practice "Nest box checks" | S | §5.1 | Dev B | none | Ready for QA |
-| S17-5 A round in Log work and on the Entry screen | M | §5.5 | Dev A | S17-1, S17-3, S17-4 | Ready for QA |
-| S17-6 Checking box by box | L | §1.3, 5.5, 5.6 | Dev A | S17-5 | Ready for QA |
-| S17-7 The season, on the round and on the box | M | §5.7 | Main session | S17-1, S17-3 | Ready for QA |
-| S17-8 The report, TPWD's form and the CSV | M | §5.7 | Dev C | S17-1, S17-3 | Ready for QA |
+| S17-1 Tables, saving, deleting and restoring (schema v10) | L | §5.3, 5.8 | Dev A | none | Done |
+| S17-2 A box says which species it is for | S | §5.2 | Dev A | S17-1 | Done |
+| S17-3 The nest box rules | M | §5.4, 5.6 | Dev B | none | Done |
+| S17-4 The practice "Nest box checks" | S | §5.1 | Dev B | none | Done |
+| S17-5 A round in Log work and on the Entry screen | M | §5.5 | Dev A | S17-1, S17-3, S17-4 | Done |
+| S17-6 Checking box by box | L | §1.3, 5.5, 5.6 | Dev A | S17-5 | Done |
+| S17-7 The season, on the round and on the box | M | §5.7 | Main session | S17-1, S17-3 | Done |
+| S17-8 The report, TPWD's form and the CSV | M | §5.7 | Dev C | S17-1, S17-3 | Done |
 
 ## The design, changed
 
@@ -106,3 +106,8 @@ to "Species you count"; checks of a deleted box are still read.
   the box's sheet has its last check and, with more than one, the year's line (`feature_sheet.dart`, `_boxLines`).
 - Verify: `nest_box_season_view_test.dart`, and "S17-7" in `for_species_test.dart`.
 - The sheet's year is the one the map shows; a last check from an earlier year has its year. S17-5 places the view.
+
+### D17-1, D17-2 (main session, 2026-12-29)
+
+- Fixed: the box card is a `SingleChildScrollView`, so every field stays and Save checks them all. QA's four failing
+  tests pass. The reminder editor is the only other form in a `ListView`; at 320 dp and 200% text its name is still checked.

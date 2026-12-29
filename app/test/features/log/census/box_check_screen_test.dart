@@ -673,7 +673,7 @@ void main() {
         await _open(tester, ranch, id);
         final list = find
             .descendant(
-              of: find.byType(ListView),
+              of: find.byType(SingleChildScrollView),
               matching: find.byType(Scrollable),
             )
             .first;

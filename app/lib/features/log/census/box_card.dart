@@ -274,70 +274,75 @@ class _BoxCardState extends State<BoxCard> with SheetAsking<BoxCard> {
       entryId: widget.entryId,
       checks: widget.checks,
     );
-    return ListView(
+    // Not a ListView: it drops a field scrolled far out of view, and Save
+    // would not check it (D17-1, D17-2).
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpace.screenEdge),
-      children: [
-        ..._heading(theme),
-        if (twice != null) _advice(twice),
-        const SizedBox(height: AppSpace.l),
-        _StatusField(
-          status: _status,
-          stored: _opened?.status,
-          onChanged: (status) => setState(() => _status = status),
-        ),
-        if (!_isEmpty) ..._occupant(theme),
-        for (final a in advice)
-          if (a != removedNestAdvice) _advice(a),
-        for (final (shown, label, number, error) in [
-          (_showsAdults, BoxCheckTexts.adults, _adults, boxAdultsError),
-          (_showsEggs, BoxCheckTexts.eggs, _eggs, boxEggsOrYoungError),
-          (_showsYoung, BoxCheckTexts.young, _young, boxEggsOrYoungError),
-        ])
-          if (shown)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpace.l),
-              child: NumberStepper(
-                key: ValueKey('box-number-$label'),
-                label: label,
-                controller: number,
-                error: error,
-              ),
-            ),
-        const SizedBox(height: AppSpace.xl),
-        _Heading(BoxCheckTexts.doneHere),
-        Wrap(
-          spacing: AppSpace.s,
-          runSpacing: AppSpace.xs,
-          children: [
-            for (final action in {...BoxActions.all, ...?_opened?.actions})
-              _BoxChip(
-                key: ValueKey('box-action-$action'),
-                label: boxActionLabel(action),
-                selected: _actions.contains(action),
-                many: true,
-                onSelected: (done) => setState(
-                  () => _actions = withAction(_actions, action, done: done),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ..._heading(theme),
+          if (twice != null) _advice(twice),
+          const SizedBox(height: AppSpace.l),
+          _StatusField(
+            status: _status,
+            stored: _opened?.status,
+            onChanged: (status) => setState(() => _status = status),
+          ),
+          if (!_isEmpty) ..._occupant(theme),
+          for (final a in advice)
+            if (a != removedNestAdvice) _advice(a),
+          for (final (shown, label, number, error) in [
+            (_showsAdults, BoxCheckTexts.adults, _adults, boxAdultsError),
+            (_showsEggs, BoxCheckTexts.eggs, _eggs, boxEggsOrYoungError),
+            (_showsYoung, BoxCheckTexts.young, _young, boxEggsOrYoungError),
+          ])
+            if (shown)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpace.l),
+                child: NumberStepper(
+                  key: ValueKey('box-number-$label'),
+                  label: label,
+                  controller: number,
+                  error: error,
                 ),
               ),
-          ],
-        ),
-        if (advice.contains(removedNestAdvice)) _advice(removedNestAdvice),
-        const SizedBox(height: AppSpace.xl),
-        TextFormField(
-          key: const ValueKey('box-note'),
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          controller: _notes,
-          decoration: const InputDecoration(
-            labelText: BoxCheckTexts.note,
-            border: OutlineInputBorder(),
-            errorMaxLines: 3,
+          const SizedBox(height: AppSpace.xl),
+          _Heading(BoxCheckTexts.doneHere),
+          Wrap(
+            spacing: AppSpace.s,
+            runSpacing: AppSpace.xs,
+            children: [
+              for (final action in {...BoxActions.all, ...?_opened?.actions})
+                _BoxChip(
+                  key: ValueKey('box-action-$action'),
+                  label: boxActionLabel(action),
+                  selected: _actions.contains(action),
+                  many: true,
+                  onSelected: (done) => setState(
+                    () => _actions = withAction(_actions, action, done: done),
+                  ),
+                ),
+            ],
           ),
-          textCapitalization: TextCapitalization.sentences,
-          minLines: 1,
-          maxLines: 4,
-          validator: (text) => boxNotesError(text ?? ''),
-        ),
-      ],
+          if (advice.contains(removedNestAdvice)) _advice(removedNestAdvice),
+          const SizedBox(height: AppSpace.xl),
+          TextFormField(
+            key: const ValueKey('box-note'),
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            controller: _notes,
+            decoration: const InputDecoration(
+              labelText: BoxCheckTexts.note,
+              border: OutlineInputBorder(),
+              errorMaxLines: 3,
+            ),
+            textCapitalization: TextCapitalization.sentences,
+            minLines: 1,
+            maxLines: 4,
+            validator: (text) => boxNotesError(text ?? ''),
+          ),
+        ],
+      ),
     );
   }
 
