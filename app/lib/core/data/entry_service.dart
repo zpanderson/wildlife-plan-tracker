@@ -8,6 +8,7 @@ import 'repositories/entry_detail_repository.dart';
 import 'repositories/entry_feature_repository.dart';
 import 'repositories/harvest_record_repository.dart';
 import 'repositories/log_entry_repository.dart';
+import 'repositories/nest_box_check_repository.dart';
 import 'repositories/photo_repository.dart';
 
 export 'attachment_service.dart' show DocumentChanges;
@@ -22,12 +23,12 @@ typedef EntryUpdate = ({LogEntry entry, bool changed});
 /// D19), its photos (S03-16 AC3), its receipts and documents (S03-18 AC2)
 /// and what was said about the job (S10-1, D84; D10: a service owns a write
 /// across repositories), and deletes and restores it with them and with its
-/// census survey, lines or harvest record (S03-16 AC13, S03-18 AC7, S07-4
-/// AC6, D3, D57).
+/// census survey, lines, harvest record or nest box checks (S03-16 AC13,
+/// S03-18 AC7, S07-4 AC6, S17-1, D3, D57, D78).
 class EntryService {
-  /// [photos], [documents], [surveys], [harvests] and [details] default to
-  /// repositories on [db] that stamp as [entries] does and report to the
-  /// same change sink.
+  /// [photos], [documents], [surveys], [harvests], [details] and [boxChecks]
+  /// default to repositories on [db] that stamp as [entries] does and report
+  /// to the same change sink.
   EntryService({
     required this.db,
     required this.entries,
@@ -37,7 +38,16 @@ class EntryService {
     CensusSurveyRepository? surveys,
     HarvestRecordRepository? harvests,
     EntryDetailRepository? details,
-  }) : details =
+    NestBoxCheckRepository? boxChecks,
+  }) : boxChecks =
+           boxChecks ??
+           NestBoxCheckRepository(
+             db,
+             clock: entries.clock,
+             currentUserId: entries.currentUserId,
+             changeSink: entries.changeSink,
+           ),
+       details =
            details ??
            EntryDetailRepository(
              db,
@@ -86,6 +96,7 @@ class EntryService {
   final CensusSurveyRepository surveys;
   final HarvestRecordRepository harvests;
   final EntryDetailRepository details;
+  final NestBoxCheckRepository boxChecks;
 
   /// Stores a new entry from [fields], then links it to [featureIds] and
   /// stores its [newPhotos] (with the captions and settings in
@@ -182,11 +193,11 @@ class EntryService {
       });
 
   /// Marks entry [id] deleted with its photos, receipts and documents, its
-  /// details, and its census survey with its live lines or its harvest
-  /// record, all with the same `deleted_at`, in one transaction (S03-16
-  /// AC13, S07-4 AC6, S10-1, Q63, D3). Their files stay (S03-15 AC10). Returns the delete, for
-  /// [restore], or null when the entry is already deleted or doesn't
-  /// exist.
+  /// details, and its census survey with its live lines, its harvest record
+  /// or its nest box checks, all with the same `deleted_at`, in one
+  /// transaction (S03-16 AC13, S07-4 AC6, S10-1, S17-1, Q63, D3). Their
+  /// files stay (S03-15 AC10). Returns the delete, for [restore], or null
+  /// when the entry is already deleted or doesn't exist.
   Future<EntryDeletion?> softDelete(String id) => db.transaction(() async {
     final deletion = await entries.softDelete(id);
     if (deletion != null) {
@@ -195,6 +206,7 @@ class EntryService {
       await surveys.softDeleteForEntry(id, deletion.deletedAt);
       await harvests.softDeleteForEntry(id, deletion.deletedAt);
       await details.softDeleteForEntry(id, deletion.deletedAt);
+      await boxChecks.softDeleteForEntry(id, deletion.deletedAt);
     }
     return deletion;
   });
@@ -215,6 +227,7 @@ class EntryService {
       await surveys.restoreDeletedWith(deletion.entryId, deletion.deletedAt);
       await harvests.restoreDeletedWith(deletion.entryId, deletion.deletedAt);
       await details.restoreDeletedWith(deletion.entryId, deletion.deletedAt);
+      await boxChecks.restoreDeletedWith(deletion.entryId, deletion.deletedAt);
     }
     return restored;
   });

@@ -43,8 +43,8 @@ void main() {
     // S03-7: changes has three more columns. S04-2: the latest version is
     // 4. S05-1 (2026-12-05): the latest version is 5. S06-1 (2026-12-08): the latest
     // version is 6. S07-1 (2026-12-12): the latest version is 7.
-    // S15-4 (2026-12-25): now 9.
-    expect(data.db.schemaVersion, 9);
+    // S17-1 (2026-12-29): now 10.
+    expect(data.db.schemaVersion, 10);
     expect(await columnsOf('changes'), {
       ...commonColumns,
       'table_name',

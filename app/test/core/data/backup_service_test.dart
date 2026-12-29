@@ -373,8 +373,8 @@ void main() {
           at('newer-manifest.zip'),
           // S04-2: app is 4. S05-1 (2026-12-05): app is 5, so 6 is newer.
           // S06-1 (2026-12-08): app is 6, so 7 is newer. S07-1 (2026-12-12): app
-          // is 7, so 8 is newer. S15-4 (2026-12-25): app is 9, so 10 is.
-          manifest: (m) => {...m, 'schemaVersion': 10},
+          // is 7, so 8 is newer. S17-1 (2026-12-29): app is 10, so 11 is.
+          manifest: (m) => {...m, 'schemaVersion': 11},
         ),
         BackupProblem.newerVersion,
       );
@@ -388,8 +388,8 @@ void main() {
             final bytes = Uint8List.fromList(e[i].$2);
             // S04-2: app is 4. S05-1 (2026-12-05): app is 5. S06-1
             // (2026-12-08): app is 6. S07-1 (2026-12-12): app is 7. S10-1
-            // (2026-12-22): app is 8. S15-4 (2026-12-25): app is 9.
-            bytes.setRange(60, 64, [0, 0, 0, 10]);
+            // (2026-12-22): app is 8. S17-1 (2026-12-29): app is 10.
+            bytes.setRange(60, 64, [0, 0, 0, 11]);
             e[i] = (databaseEntryName, bytes);
           },
           rehash: true,
@@ -1132,6 +1132,8 @@ final Map<({int schemaVersion, int format}), Set<String>> _heldByVersion = {
   (schemaVersion: 8, format: 1): {..._heldAtSchema6},
   // S15-4 (2026-12-25, D56): schema 9 adds a table but no kind of file.
   (schemaVersion: 9, format: 1): {..._heldAtSchema6},
+  // S17-1 (2026-12-29, D56): schema 10 adds two tables but no kind of file.
+  (schemaVersion: 10, format: 1): {..._heldAtSchema6},
 };
 
 /// What a schema 6, format 1 backup may hold (S06-20 AC4).

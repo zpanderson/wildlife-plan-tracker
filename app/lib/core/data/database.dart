@@ -21,6 +21,7 @@ import 'tables/changes.dart';
 import 'tables/documents.dart';
 import 'tables/entry_details.dart';
 import 'tables/entry_features.dart';
+import 'tables/feature_facts.dart';
 import 'tables/feature_practices.dart';
 import 'tables/file_states.dart';
 import 'tables/harvest_records.dart';
@@ -29,6 +30,7 @@ import 'tables/log_entries.dart';
 import 'tables/map_feature_placements.dart';
 import 'tables/map_features.dart';
 import 'tables/map_symbol_choices.dart';
+import 'tables/nest_box_checks.dart';
 import 'tables/photos.dart';
 import 'tables/plan_documents.dart';
 import 'tables/plan_versions.dart';
@@ -77,6 +79,8 @@ part 'database.g.dart';
     PropertySpecies,
     EntryDetails,
     FeaturePractices,
+    NestBoxChecks,
+    FeatureFacts,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -85,7 +89,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -260,6 +264,7 @@ class AppDatabase extends _$AppDatabase {
         from6To7: _from6To7,
         from7To8: _from7To8,
         from8To9: _from8To9,
+        from9To10: _from9To10,
       )(m, from, to);
       final problems = await customSelect('PRAGMA foreign_key_check').get();
       if (problems.isNotEmpty) {
@@ -601,6 +606,22 @@ class AppDatabase extends _$AppDatabase {
       );
     }
     await m.alterTable(TableMigration(schema.mapFeatures));
+  }
+
+  /// Version 10 (S17-1): what was found in each box, and a place's own
+  /// facts (D78, D109; nest box design 5.3). `nest_box_checks`, by link and
+  /// by property, and `feature_facts`, by feature and by property.
+  ///
+  /// Nothing else: no existing table changes, no row is rewritten and none
+  /// is created, so there are no ids to derive (D9). Only [schema]'s
+  /// objects.
+  Future<void> _from9To10(Migrator m, Schema10 schema) async {
+    await m.createTable(schema.nestBoxChecks);
+    await m.createIndex(schema.nestBoxChecksLink);
+    await m.createIndex(schema.nestBoxChecksProperty);
+    await m.createTable(schema.featureFacts);
+    await m.createIndex(schema.featureFactsFeature);
+    await m.createIndex(schema.featureFactsProperty);
   }
 
   /// One `property_owners` row per name in each property's `owners`, and

@@ -23938,6 +23938,1495 @@ class FeaturePracticesCompanion extends UpdateCompanion<FeaturePractice> {
   }
 }
 
+class $NestBoxChecksTable extends NestBoxChecks
+    with TableInfo<$NestBoxChecksTable, NestBoxCheckRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NestBoxChecksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedByMeta = const VerificationMeta(
+    'updatedBy',
+  );
+  @override
+  late final GeneratedColumn<String> updatedBy = GeneratedColumn<String>(
+    'updated_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _propertyIdMeta = const VerificationMeta(
+    'propertyId',
+  );
+  @override
+  late final GeneratedColumn<String> propertyId = GeneratedColumn<String>(
+    'property_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES properties (id)',
+    ),
+  );
+  static const VerificationMeta _entryFeatureIdMeta = const VerificationMeta(
+    'entryFeatureId',
+  );
+  @override
+  late final GeneratedColumn<String> entryFeatureId = GeneratedColumn<String>(
+    'entry_feature_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES entry_features (id)',
+    ),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _speciesKeyMeta = const VerificationMeta(
+    'speciesKey',
+  );
+  @override
+  late final GeneratedColumn<String> speciesKey = GeneratedColumn<String>(
+    'species_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _adultsMeta = const VerificationMeta('adults');
+  @override
+  late final GeneratedColumn<int> adults = GeneratedColumn<int>(
+    'adults',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _eggsMeta = const VerificationMeta('eggs');
+  @override
+  late final GeneratedColumn<int> eggs = GeneratedColumn<int>(
+    'eggs',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _youngMeta = const VerificationMeta('young');
+  @override
+  late final GeneratedColumn<int> young = GeneratedColumn<int>(
+    'young',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _actionsMeta = const VerificationMeta(
+    'actions',
+  );
+  @override
+  late final GeneratedColumn<String> actions = GeneratedColumn<String>(
+    'actions',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    propertyId,
+    entryFeatureId,
+    status,
+    speciesKey,
+    adults,
+    eggs,
+    young,
+    actions,
+    notes,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'nest_box_checks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NestBoxCheckRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('updated_by')) {
+      context.handle(
+        _updatedByMeta,
+        updatedBy.isAcceptableOrUnknown(data['updated_by']!, _updatedByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedByMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('property_id')) {
+      context.handle(
+        _propertyIdMeta,
+        propertyId.isAcceptableOrUnknown(data['property_id']!, _propertyIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_propertyIdMeta);
+    }
+    if (data.containsKey('entry_feature_id')) {
+      context.handle(
+        _entryFeatureIdMeta,
+        entryFeatureId.isAcceptableOrUnknown(
+          data['entry_feature_id']!,
+          _entryFeatureIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_entryFeatureIdMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('species_key')) {
+      context.handle(
+        _speciesKeyMeta,
+        speciesKey.isAcceptableOrUnknown(data['species_key']!, _speciesKeyMeta),
+      );
+    }
+    if (data.containsKey('adults')) {
+      context.handle(
+        _adultsMeta,
+        adults.isAcceptableOrUnknown(data['adults']!, _adultsMeta),
+      );
+    }
+    if (data.containsKey('eggs')) {
+      context.handle(
+        _eggsMeta,
+        eggs.isAcceptableOrUnknown(data['eggs']!, _eggsMeta),
+      );
+    }
+    if (data.containsKey('young')) {
+      context.handle(
+        _youngMeta,
+        young.isAcceptableOrUnknown(data['young']!, _youngMeta),
+      );
+    }
+    if (data.containsKey('actions')) {
+      context.handle(
+        _actionsMeta,
+        actions.isAcceptableOrUnknown(data['actions']!, _actionsMeta),
+      );
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+        _notesMeta,
+        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NestBoxCheckRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NestBoxCheckRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      updatedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_by'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      propertyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}property_id'],
+      )!,
+      entryFeatureId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entry_feature_id'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      speciesKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}species_key'],
+      ),
+      adults: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}adults'],
+      ),
+      eggs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}eggs'],
+      ),
+      young: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}young'],
+      ),
+      actions: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}actions'],
+      )!,
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      ),
+    );
+  }
+
+  @override
+  $NestBoxChecksTable createAlias(String alias) {
+    return $NestBoxChecksTable(attachedDatabase, alias);
+  }
+}
+
+class NestBoxCheckRow extends DataClass implements Insertable<NestBoxCheckRow> {
+  final String id;
+  final DateTime createdAt;
+  final String createdBy;
+  final DateTime updatedAt;
+  final String updatedBy;
+  final DateTime? deletedAt;
+
+  /// The link's property (D14).
+  final String propertyId;
+  final String entryFeatureId;
+
+  /// What is in the box, never blank.
+  final String status;
+
+  /// A catalog or custom species key (D59); null for "Not sure" and an
+  /// empty box.
+  final String? speciesKey;
+  final int? adults;
+  final int? eggs;
+  final int? young;
+
+  /// What was done at the box: a JSON list of words, `[]` with none.
+  final String actions;
+  final String? notes;
+  const NestBoxCheckRow({
+    required this.id,
+    required this.createdAt,
+    required this.createdBy,
+    required this.updatedAt,
+    required this.updatedBy,
+    this.deletedAt,
+    required this.propertyId,
+    required this.entryFeatureId,
+    required this.status,
+    this.speciesKey,
+    this.adults,
+    this.eggs,
+    this.young,
+    required this.actions,
+    this.notes,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['updated_by'] = Variable<String>(updatedBy);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['property_id'] = Variable<String>(propertyId);
+    map['entry_feature_id'] = Variable<String>(entryFeatureId);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || speciesKey != null) {
+      map['species_key'] = Variable<String>(speciesKey);
+    }
+    if (!nullToAbsent || adults != null) {
+      map['adults'] = Variable<int>(adults);
+    }
+    if (!nullToAbsent || eggs != null) {
+      map['eggs'] = Variable<int>(eggs);
+    }
+    if (!nullToAbsent || young != null) {
+      map['young'] = Variable<int>(young);
+    }
+    map['actions'] = Variable<String>(actions);
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
+    }
+    return map;
+  }
+
+  NestBoxChecksCompanion toCompanion(bool nullToAbsent) {
+    return NestBoxChecksCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+      updatedAt: Value(updatedAt),
+      updatedBy: Value(updatedBy),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      propertyId: Value(propertyId),
+      entryFeatureId: Value(entryFeatureId),
+      status: Value(status),
+      speciesKey: speciesKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(speciesKey),
+      adults: adults == null && nullToAbsent
+          ? const Value.absent()
+          : Value(adults),
+      eggs: eggs == null && nullToAbsent ? const Value.absent() : Value(eggs),
+      young: young == null && nullToAbsent
+          ? const Value.absent()
+          : Value(young),
+      actions: Value(actions),
+      notes: notes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notes),
+    );
+  }
+
+  factory NestBoxCheckRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NestBoxCheckRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      updatedBy: serializer.fromJson<String>(json['updatedBy']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      propertyId: serializer.fromJson<String>(json['propertyId']),
+      entryFeatureId: serializer.fromJson<String>(json['entryFeatureId']),
+      status: serializer.fromJson<String>(json['status']),
+      speciesKey: serializer.fromJson<String?>(json['speciesKey']),
+      adults: serializer.fromJson<int?>(json['adults']),
+      eggs: serializer.fromJson<int?>(json['eggs']),
+      young: serializer.fromJson<int?>(json['young']),
+      actions: serializer.fromJson<String>(json['actions']),
+      notes: serializer.fromJson<String?>(json['notes']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'updatedBy': serializer.toJson<String>(updatedBy),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'propertyId': serializer.toJson<String>(propertyId),
+      'entryFeatureId': serializer.toJson<String>(entryFeatureId),
+      'status': serializer.toJson<String>(status),
+      'speciesKey': serializer.toJson<String?>(speciesKey),
+      'adults': serializer.toJson<int?>(adults),
+      'eggs': serializer.toJson<int?>(eggs),
+      'young': serializer.toJson<int?>(young),
+      'actions': serializer.toJson<String>(actions),
+      'notes': serializer.toJson<String?>(notes),
+    };
+  }
+
+  NestBoxCheckRow copyWith({
+    String? id,
+    DateTime? createdAt,
+    String? createdBy,
+    DateTime? updatedAt,
+    String? updatedBy,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? propertyId,
+    String? entryFeatureId,
+    String? status,
+    Value<String?> speciesKey = const Value.absent(),
+    Value<int?> adults = const Value.absent(),
+    Value<int?> eggs = const Value.absent(),
+    Value<int?> young = const Value.absent(),
+    String? actions,
+    Value<String?> notes = const Value.absent(),
+  }) => NestBoxCheckRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    updatedBy: updatedBy ?? this.updatedBy,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    propertyId: propertyId ?? this.propertyId,
+    entryFeatureId: entryFeatureId ?? this.entryFeatureId,
+    status: status ?? this.status,
+    speciesKey: speciesKey.present ? speciesKey.value : this.speciesKey,
+    adults: adults.present ? adults.value : this.adults,
+    eggs: eggs.present ? eggs.value : this.eggs,
+    young: young.present ? young.value : this.young,
+    actions: actions ?? this.actions,
+    notes: notes.present ? notes.value : this.notes,
+  );
+  NestBoxCheckRow copyWithCompanion(NestBoxChecksCompanion data) {
+    return NestBoxCheckRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      propertyId: data.propertyId.present
+          ? data.propertyId.value
+          : this.propertyId,
+      entryFeatureId: data.entryFeatureId.present
+          ? data.entryFeatureId.value
+          : this.entryFeatureId,
+      status: data.status.present ? data.status.value : this.status,
+      speciesKey: data.speciesKey.present
+          ? data.speciesKey.value
+          : this.speciesKey,
+      adults: data.adults.present ? data.adults.value : this.adults,
+      eggs: data.eggs.present ? data.eggs.value : this.eggs,
+      young: data.young.present ? data.young.value : this.young,
+      actions: data.actions.present ? data.actions.value : this.actions,
+      notes: data.notes.present ? data.notes.value : this.notes,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NestBoxCheckRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('propertyId: $propertyId, ')
+          ..write('entryFeatureId: $entryFeatureId, ')
+          ..write('status: $status, ')
+          ..write('speciesKey: $speciesKey, ')
+          ..write('adults: $adults, ')
+          ..write('eggs: $eggs, ')
+          ..write('young: $young, ')
+          ..write('actions: $actions, ')
+          ..write('notes: $notes')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    propertyId,
+    entryFeatureId,
+    status,
+    speciesKey,
+    adults,
+    eggs,
+    young,
+    actions,
+    notes,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NestBoxCheckRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy &&
+          other.updatedAt == this.updatedAt &&
+          other.updatedBy == this.updatedBy &&
+          other.deletedAt == this.deletedAt &&
+          other.propertyId == this.propertyId &&
+          other.entryFeatureId == this.entryFeatureId &&
+          other.status == this.status &&
+          other.speciesKey == this.speciesKey &&
+          other.adults == this.adults &&
+          other.eggs == this.eggs &&
+          other.young == this.young &&
+          other.actions == this.actions &&
+          other.notes == this.notes);
+}
+
+class NestBoxChecksCompanion extends UpdateCompanion<NestBoxCheckRow> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<DateTime> updatedAt;
+  final Value<String> updatedBy;
+  final Value<DateTime?> deletedAt;
+  final Value<String> propertyId;
+  final Value<String> entryFeatureId;
+  final Value<String> status;
+  final Value<String?> speciesKey;
+  final Value<int?> adults;
+  final Value<int?> eggs;
+  final Value<int?> young;
+  final Value<String> actions;
+  final Value<String?> notes;
+  final Value<int> rowid;
+  const NestBoxChecksCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.propertyId = const Value.absent(),
+    this.entryFeatureId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.speciesKey = const Value.absent(),
+    this.adults = const Value.absent(),
+    this.eggs = const Value.absent(),
+    this.young = const Value.absent(),
+    this.actions = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NestBoxChecksCompanion.insert({
+    required String id,
+    required DateTime createdAt,
+    required String createdBy,
+    required DateTime updatedAt,
+    required String updatedBy,
+    this.deletedAt = const Value.absent(),
+    required String propertyId,
+    required String entryFeatureId,
+    required String status,
+    this.speciesKey = const Value.absent(),
+    this.adults = const Value.absent(),
+    this.eggs = const Value.absent(),
+    this.young = const Value.absent(),
+    this.actions = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy),
+       updatedAt = Value(updatedAt),
+       updatedBy = Value(updatedBy),
+       propertyId = Value(propertyId),
+       entryFeatureId = Value(entryFeatureId),
+       status = Value(status);
+  static Insertable<NestBoxCheckRow> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? updatedBy,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? propertyId,
+    Expression<String>? entryFeatureId,
+    Expression<String>? status,
+    Expression<String>? speciesKey,
+    Expression<int>? adults,
+    Expression<int>? eggs,
+    Expression<int>? young,
+    Expression<String>? actions,
+    Expression<String>? notes,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (updatedBy != null) 'updated_by': updatedBy,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (propertyId != null) 'property_id': propertyId,
+      if (entryFeatureId != null) 'entry_feature_id': entryFeatureId,
+      if (status != null) 'status': status,
+      if (speciesKey != null) 'species_key': speciesKey,
+      if (adults != null) 'adults': adults,
+      if (eggs != null) 'eggs': eggs,
+      if (young != null) 'young': young,
+      if (actions != null) 'actions': actions,
+      if (notes != null) 'notes': notes,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NestBoxChecksCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<DateTime>? updatedAt,
+    Value<String>? updatedBy,
+    Value<DateTime?>? deletedAt,
+    Value<String>? propertyId,
+    Value<String>? entryFeatureId,
+    Value<String>? status,
+    Value<String?>? speciesKey,
+    Value<int?>? adults,
+    Value<int?>? eggs,
+    Value<int?>? young,
+    Value<String>? actions,
+    Value<String?>? notes,
+    Value<int>? rowid,
+  }) {
+    return NestBoxChecksCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      updatedBy: updatedBy ?? this.updatedBy,
+      deletedAt: deletedAt ?? this.deletedAt,
+      propertyId: propertyId ?? this.propertyId,
+      entryFeatureId: entryFeatureId ?? this.entryFeatureId,
+      status: status ?? this.status,
+      speciesKey: speciesKey ?? this.speciesKey,
+      adults: adults ?? this.adults,
+      eggs: eggs ?? this.eggs,
+      young: young ?? this.young,
+      actions: actions ?? this.actions,
+      notes: notes ?? this.notes,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (updatedBy.present) {
+      map['updated_by'] = Variable<String>(updatedBy.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (propertyId.present) {
+      map['property_id'] = Variable<String>(propertyId.value);
+    }
+    if (entryFeatureId.present) {
+      map['entry_feature_id'] = Variable<String>(entryFeatureId.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (speciesKey.present) {
+      map['species_key'] = Variable<String>(speciesKey.value);
+    }
+    if (adults.present) {
+      map['adults'] = Variable<int>(adults.value);
+    }
+    if (eggs.present) {
+      map['eggs'] = Variable<int>(eggs.value);
+    }
+    if (young.present) {
+      map['young'] = Variable<int>(young.value);
+    }
+    if (actions.present) {
+      map['actions'] = Variable<String>(actions.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NestBoxChecksCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('propertyId: $propertyId, ')
+          ..write('entryFeatureId: $entryFeatureId, ')
+          ..write('status: $status, ')
+          ..write('speciesKey: $speciesKey, ')
+          ..write('adults: $adults, ')
+          ..write('eggs: $eggs, ')
+          ..write('young: $young, ')
+          ..write('actions: $actions, ')
+          ..write('notes: $notes, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $FeatureFactsTable extends FeatureFacts
+    with TableInfo<$FeatureFactsTable, FeatureFactRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FeatureFactsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedByMeta = const VerificationMeta(
+    'updatedBy',
+  );
+  @override
+  late final GeneratedColumn<String> updatedBy = GeneratedColumn<String>(
+    'updated_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _propertyIdMeta = const VerificationMeta(
+    'propertyId',
+  );
+  @override
+  late final GeneratedColumn<String> propertyId = GeneratedColumn<String>(
+    'property_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES properties (id)',
+    ),
+  );
+  static const VerificationMeta _mapFeatureIdMeta = const VerificationMeta(
+    'mapFeatureId',
+  );
+  @override
+  late final GeneratedColumn<String> mapFeatureId = GeneratedColumn<String>(
+    'map_feature_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES map_features (id)',
+    ),
+  );
+  static const VerificationMeta _factKeyMeta = const VerificationMeta(
+    'factKey',
+  );
+  @override
+  late final GeneratedColumn<String> factKey = GeneratedColumn<String>(
+    'fact_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+    'value',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    propertyId,
+    mapFeatureId,
+    factKey,
+    value,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'feature_facts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<FeatureFactRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('updated_by')) {
+      context.handle(
+        _updatedByMeta,
+        updatedBy.isAcceptableOrUnknown(data['updated_by']!, _updatedByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedByMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('property_id')) {
+      context.handle(
+        _propertyIdMeta,
+        propertyId.isAcceptableOrUnknown(data['property_id']!, _propertyIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_propertyIdMeta);
+    }
+    if (data.containsKey('map_feature_id')) {
+      context.handle(
+        _mapFeatureIdMeta,
+        mapFeatureId.isAcceptableOrUnknown(
+          data['map_feature_id']!,
+          _mapFeatureIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_mapFeatureIdMeta);
+    }
+    if (data.containsKey('fact_key')) {
+      context.handle(
+        _factKeyMeta,
+        factKey.isAcceptableOrUnknown(data['fact_key']!, _factKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_factKeyMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  FeatureFactRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return FeatureFactRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      updatedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_by'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      propertyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}property_id'],
+      )!,
+      mapFeatureId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}map_feature_id'],
+      )!,
+      factKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fact_key'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}value'],
+      ),
+    );
+  }
+
+  @override
+  $FeatureFactsTable createAlias(String alias) {
+    return $FeatureFactsTable(attachedDatabase, alias);
+  }
+}
+
+class FeatureFactRow extends DataClass implements Insertable<FeatureFactRow> {
+  final String id;
+  final DateTime createdAt;
+  final String createdBy;
+  final DateTime updatedAt;
+  final String updatedBy;
+  final DateTime? deletedAt;
+
+  /// The feature's property (D14).
+  final String propertyId;
+  final String mapFeatureId;
+
+  /// The fact's permanent key, `<set>.<fact>`. Never blank.
+  final String factKey;
+  final String? value;
+  const FeatureFactRow({
+    required this.id,
+    required this.createdAt,
+    required this.createdBy,
+    required this.updatedAt,
+    required this.updatedBy,
+    this.deletedAt,
+    required this.propertyId,
+    required this.mapFeatureId,
+    required this.factKey,
+    this.value,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['updated_by'] = Variable<String>(updatedBy);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['property_id'] = Variable<String>(propertyId);
+    map['map_feature_id'] = Variable<String>(mapFeatureId);
+    map['fact_key'] = Variable<String>(factKey);
+    if (!nullToAbsent || value != null) {
+      map['value'] = Variable<String>(value);
+    }
+    return map;
+  }
+
+  FeatureFactsCompanion toCompanion(bool nullToAbsent) {
+    return FeatureFactsCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+      updatedAt: Value(updatedAt),
+      updatedBy: Value(updatedBy),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      propertyId: Value(propertyId),
+      mapFeatureId: Value(mapFeatureId),
+      factKey: Value(factKey),
+      value: value == null && nullToAbsent
+          ? const Value.absent()
+          : Value(value),
+    );
+  }
+
+  factory FeatureFactRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return FeatureFactRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      updatedBy: serializer.fromJson<String>(json['updatedBy']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      propertyId: serializer.fromJson<String>(json['propertyId']),
+      mapFeatureId: serializer.fromJson<String>(json['mapFeatureId']),
+      factKey: serializer.fromJson<String>(json['factKey']),
+      value: serializer.fromJson<String?>(json['value']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'updatedBy': serializer.toJson<String>(updatedBy),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'propertyId': serializer.toJson<String>(propertyId),
+      'mapFeatureId': serializer.toJson<String>(mapFeatureId),
+      'factKey': serializer.toJson<String>(factKey),
+      'value': serializer.toJson<String?>(value),
+    };
+  }
+
+  FeatureFactRow copyWith({
+    String? id,
+    DateTime? createdAt,
+    String? createdBy,
+    DateTime? updatedAt,
+    String? updatedBy,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? propertyId,
+    String? mapFeatureId,
+    String? factKey,
+    Value<String?> value = const Value.absent(),
+  }) => FeatureFactRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    updatedBy: updatedBy ?? this.updatedBy,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    propertyId: propertyId ?? this.propertyId,
+    mapFeatureId: mapFeatureId ?? this.mapFeatureId,
+    factKey: factKey ?? this.factKey,
+    value: value.present ? value.value : this.value,
+  );
+  FeatureFactRow copyWithCompanion(FeatureFactsCompanion data) {
+    return FeatureFactRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      propertyId: data.propertyId.present
+          ? data.propertyId.value
+          : this.propertyId,
+      mapFeatureId: data.mapFeatureId.present
+          ? data.mapFeatureId.value
+          : this.mapFeatureId,
+      factKey: data.factKey.present ? data.factKey.value : this.factKey,
+      value: data.value.present ? data.value.value : this.value,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FeatureFactRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('propertyId: $propertyId, ')
+          ..write('mapFeatureId: $mapFeatureId, ')
+          ..write('factKey: $factKey, ')
+          ..write('value: $value')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    propertyId,
+    mapFeatureId,
+    factKey,
+    value,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is FeatureFactRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy &&
+          other.updatedAt == this.updatedAt &&
+          other.updatedBy == this.updatedBy &&
+          other.deletedAt == this.deletedAt &&
+          other.propertyId == this.propertyId &&
+          other.mapFeatureId == this.mapFeatureId &&
+          other.factKey == this.factKey &&
+          other.value == this.value);
+}
+
+class FeatureFactsCompanion extends UpdateCompanion<FeatureFactRow> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<DateTime> updatedAt;
+  final Value<String> updatedBy;
+  final Value<DateTime?> deletedAt;
+  final Value<String> propertyId;
+  final Value<String> mapFeatureId;
+  final Value<String> factKey;
+  final Value<String?> value;
+  final Value<int> rowid;
+  const FeatureFactsCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.propertyId = const Value.absent(),
+    this.mapFeatureId = const Value.absent(),
+    this.factKey = const Value.absent(),
+    this.value = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  FeatureFactsCompanion.insert({
+    required String id,
+    required DateTime createdAt,
+    required String createdBy,
+    required DateTime updatedAt,
+    required String updatedBy,
+    this.deletedAt = const Value.absent(),
+    required String propertyId,
+    required String mapFeatureId,
+    required String factKey,
+    this.value = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy),
+       updatedAt = Value(updatedAt),
+       updatedBy = Value(updatedBy),
+       propertyId = Value(propertyId),
+       mapFeatureId = Value(mapFeatureId),
+       factKey = Value(factKey);
+  static Insertable<FeatureFactRow> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? updatedBy,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? propertyId,
+    Expression<String>? mapFeatureId,
+    Expression<String>? factKey,
+    Expression<String>? value,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (updatedBy != null) 'updated_by': updatedBy,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (propertyId != null) 'property_id': propertyId,
+      if (mapFeatureId != null) 'map_feature_id': mapFeatureId,
+      if (factKey != null) 'fact_key': factKey,
+      if (value != null) 'value': value,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  FeatureFactsCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<DateTime>? updatedAt,
+    Value<String>? updatedBy,
+    Value<DateTime?>? deletedAt,
+    Value<String>? propertyId,
+    Value<String>? mapFeatureId,
+    Value<String>? factKey,
+    Value<String?>? value,
+    Value<int>? rowid,
+  }) {
+    return FeatureFactsCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      updatedBy: updatedBy ?? this.updatedBy,
+      deletedAt: deletedAt ?? this.deletedAt,
+      propertyId: propertyId ?? this.propertyId,
+      mapFeatureId: mapFeatureId ?? this.mapFeatureId,
+      factKey: factKey ?? this.factKey,
+      value: value ?? this.value,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (updatedBy.present) {
+      map['updated_by'] = Variable<String>(updatedBy.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (propertyId.present) {
+      map['property_id'] = Variable<String>(propertyId.value);
+    }
+    if (mapFeatureId.present) {
+      map['map_feature_id'] = Variable<String>(mapFeatureId.value);
+    }
+    if (factKey.present) {
+      map['fact_key'] = Variable<String>(factKey.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FeatureFactsCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('propertyId: $propertyId, ')
+          ..write('mapFeatureId: $mapFeatureId, ')
+          ..write('factKey: $factKey, ')
+          ..write('value: $value, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   late final $PropertiesTable properties = $PropertiesTable(this);
@@ -23982,6 +25471,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $FeaturePracticesTable featurePractices = $FeaturePracticesTable(
     this,
   );
+  late final $NestBoxChecksTable nestBoxChecks = $NestBoxChecksTable(this);
+  late final $FeatureFactsTable featureFacts = $FeatureFactsTable(this);
   late final Index logEntriesPropertyStart = Index(
     'log_entries_property_start',
     'CREATE INDEX log_entries_property_start ON log_entries (property_id, start_date)',
@@ -24098,6 +25589,22 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'feature_practices_feature',
     'CREATE INDEX feature_practices_feature ON feature_practices (map_feature_id)',
   );
+  late final Index nestBoxChecksLink = Index(
+    'nest_box_checks_link',
+    'CREATE INDEX nest_box_checks_link ON nest_box_checks (entry_feature_id)',
+  );
+  late final Index nestBoxChecksProperty = Index(
+    'nest_box_checks_property',
+    'CREATE INDEX nest_box_checks_property ON nest_box_checks (property_id)',
+  );
+  late final Index featureFactsFeature = Index(
+    'feature_facts_feature',
+    'CREATE INDEX feature_facts_feature ON feature_facts (map_feature_id)',
+  );
+  late final Index featureFactsProperty = Index(
+    'feature_facts_property',
+    'CREATE INDEX feature_facts_property ON feature_facts (property_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -24131,6 +25638,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     propertySpecies,
     entryDetails,
     featurePractices,
+    nestBoxChecks,
+    featureFacts,
     logEntriesPropertyStart,
     planDocumentsVersionPosition,
     changesTableRow,
@@ -24160,6 +25669,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     entryDetailsProperty,
     featurePracticesProperty,
     featurePracticesFeature,
+    nestBoxChecksLink,
+    nestBoxChecksProperty,
+    featureFactsFeature,
+    featureFactsProperty,
   ];
   @override
   DriftDatabaseOptions get options =>

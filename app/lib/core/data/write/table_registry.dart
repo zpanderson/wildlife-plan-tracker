@@ -224,7 +224,7 @@ const stampColumns = {'updated_at', 'updated_by'};
 /// The columns [RowWriter] sets when it makes a row.
 const creationColumns = {'id', 'created_at', 'created_by'};
 
-/// The registry of today's schema (version 9). A test fails when a table or
+/// The registry of today's schema (version 10). A test fails when a table or
 /// column in the Drift schema is missing from it, so a schema change updates
 /// it in the same story.
 final tableRegistry = TableRegistry(const [
@@ -870,8 +870,9 @@ final tableRegistry = TableRegistry(const [
       RowRule(
         columns: {'log_entry_id'},
         rule:
-            'an entry has at most one of the two: a census_surveys row or a '
-            'harvest_records row',
+            'an entry has at most one kind of detail: a census_surveys row, a '
+            'harvest_records row or nest_box_checks rows; were two live after '
+            'a merge, the survey reads first, then the harvest',
       ),
       RowRule(
         columns: {'deleted_at', 'log_entry_id'},
@@ -978,8 +979,9 @@ final tableRegistry = TableRegistry(const [
       RowRule(
         columns: {'log_entry_id'},
         rule:
-            'an entry has at most one of the two: a census_surveys row or a '
-            'harvest_records row',
+            'an entry has at most one kind of detail: a census_surveys row, a '
+            'harvest_records row or nest_box_checks rows; were two live after '
+            'a merge, the survey reads first, then the harvest',
       ),
       RowRule(
         columns: {'deleted_at', 'log_entry_id'},
@@ -1177,6 +1179,116 @@ final tableRegistry = TableRegistry(const [
         rule:
             "a deleted feature's live row stays live and is read as not "
             'there, so a restored place has its uses again',
+      ),
+    ],
+  ),
+  // S17-1 (D78, D79; nest box design 5.3): what an entry found in a box, the
+  // detail row of its link to the box. Every change is kept, as its entry's
+  // are (LOG-9).
+  TableSpec(
+    name: 'nest_box_checks',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    history: true,
+    columns: {
+      ..._sharedCommon,
+      'property_id': ColumnRole.setOnce,
+      'entry_feature_id': ColumnRole.setOnce,
+      'status': ColumnRole.shared,
+      'species_key': ColumnRole.shared,
+      'adults': ColumnRole.shared,
+      'eggs': ColumnRole.shared,
+      'young': ColumnRole.shared,
+      'actions': ColumnRole.shared,
+      'notes': ColumnRole.shared,
+    },
+    rules: [
+      RowRule(
+        columns: {'id', 'entry_feature_id'},
+        rule:
+            'the id is derived from entry_feature_id: '
+            'derivedId([nest_box_checks, entry_feature_id]) (nestBoxCheckId), '
+            'so a round has one check per box at most',
+      ),
+      RowRule(
+        columns: {'property_id', 'entry_feature_id'},
+        rule: "property_id is the link's",
+      ),
+      RowRule(
+        columns: {'deleted_at', 'entry_feature_id'},
+        rule:
+            "a live check whose link is deleted takes the link's deleted_at, "
+            "and one whose link's entry is deleted takes the entry's (D3); "
+            "one whose box is deleted stays live, as the round's link does "
+            '(D38)',
+      ),
+      RowRule(
+        columns: {'entry_feature_id'},
+        rule:
+            'an entry has at most one kind of detail: a census_surveys row, a '
+            'harvest_records row or nest_box_checks rows; were two live after '
+            'a merge, the survey reads first, then the harvest',
+      ),
+      RowRule(
+        columns: {'status', 'species_key', 'adults', 'eggs', 'young'},
+        rule:
+            'when status is empty, the species and the three numbers are not '
+            'read: the form clears them, and a merge may leave them',
+      ),
+      RowRule(
+        columns: {'actions'},
+        rule:
+            'actions is one JSON list of words, sorted, each once; a Save '
+            'writes the stored list with the changed words added or removed '
+            '(D16)',
+      ),
+      RowRule(
+        columns: {'status', 'species_key', 'actions'},
+        rule:
+            "a status, species_key or action this build doesn't know is "
+            'kept, read with a fallback and never rewritten (D16, D17); no '
+            'CHECK lists them',
+      ),
+    ],
+  ),
+  // S17-1 (D109): a place's own facts, one row per place and fact, shaped
+  // as entry_details. The value is the one field that changes, and its
+  // earlier values are kept.
+  TableSpec(
+    name: 'feature_facts',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    columns: {
+      ..._sharedCommon,
+      'property_id': ColumnRole.setOnce,
+      'map_feature_id': ColumnRole.setOnce,
+      'fact_key': ColumnRole.setOnce,
+      'value': ColumnRole.shared,
+    },
+    historyColumns: {'value'},
+    rules: [
+      RowRule(
+        columns: {'id', 'map_feature_id', 'fact_key'},
+        rule:
+            'the id is derivedId([feature_facts, map_feature_id, fact_key]) '
+            '(featureFactId), so there is one row per place and fact',
+      ),
+      RowRule(
+        columns: {'property_id', 'map_feature_id'},
+        rule: "property_id is the feature's",
+      ),
+      RowRule(
+        columns: {'deleted_at', 'map_feature_id'},
+        rule:
+            "a deleted feature's live row stays live and is read as not "
+            'there, so a restored place has its facts again',
+      ),
+      RowRule(
+        columns: {'fact_key', 'value'},
+        rule:
+            "a row whose fact_key this build doesn't know, or whose value it "
+            "can't read, is kept, read as not set and never rewritten (D16, "
+            'D17)',
       ),
     ],
   ),

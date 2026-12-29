@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../domain/details/last_time.dart';
 import '../../domain/ids.dart';
+import '../../domain/write_refusal.dart';
 import '../database.dart';
 import 'map_feature_repository.dart';
 import 'stamped_repository.dart';
@@ -27,6 +28,10 @@ class EntryFeatureRepository extends StampedRepository {
   /// same row, and other live links are soft-deleted, with one stamp. An
   /// empty list unlinks everything. A deleted feature is linked like a live
   /// one (O18, Q110), and screens show it with " (deleted)".
+  ///
+  /// A link's nest box check goes with it (S17-1, D78): unlinking deletes it
+  /// with the link's `deleted_at`, and linking again brings back the one
+  /// deleted with the link (D3), not one removed earlier.
   ///
   /// Each link, unlink and relink is kept in `changes` (the registry turns
   /// history on), and the entry itself isn't stamped. It runs inside the
@@ -69,6 +74,7 @@ class EntryFeatureRepository extends StampedRepository {
       for (final link in links) {
         if (link.deletedAt == null && !wanted.contains(link.mapFeatureId)) {
           await writer.softDelete(db.entryFeatures, link.id, s);
+          await _deleteCheck(link.id, s);
         }
       }
       for (final featureId in wanted) {
@@ -85,16 +91,87 @@ class EntryFeatureRepository extends StampedRepository {
             s,
           );
         } else if (link.deletedAt != null) {
-          await writer.update(
-            db.entryFeatures,
-            link.id,
-            const EntryFeaturesCompanion(deletedAt: Value(null)),
-            s,
-          );
+          await _restore(link, s);
         }
       }
     });
   }
+
+  /// Links entry [entryId] to feature [featureId], as [setFeatures] does,
+  /// and leaves its other links alone; returns the live link. A link that
+  /// is there already is not written.
+  ///
+  /// Refused with [WriteRefused], writing nothing: `gone` without a live
+  /// entry or without the feature on its property.
+  Future<EntryFeature> link(String entryId, String featureId) async {
+    final s = await stamp();
+    return db.transaction(() async {
+      final entry =
+          await (db.select(db.logEntries)
+                ..where((e) => e.id.equals(entryId) & e.deletedAt.isNull()))
+              .getSingleOrNull();
+      if (entry == null) {
+        throw WriteRefused(WriteRefusalReason.gone, 'no live entry $entryId');
+      }
+      final feature =
+          await (db.select(db.mapFeatures)..where(
+                (f) =>
+                    f.id.equals(featureId) &
+                    f.propertyId.equals(entry.propertyId),
+              ))
+              .getSingleOrNull();
+      if (feature == null) {
+        throw WriteRefused(WriteRefusalReason.gone, 'no feature $featureId');
+      }
+      final id = linkId(entryId, featureId);
+      final stored = await (db.select(
+        db.entryFeatures,
+      )..where((l) => l.id.equals(id))).getSingleOrNull();
+      if (stored == null) {
+        return writer.insert(
+          db.entryFeatures,
+          EntryFeaturesCompanion(
+            id: Value(id),
+            propertyId: Value(entry.propertyId),
+            logEntryId: Value(entryId),
+            mapFeatureId: Value(featureId),
+          ),
+          s,
+        );
+      }
+      return stored.deletedAt == null ? stored : _restore(stored, s);
+    });
+  }
+
+  /// Brings the deleted [link] back, with the nest box check deleted with
+  /// it.
+  Future<EntryFeature> _restore(EntryFeature link, Stamp s) async {
+    final checkId = nestBoxCheckId(link.id);
+    final check = await (db.select(
+      db.nestBoxChecks,
+    )..where((c) => c.id.equals(checkId))).getSingleOrNull();
+    final row = await writer.update(
+      db.entryFeatures,
+      link.id,
+      const EntryFeaturesCompanion(deletedAt: Value(null)),
+      s,
+    );
+    if (check?.deletedAt case final at?
+        when at.isAtSameMomentAs(link.deletedAt!)) {
+      await writer.update(
+        db.nestBoxChecks,
+        checkId,
+        const NestBoxChecksCompanion(deletedAt: Value(null)),
+        s,
+      );
+    }
+    return row!;
+  }
+
+  /// Deletes link [linkId]'s live nest box check, if it has one, with the
+  /// link's stamp [s].
+  Future<void> _deleteCheck(String linkId, Stamp s) =>
+      writer.softDelete(db.nestBoxChecks, nestBoxCheckId(linkId), s);
 
   /// The ids of the features entry [entryId] is linked to, live links
   /// only, in the order they were linked.

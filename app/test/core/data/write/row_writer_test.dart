@@ -770,6 +770,35 @@ void main() {
         ),
         stamp,
       );
+      // S17-1 (2026-12-29): the schema 10 shared tables, every column set.
+      final link = (await data.db.select(data.db.entryFeatures).get()).first;
+      await data.writer.insert(
+        data.db.nestBoxChecks,
+        NestBoxChecksCompanion(
+          id: Value(nestBoxCheckId(link.id)),
+          propertyId: Value(link.propertyId),
+          entryFeatureId: Value(link.id),
+          status: const Value('young'),
+          speciesKey: const Value('eastern_bluebird'),
+          adults: const Value(2),
+          eggs: const Value(1),
+          young: const Value(3),
+          actions: const Value('["cleaned"]'),
+          notes: const Value('Hinge is loose'),
+        ),
+        stamp,
+      );
+      await data.writer.insert(
+        data.db.featureFacts,
+        FeatureFactsCompanion(
+          id: Value(featureFactId(place.id, 'nest_box.target_species')),
+          propertyId: Value(place.propertyId),
+          mapFeatureId: Value(place.id),
+          factKey: const Value('nest_box.target_species'),
+          value: const Value('eastern_bluebird'),
+        ),
+        stamp,
+      );
       await ReminderRepository(
         data.db,
         clock: data.stamps.clock,
@@ -799,8 +828,9 @@ void main() {
       // map_symbol_choices; S05-1 (2026-12-05) map_feature_placements and
       // property_boundaries; S06-1 (2026-12-08) report_answers and reports;
       // S07-1 (2026-12-12) the five census tables; S10-1 (2026-12-22)
-      // entry_details; S15-4 (2026-12-25) feature_practices.
-      expect(tables, hasLength(25));
+      // entry_details; S15-4 (2026-12-25) feature_practices; S17-1
+      // (2026-12-29) nest_box_checks and feature_facts.
+      expect(tables, hasLength(27));
       for (final table in tables) {
         final rows = await data.db.select(table).get();
         expect(rows, isNotEmpty, reason: table.actualTableName);

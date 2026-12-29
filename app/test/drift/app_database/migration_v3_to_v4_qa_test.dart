@@ -370,6 +370,15 @@ const _v8Indexes = ['entry_details_entry', 'entry_details_property'];
 const _v9Tables = ['feature_practices'];
 const _v9Indexes = ['feature_practices_feature', 'feature_practices_property'];
 
+/// S17-1 (2026-12-29): the tables and indexes version 10 adds.
+const _v10Tables = ['nest_box_checks', 'feature_facts'];
+const _v10Indexes = [
+  'nest_box_checks_link',
+  'nest_box_checks_property',
+  'feature_facts_feature',
+  'feature_facts_property',
+];
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   late SchemaVerifier verifier;
@@ -443,6 +452,7 @@ void main() {
         ..._v7Indexes,
         ..._v8Indexes, // S10-1 (2026-12-22).
         ..._v9Indexes, // S15-4 (2026-12-25).
+        ..._v10Indexes, // S17-1 (2026-12-29).
       ]..sort(),
     );
     expect(
@@ -455,6 +465,7 @@ void main() {
         ..._v7Tables,
         ..._v8Tables, // S10-1 (2026-12-22).
         ..._v9Tables, // S15-4 (2026-12-25).
+        ..._v10Tables, // S17-1 (2026-12-29).
       ]..sort(),
     );
     expect(await _names(db, 'trigger'), isEmpty);
@@ -596,6 +607,8 @@ void main() {
           ..._v8Indexes,
           ..._v9Tables, // S15-4 (2026-12-25): left out too.
           ..._v9Indexes,
+          ..._v10Tables, // S17-1 (2026-12-29): left out too.
+          ..._v10Indexes,
         ].contains(key))
           key: undoS154(key, undoS061(key, value)),
     };
@@ -676,8 +689,8 @@ void main() {
       await service.restore(await service.prepareRestore(zip));
       // S05-1 (2026-12-05): on to version 5. S06-1 (2026-12-08): on to version 6.
       // S07-1 (2026-12-12): on to version 7.
-      // S15-4 (2026-12-25): now 9.
-      expect(await phone.db.storedSchemaVersion(), 9);
+      // S17-1 (2026-12-29): now 10.
+      expect(await phone.db.storedSchemaVersion(), 10);
       expect(await phone.db.schemaShape(), await source.db.schemaShape());
       for (final table in _v3Tables) {
         if (table == 'local_settings') continue; // The phone's own.

@@ -9,8 +9,8 @@ after the story (T1). Read only the sections cited. Focused tests only: CI runs 
 
 | Story | Size | Reads | Who | After | Status |
 | --- | --- | --- | --- | --- | --- |
-| S17-1 Tables, saving, deleting and restoring (schema v10) | L | §5.3, 5.8 | Dev A | none | To do |
-| S17-2 A box says which species it is for | S | §5.2 | Dev A | S17-1 | To do |
+| S17-1 Tables, saving, deleting and restoring (schema v10) | L | §5.3, 5.8 | Dev A | none | Ready for QA |
+| S17-2 A box says which species it is for | S | §5.2 | Dev A | S17-1 | Ready for QA |
 | S17-3 The nest box rules | M | §5.4, 5.6 | Dev B | none | To do |
 | S17-4 The practice "Nest box checks" | S | §5.1 | Dev B | none | To do |
 | S17-5 A round in Log work and on the Entry screen | M | §5.5 | Dev A | S17-1, S17-3, S17-4 | To do |
@@ -49,3 +49,12 @@ report reads go through a `NestBoxCheckRepository` read that S17-1 provides (`wa
 live check as a `BoxCheck`, of live entries and links).
 
 ## Handoffs
+
+**S17-1, S17-2 (Dev A).** Schema v10 adds `nest_box_checks` and `feature_facts`, moving no data (`_from9To10`).
+`NestBoxCheckRepository` saves, removes and reads checks and finds a day's round (`roundOn`); `EntryService` and
+`EntryFeatureRepository` delete and restore checks with the entry and the link. `FeatureFactRepository` holds what a box
+is for; the map form's "For (species)" and the sheet's "For ..." line read it through `targetSpeciesProvider`.
+Verify: `nest_box_check_repository_test`, `feature_fact_repository_test`, `migration_v9_to_v10_test`,
+`for_species_test`, and "S17-1" in the registry, wire name and id tests; earlier tests' version pins moved from 9 to 10.
+Assumed: a survey, a harvest record and checks exclude each other on one entry; a species picked for a box isn't added
+to "Species you count"; checks of a deleted box are still read. Left for S17-8: `reportTables` gains both tables.

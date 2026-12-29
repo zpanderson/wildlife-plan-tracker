@@ -144,6 +144,13 @@ final class PropertySpeciesList {
     ];
   }
 
+  /// The file's species TPWD names for a box or a house (`nestBox`, D82), in
+  /// file order, listed or not: what a box's picker offers first (S17-2).
+  List<SpeciesInfo> get boxSpecies => [
+    for (final species in catalog.species)
+      if (species.nestBox) info(species.key),
+  ];
+
   /// How many species pickers show: the row's "6 listed".
   int get listedCount => shown.length;
 

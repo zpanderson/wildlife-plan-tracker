@@ -171,8 +171,8 @@ void main() {
         'their columns, and entry_features is indexed on both ids', () async {
       // S04-2: the latest version is 4. S05-1 (2026-12-05): the latest version is 5.
       // S06-1 (2026-12-08): the latest version is 6. S07-1 (2026-12-12): 7.
-      // S15-4 (2026-12-25): now 9.
-      expect(db.schemaVersion, 9);
+      // S17-1 (2026-12-29): now 10.
+      expect(db.schemaVersion, 10);
       expect((await columnsOf('map_features')).keys.toSet(), {
         ..._common,
         'property_id',

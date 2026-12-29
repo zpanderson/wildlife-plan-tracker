@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app/app_routes.dart';
 import '../../core/app/app_theme.dart';
 import '../../core/app/census_providers.dart'
-    show watchCensusKinds, watchCensusLines;
+    show propertySpeciesListProvider, watchCensusKinds, watchCensusLines;
 import '../../core/app/route_visibility.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
@@ -21,6 +21,8 @@ import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/advice.dart';
 import '../../core/domain/census/census_advice.dart';
+import '../../core/domain/census/nest_box_check.dart'
+    show boxForLine, boxTargetSpecies, boxTypes;
 import '../../core/domain/census/route_rules.dart';
 import '../../core/domain/census/visible_acres.dart';
 import '../../core/domain/dashboard.dart';
@@ -781,6 +783,19 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
     );
   }
 
+  /// What a box is for, "For Eastern bluebird" (S17-2); null for any other
+  /// place, for a nest box that doesn't say, and until both can be read.
+  String? _forLine(MapFeatureInfo feature) {
+    if (!boxTypes.contains(feature.type)) return null;
+    final targets = ref.watch(targetSpeciesProvider(widget.propertyId)).value;
+    final species = ref
+        .watch(propertySpeciesListProvider(widget.propertyId))
+        .value;
+    if (targets == null || species == null) return null;
+    final key = boxTargetSpecies(feature.type, targets[feature.id]);
+    return key == null ? null : boxForLine(species.info(key).name);
+  }
+
   /// Copies a point's coordinates (S09-2, M3) and says so over the sheet.
   Future<void> _copy(String text) async {
     final asked = ask();
@@ -899,6 +914,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
             usedFor: placeUsesText(
               placeUsesOf(usedFor, plans: plans.requireValue, today: today),
             ),
+            forLine: _forLine(feature),
             placeLine: line,
             acresLine: routeAcres?.line,
             acresAdvice: routeAcres?.advice,
@@ -1043,6 +1059,7 @@ class _Details extends StatelessWidget {
     required this.feature,
     required this.choices,
     required this.usedFor,
+    this.forLine,
     this.placeLine,
     this.acresLine,
     this.acresAdvice,
@@ -1058,6 +1075,9 @@ class _Details extends StatelessWidget {
 
   /// The practices it is used for (`placeUsesText`); null for none.
   final String? usedFor;
+
+  /// What a box is for: "For Eastern bluebird" (S17-2); null for none.
+  final String? forLine;
 
   /// The line for the place shown: "Here since Jun 14, 2022", "Removed Jun
   /// 2, 2025" and so on (S05-3 AC6); null for none.
@@ -1094,6 +1114,7 @@ class _Details extends StatelessWidget {
     final advice = measure.advice;
     final notes = feature.notes;
     final usedFor = this.usedFor;
+    final forLine = this.forLine;
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
       child: Column(
@@ -1134,6 +1155,12 @@ class _Details extends StatelessWidget {
               key: const ValueKey('feature-sheet-practice'),
               icon: Icons.assignment_outlined,
               text: UsedForTexts.line(usedFor),
+            ),
+          if (forLine != null)
+            _Line(
+              key: const ValueKey('feature-sheet-for-species'),
+              icon: Icons.pets,
+              text: forLine,
             ),
           if (notes != null)
             _Line(

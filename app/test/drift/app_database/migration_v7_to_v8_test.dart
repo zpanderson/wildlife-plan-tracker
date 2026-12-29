@@ -197,9 +197,9 @@ void main() {
       '6.1 has it: the common columns, four more, two foreign keys, one CHECK '
       '(the key is not blank), two indexes and no UNIQUE', () async {
     final db = source.db;
-    // S15-4 (2026-12-25): now 9.
-    expect(db.schemaVersion, 9);
-    expect(await _userVersion(db), 9);
+    // S17-1 (2026-12-29): now 10.
+    expect(db.schemaVersion, 10);
+    expect(await _userVersion(db), 10);
     final columns = {
       for (final c
           in await db.customSelect('PRAGMA table_info(entry_details)').get())
@@ -341,9 +341,13 @@ void main() {
     expect(integrity.data.values.single, 'ok');
     expect(await db.foreignKeyProblems(), 0);
     // S15-4 (2026-12-25): a fresh one is version 9, whose table this lacks.
+    // S17-1 (2026-12-29): and version 10, whose two it lacks.
     expect(await db.schemaShape(), [
       for (final line in await source.db.schemaShape())
-        if (!line.contains('feature_practices')) line,
+        if (!line.contains('feature_practices') &&
+            !line.contains('nest_box_checks') &&
+            !line.contains('feature_facts'))
+          line,
     ]);
 
     final objects = await _objects(db);
@@ -450,9 +454,9 @@ void main() {
         stopped++;
       }
       final db = AppDatabase(NativeDatabase(file));
-      // S15-4 (2026-12-25): the start goes on to version 9, whose statements
-      // are stopped at here too.
-      expect(await db.storedSchemaVersion(), 9, reason: at);
+      // S15-4 (2026-12-25): the start goes on to version 9, and S17-1
+      // (2026-12-29) to version 10, whose statements are stopped at here too.
+      expect(await db.storedSchemaVersion(), 10, reason: at);
       expect(await db.schemaShape(), await source.db.schemaShape(), reason: at);
       expect(await _snapshot(db, tables), before, reason: at);
       expect(await db.foreignKeyProblems(), 0, reason: at);
@@ -492,8 +496,8 @@ void main() {
     ]);
     final service = phone.service();
     await service.restore(await service.prepareRestore(zip));
-    // S15-4 (2026-12-25): now 9.
-    expect(await phone.db.storedSchemaVersion(), 9);
+    // S17-1 (2026-12-29): now 10.
+    expect(await phone.db.storedSchemaVersion(), 10);
     final after = await _snapshot(phone.db, tables);
     for (final table in tables) {
       if (table == 'local_settings') continue; // The phone's own.

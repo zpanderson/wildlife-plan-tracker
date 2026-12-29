@@ -7,6 +7,32 @@ import '../map/map_feature.dart' show MapFeatureType;
 /// The kinds of place that are checked as boxes.
 const boxTypes = {MapFeatureType.nestBox, MapFeatureType.batHouse};
 
+/// `feature_facts.fact_key`: a place's own facts. A list that grows (D17),
+/// with permanent words (D6, D109).
+abstract final class FeatureFactKeys {
+  /// What a box is for: a catalog or custom species key.
+  static const targetSpecies = 'nest_box.target_species';
+}
+
+/// The species a place of [type] is for: [stored], its
+/// [FeatureFactKeys.targetSpecies]; else `bats` for a bat house, and null
+/// for a nest box that doesn't say. Null for any other place, whatever is
+/// stored (it may have been a box).
+String? boxTargetSpecies(MapFeatureType type, String? stored) => switch (type) {
+  MapFeatureType.batHouse => stored ?? 'bats',
+  MapFeatureType.nestBox => stored,
+  _ => null,
+};
+
+/// What a box says it is for: "For Eastern bluebird".
+String boxForLine(String speciesName) => 'For $speciesName';
+
+/// The most a check takes (nest box design 5.3, 5.6): a number past it, or
+/// below zero, and a note over its length block a save.
+const maxBoxAdults = 99999;
+const maxBoxEggsOrYoung = 999;
+const maxBoxNotesLength = 500;
+
 /// `nest_box_checks.status`: what is in the box. A list that grows (D17),
 /// with permanent words (D6).
 abstract final class BoxStatuses {

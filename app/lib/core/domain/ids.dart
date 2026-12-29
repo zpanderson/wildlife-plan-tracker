@@ -115,3 +115,15 @@ String entryDetailId(String logEntryId, String detailKey) =>
 /// [practiceKey] (`feature_practices`, S15-4; D19, D102).
 String featurePracticeId(String featureId, String practiceKey) =>
     derivedId(['feature_practices', featureId, practiceKey]);
+
+/// The id of the nest box check on the link [entryFeatureId] between an
+/// entry and a box (S17-1, D78): [derivedId] of `nest_box_checks` and the
+/// link's id. A round has one check per box at most, on every phone (D1).
+String nestBoxCheckId(String entryFeatureId) =>
+    derivedId(['nest_box_checks', entryFeatureId]);
+
+/// The id of map feature [featureId]'s fact [factKey] (S17-1, D109), such
+/// as `nest_box.target_species`: [derivedId] of `feature_facts`, the
+/// feature id and the key (D1).
+String featureFactId(String featureId, String factKey) =>
+    derivedId(['feature_facts', featureId, factKey]);
