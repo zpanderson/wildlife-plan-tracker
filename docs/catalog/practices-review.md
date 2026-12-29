@@ -184,6 +184,23 @@ Noted, without changing the defaults:
   lands. No edition gives a planting window for it, so Jan–Dec stands;
   Appendix N's September and October planting is for food plots.
 
+## Changes in version 10 (2026-12-29)
+
+Versions 6 to 9 (S08-9, S11-4, S12-1, S13-2) add words, help and places to
+the practices and change no unit, window or frequency. Version 10 (S17-4)
+adds one practice at the end of the file, with a new permanent key (D6). No
+existing key or entry changes, and `source` is unchanged. PWD-888's and
+PWD-885's items for nongame census (`census.nongame`) name it in their
+`catalogKeys`.
+
+| Key | Name | Unit | Window | Frequency | TPWD source | Finding |
+| --- | --- | --- | --- | --- | --- | --- |
+| `nest_box_checks` | Nest box checks | each | Feb–Jul | Ongoing | EP/XT Appendix A: Census, p. 2, "Census and Monitoring of Nongame Wildlife Species" | No TPWD default: "regular, periodic counts", with no window or frequency. February to July is the app's starter default. |
+
+TPWD's text, read on 2026-12-20, doesn't name nest box checks as a census
+method, and no text read says whether a district accepts them
+(`docs/design/nest-boxes.md`, sections 2 and 9).
+
 ## Notes kept out of practices.json
 
 Version 3's `source` also said the following, which isn't for the About

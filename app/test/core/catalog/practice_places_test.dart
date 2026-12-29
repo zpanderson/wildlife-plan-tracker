@@ -105,6 +105,8 @@ const _groups = [
     gives: 'Nothing',
   ),
   (keys: ['camera_survey'], picked: 'Game camera', gives: 'Nothing'),
+  // S17-4: a round is one check, however many boxes.
+  (keys: ['nest_box_checks'], picked: 'Nest box, bat house', gives: 'Nothing'),
   (
     keys: [
       'aerial_counts',
@@ -136,6 +138,7 @@ Set<MapFeatureType>? _typesOf(String text) => switch (text) {
     MapFeatureType.batHouse,
     MapFeatureType.raptorPole,
   },
+  'Nest box, bat house' => {MapFeatureType.nestBox, MapFeatureType.batHouse},
   'Feeder' => {MapFeatureType.feeder},
   'Water source' => {MapFeatureType.waterSource},
   'Erosion structure' => {MapFeatureType.erosionStructure},
@@ -182,9 +185,9 @@ void main() {
   );
 
   group("S12-1: the bundled file, against the design's groups", () {
-    test('S12-1: the groups name each of the 51 practices once', () {
+    test('S12-1: the groups name each of the 52 practices once', () {
       final keys = [for (final group in _groups) ...group.keys];
-      expect(keys, hasLength(51));
+      expect(keys, hasLength(52));
       expect(keys.toSet(), {for (final p in catalog.practices) p.key});
     });
 

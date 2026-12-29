@@ -70,6 +70,8 @@ final expectedRows = <(String, Activity, String, PracticeUnit, (int, int), Frequ
   // S06-16 AC1: version 5 adds the form's two practices, at the end.
   ('fence_modification', Activity.habitatControl, 'Fence modification', PracticeUnit.miles, (1, 12), Frequency.once),
   ('tame_grass_transition', Activity.supplementalFood, 'Transition management of tame grass monocultures', PracticeUnit.acres, (1, 12), Frequency.once),
+  // S17-4: version 10 adds it at the end.
+  ('nest_box_checks', Activity.census, 'Nest box checks', PracticeUnit.each, (2, 7), Frequency.ongoing),
 ];
 // dart format on
 
@@ -134,10 +136,11 @@ void main() {
   // S11-4: version 7 adds the amount's help, on 2026-12-23.
   // S12-1: version 8 adds what a practice picks on the map, the same day.
   // S13-2: version 9 adds bat houses and raptor poles to it, the same day.
-  test('S01-3 AC1: the bundled file parses to 51 practices with metadata', () {
-    expect(catalog.practices, hasLength(51));
-    expect(catalog.version, 9);
-    expect(catalog.updated, '2026-12-23');
+  // S17-4: version 10 adds "Nest box checks" (52), on 2026-12-29.
+  test('S01-3 AC1: the bundled file parses to 52 practices with metadata', () {
+    expect(catalog.practices, hasLength(52));
+    expect(catalog.version, 10);
+    expect(catalog.updated, '2026-12-29');
     expect(catalog.source.trim(), isNotEmpty);
   });
 
@@ -154,7 +157,8 @@ void main() {
       Activity.supplementalWater: 6,
       Activity.supplementalFood: 6,
       Activity.supplementalShelter: 7,
-      Activity.census: 10,
+      // S17-4: nest box checks.
+      Activity.census: 11,
     });
   });
 
@@ -214,9 +218,14 @@ void main() {
     final others = catalog.practices.where(
       (p) => !calendarWindows.containsKey(p.key),
     );
-    // S06-16 AC1: version 5's two practices are year-round (40).
-    expect(others, hasLength(40));
-    const tpwdWindows = {'cowbird_control', 'browse_surveys'};
+    // S06-16 AC1: version 5's two practices are year-round (40). S17-4:
+    // nest box checks have the app's own starter window, February to July.
+    expect(others, hasLength(41));
+    const tpwdWindows = {
+      'cowbird_control',
+      'browse_surveys',
+      'nest_box_checks',
+    };
     expect(catalog.byKey('cowbird_control')!.defaultWindow, TimingWindow(3, 5));
     expect(catalog.byKey('browse_surveys')!.defaultWindow, TimingWindow(12, 2));
     for (final practice in others.where((p) => !tpwdWindows.contains(p.key))) {
@@ -258,7 +267,7 @@ void main() {
   test(
     'S01-3 AC6: every practice matches the catalog table, in file order',
     () {
-      expect(expectedRows, hasLength(51));
+      expect(expectedRows, hasLength(52));
       expect(
         catalog.practices.map((p) => p.key).toList(),
         expectedRows.map((r) => r.$1).toList(),
@@ -418,6 +427,7 @@ void main() {
       'browse_surveys',
       'nongame_species_surveys',
       'camera_survey',
+      'nest_box_checks',
     ]);
     final fileOrder = catalog.practices
         .where((p) => p.activity == Activity.census)
@@ -453,28 +463,30 @@ void main() {
 
     // S11-4 (2026-12-23): version 7 adds `amountHelp` to version 6's words.
     // S12-1 (2026-12-23): the bundled file is version 8, which adds
-    // `places`; S13-2's version 9 changes those alone.
-    test(
-      'S08-9, S11-4, S12-1, S13-2: version 9 is version 5 with the words, the '
-      "amount's help and the places added: nothing else changes",
-      () {
-        List<Map<String, Object?>> practicesIn(String path) =>
-            ((jsonDecode(File(path).readAsStringSync())
-                        as Map<String, Object?>)['practices']!
-                    as List<Object?>)
-                .cast<Map<String, Object?>>();
-        final v5 = practicesIn('test/core/catalog/fixtures/practices_v5.json');
-        final v9 = practicesIn('assets/catalog/practices.json');
-        expect(v9, hasLength(v5.length));
-        for (final (i, before) in v5.indexed) {
-          final after = {...v9[i]}
-            ..remove('countWord')
-            ..remove('amountHelp')
-            ..remove('places');
-          expect(after, before, reason: '${before['key']}');
-        }
-      },
-    );
+    // `places`; S13-2's version 9 changes those alone. S17-4's version 10
+    // adds one practice at the end.
+    test('S08-9, S11-4, S12-1, S13-2, S17-4: version 10 is version 5 with the '
+        "words, the amount's help, the places and nest box checks added: "
+        'nothing else changes', () {
+      List<Map<String, Object?>> practicesIn(String path) =>
+          ((jsonDecode(File(path).readAsStringSync())
+                      as Map<String, Object?>)['practices']!
+                  as List<Object?>)
+              .cast<Map<String, Object?>>();
+      final v5 = practicesIn('test/core/catalog/fixtures/practices_v5.json');
+      final v10 = practicesIn('assets/catalog/practices.json');
+      expect(
+        [for (final p in v10.skip(v5.length)) p['key']],
+        ['nest_box_checks'],
+      );
+      for (final (i, before) in v5.indexed) {
+        final after = {...v10[i]}
+          ..remove('countWord')
+          ..remove('amountHelp')
+          ..remove('places');
+        expect(after, before, reason: '${before['key']}');
+      }
+    });
 
     test('S08-9: the field is optional; a word that is missing, empty, '
         'padded or not an object reads as absent and the file still loads', () {

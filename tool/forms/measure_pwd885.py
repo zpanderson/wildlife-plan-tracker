@@ -630,7 +630,7 @@ def measure(folder):
         if bare(title) not in printed:
             raise NotMeasured('No such heading: %r' % title)
     return dict(
-        format=1, version=1,
+        format=1, version=2,
         about=('TPWD\'s plan form PWD 885-W7000 (07/08) as data, written by '
                'tool/forms/measure_pwd885.py (S14-1). Generated: change '
                'tool/forms/pwd885_fields.py, not this file. Places are '

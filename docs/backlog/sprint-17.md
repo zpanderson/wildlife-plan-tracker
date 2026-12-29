@@ -11,8 +11,8 @@ after the story (T1). Read only the sections cited. Focused tests only: CI runs 
 | --- | --- | --- | --- | --- | --- |
 | S17-1 Tables, saving, deleting and restoring (schema v10) | L | §5.3, 5.8 | Dev A | none | To do |
 | S17-2 A box says which species it is for | S | §5.2 | Dev A | S17-1 | To do |
-| S17-3 The nest box rules | M | §5.4, 5.6 | Dev B | none | To do |
-| S17-4 The practice "Nest box checks" | S | §5.1 | Dev B | none | To do |
+| S17-3 The nest box rules | M | §5.4, 5.6 | Dev B | none | Ready for QA |
+| S17-4 The practice "Nest box checks" | S | §5.1 | Dev B | none | Ready for QA |
 | S17-5 A round in Log work and on the Entry screen | M | §5.5 | Dev A | S17-1, S17-3, S17-4 | To do |
 | S17-6 Checking box by box | L | §1.3, 5.5, 5.6 | Dev A | S17-5 | To do |
 | S17-7 The season, on the round and on the box | M | §5.7 | Dev B | S17-1, S17-3 | To do |
@@ -49,3 +49,23 @@ report reads go through a `NestBoxCheckRepository` read that S17-1 provides (`wa
 live check as a `BoxCheck`, of live entries and links).
 
 ## Handoffs
+
+### S17-3 (Dev B, 2026-12-29)
+
+- `core/domain/census/nest_box_rules.dart` (boxes, occupant, attempts, season, chips, proposal, today's round) and
+  `nest_box_texts.dart` (labels, lines, advice); the three field errors are in `census_validation.dart`.
+- Verify: `nest_box_rules_test.dart`, `nest_box_texts_test.dart`, `census_validation_test.dart`.
+- Read beyond the design: `fledged` or `failed` with another species in the open nest is its own attempt, so a
+  sparrow's brood isn't the bluebirds'. A species no list names is "not known", never "native".
+- Worded "A native species", not "bird": bats and squirrels use boxes. A box off the map that day has the advice every
+  place has (`entryFeaturesAdvice`), so none was added.
+
+### S17-4 (Dev B, 2026-12-29)
+
+- `nest_box_checks` ends `practices.json` (version 10); `census.nongame` names it in `pwd_888.json` (version 5). It
+  fits that item only, so its work goes there with no `nongame.kind` answer (`form_details_test.dart`).
+- `pwd_885.json` (version 2) names it too, because the scan "Part VIII's 58 items are the PWD-888's" needs it. So a read
+  plan with the nongame box ticked now asks which practice, survey or checks (`plan_proposals_test.dart`).
+- `form_sources_test.dart` now asks `placeBy`'s question only of practices that fit several items.
+- Left for S17-5: the kind in `census_kinds.dart`; `census_form_test.dart` switches over every kind, so it wouldn't
+  compile. "Method and dates:" stays blank for checks until S17-8.

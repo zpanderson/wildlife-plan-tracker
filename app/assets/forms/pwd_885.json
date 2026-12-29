@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 1,
+  "version": 2,
   "about": "TPWD's plan form PWD 885-W7000 (07/08) as data, written by tool/forms/measure_pwd885.py (S14-1). Generated: change tool/forms/pwd885_fields.py, not this file. Places are left, top, right, bottom in points from the page's top left.",
   "form": {"id":"pwd885","number":"PWD 885-W7000","edition":"07/08","code":"PWD-885","name":"Texas Parks and Wildlife Department: Wildlife Management Plan (PWD-885)","publisher":"Texas Parks and Wildlife Department","title":["1-D-1 Open Space Agricultural Valuation","Wildlife Management Plan for the Year(s)"],"footer":"PWD 885-W7000 (07/08)","pages":10,"width":612.0,"height":792.0,"files":[{"name":"Wildlife Management Plan (PWD-885), Word file","url":"https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.doc","sha256":"22e5151bb6de2d89f122247f76a8973cac977746126d8c95a187b2da9bb9d66b","retrieved":"2026-12-08"},{"name":"Wildlife Management Plan (PWD-885), TPWD's PDF made with Word","url":"https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf","sha256":"426efb0d2d09715a278223ebd47faa3c55ba2287454ee2f7d2bfeffd950d6141","retrieved":"2026-12-08"}],"credit":"Information courtesy Texas Parks and Wildlife Department © 2008","terms":"TPWD's copyright policy (https://tpwd.texas.gov/site/policies/copyright-policy, read 2026-12-07): noncommercial use with full credit; nothing sold without TPWD's written permission. Carried on the owner's decision O63 while TPWD's permission is looked into."},
   "parts": [
@@ -80,7 +80,7 @@
     {"key":"census.harvest_data","part":"part8.census","activity":"census","title":"Harvest data collection/record keeping:","catalogKeys":["harvest_records"]},
     {"key":"census.browse_surveys","part":"part8.census","activity":"census","title":"Browse utilization surveys","note":"(thirty 12-foot circular plots required)","catalogKeys":["browse_surveys"]},
     {"key":"census.protected_species","part":"part8.census","activity":"census","title":"Census of endangered, threatened, or protected wildlife.","catalogKeys":["nongame_species_surveys"]},
-    {"key":"census.nongame","part":"part8.census","activity":"census","title":"Census and monitoring of nongame wildlife species.","catalogKeys":["nongame_species_surveys"]},
+    {"key":"census.nongame","part":"part8.census","activity":"census","title":"Census and monitoring of nongame wildlife species.","catalogKeys":["nongame_species_surveys","nest_box_checks"]},
     {"key":"census.miscellaneous","part":"part8.census","activity":"census","title":"Miscellaneous Counts:","catalogKeys":["camera_survey"]}
   ],
   "anchors": [

@@ -237,14 +237,15 @@ bool _isOurWordSample(File file) =>
 
 void main() {
   group('S06-2 AC1: the bundled form file', () {
-    test('S06-2 AC1: format 1, version 4, form pwd888, number "PWD 888-W7000" '
+    test('S06-2 AC1: format 1, version 5, form pwd888, number "PWD 888-W7000" '
         'and revision "07/08"', () {
       expect(form.format, 1);
       // S07-14 (2026-12-17): version 2 adds the census items' fill rules
       // (AC2 below holds that nothing else changed). S10-3 (2026-12-22):
       // version 3 adds the rules over what entries say (O89, O90). S13-2
       // (2026-12-23): version 4 adds those over the map (map-work.md 4.4).
-      expect(form.version, 4);
+      // S17-4 (2026-12-29): version 5 adds a practice to the nongame census.
+      expect(form.version, 5);
       expect(form.form, 'pwd888');
       expect(form.number, 'PWD 888-W7000');
       expect(form.revision, '07/08');
@@ -939,7 +940,8 @@ void main() {
     /// changed put back (S10-3, 2026-12-22): a detail rule's field carries
     /// again, "Size:" adds the seasons' acres, and no item has `placeBy`.
     /// What version 4 added comes out too (S13-2, 2026-12-23): the rules over
-    /// the map, each on a field that carries.
+    /// the map, each on a field that carries. So does version 5's practice
+    /// (S17-4, 2026-12-29).
     Map<String, Object?> asVersionOne(Map<String, Object?> decoded) {
       void walk(List<Object?> fields) {
         for (final f in fields.cast<Map<String, Object?>>()) {
@@ -980,6 +982,7 @@ void main() {
         for (final item
             in (part['items']! as List<Object?>).cast<Map<String, Object?>>()) {
           item.remove('placeBy');
+          (item['catalogKeys'] as List<Object?>?)?.remove('nest_box_checks');
           walk((item['fields'] as List<Object?>?) ?? const []);
         }
       }
@@ -993,7 +996,7 @@ void main() {
         '`workDate` and `workDates`', () {
       final decoded = jsonDecode(text) as Map<String, Object?>;
       expect(decoded['format'], 1);
-      expect(decoded['version'], 4);
+      expect(decoded['version'], 5);
       expect(censusFills(decoded), [
         'pwd888.census.spotlight.species censusSpecies',
         'pwd888.census.spotlight.route_length routeLength',

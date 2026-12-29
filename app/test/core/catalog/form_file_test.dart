@@ -342,7 +342,7 @@ void main() {
       final text = File('assets/forms/pwd_888.json').readAsStringSync();
       final old = parseFormDefinition(text, rules: v060);
       final now = parseFormDefinition(text);
-      expect(old.version, 4);
+      expect(old.version, 5);
       const newer = {
         'censusSpecies',
         'routeLength',

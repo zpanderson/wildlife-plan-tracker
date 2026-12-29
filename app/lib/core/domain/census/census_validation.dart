@@ -71,6 +71,15 @@ const maxReadingYards = 999;
 /// Miles driven while reading, two decimals.
 const maxRouteMiles = 999.0;
 
+/// Adults in a nest box or a bat house, which holds a colony (S17-3).
+const maxBoxAdults = 99999;
+
+/// Eggs, and young, in a box.
+const maxBoxEggsOrYoung = 999;
+
+/// A box's note, in characters.
+const maxBoxNotesLength = 500;
+
 /// The last minute of a day (D2).
 const lastMinuteOfDay = 1439;
 
@@ -286,3 +295,14 @@ String? measurementDateError(DateTime? date, DateTime today) =>
 String? customSpeciesNameError(String text) => text.trim().isEmpty
     ? enterSpeciesNameMessage
     : maxLengthError(text, maxCustomSpeciesNameLength);
+
+/// Adults in a box: a whole number, 0 to 99,999; empty is not counted.
+String? boxAdultsError(String text) =>
+    _wholeNumberError(text, min: 0, max: maxBoxAdults);
+
+/// Eggs, or young, in a box: a whole number, 0 to 999; empty is not counted.
+String? boxEggsOrYoungError(String text) =>
+    _wholeNumberError(text, min: 0, max: maxBoxEggsOrYoung);
+
+/// A box's note: 500 characters at most.
+String? boxNotesError(String text) => maxLengthError(text, maxBoxNotesLength);

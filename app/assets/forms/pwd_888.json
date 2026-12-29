@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 4,
+  "version": 5,
   "form": "pwd888",
   "number": "PWD 888-W7000",
   "revision": "07/08",
@@ -1750,7 +1750,7 @@
         {
           "key": "census.nongame",
           "title": "Census and monitoring of nongame wildlife species.",
-          "catalogKeys": ["nongame_species_surveys"],
+          "catalogKeys": ["nongame_species_surveys", "nest_box_checks"],
           "placeBy": {"detail": "nongame.kind", "option": "nongame"},
           "fields": [
             {"key": "checked", "kind": "check", "wordField": 445, "fill": {"rule": "workLogged"}},
