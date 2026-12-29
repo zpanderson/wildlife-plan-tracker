@@ -127,12 +127,15 @@ final entryMapCheckProvider = Provider.autoDispose
       final catalog = ref.watch(catalogProvider).value;
       if (entry == null || places == null || catalog == null) return null;
       final plans = ref.watch(propertyPlansProvider(entry.propertyId)).value;
-      if (plans == null) return null;
+      final chosen = ref.watch(propertyPlacesProvider(entry.propertyId));
+      if (plans == null || chosen == null) return null;
       final key = entry.practiceKey;
       final picked = pickedPlacesIn(
         (entries: [entry], places: {id: places}),
         plans: plans,
         catalog: catalog,
+        chosen: chosen,
+        today: ref.watch(todayProvider),
       );
       return entryMapCheck(
         entry.toInfo(),

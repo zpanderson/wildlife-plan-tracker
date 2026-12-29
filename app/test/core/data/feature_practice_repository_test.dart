@@ -174,6 +174,37 @@ void main() {
     expect(await placesOf(warm), {north, south});
   });
 
+  test(
+    'S16-1: each place ever chosen has the year it was chosen, a deleted '
+    "one too; one taken off isn't there, and put back keeps its year",
+    () async {
+      final [warm] = await savedPlan(['Warm plots']);
+      final north = await place('North plot');
+      final south = await place('South plot');
+      final year = data.stamps.stamp.at.toLocal().year;
+      await uses.setPlaces(ranch, warm, [north]);
+      data.stamps.advance(const Duration(days: 400));
+      await uses.setPlaces(ranch, warm, [north, south]);
+      final read = await uses.getForProperty(ranch);
+      expect(read.everChosenFor(warm).toSet(), {
+        (featureId: north, sinceYear: year),
+        (featureId: south, sinceYear: year + 1),
+      });
+      await uses.setPlaces(ranch, warm, [south]);
+      await features.softDelete(south);
+      final later = await uses.getForProperty(ranch);
+      expect(later.placesOf(warm), isEmpty);
+      expect(later.everChosenFor(warm), [
+        (featureId: south, sinceYear: year + 1),
+      ]);
+      await uses.setPlaces(ranch, warm, [north]);
+      expect(
+        (await uses.getForProperty(ranch)).everChosenFor(warm),
+        contains((featureId: north, sinceYear: year)),
+      );
+    },
+  );
+
   test("S15-4: a place that is missing, deleted or another property's, and a "
       'practice no plan has, are refused with nothing written', () async {
     final [warm] = await savedPlan(['Warm plots']);

@@ -9,6 +9,7 @@ import '../practice_unit.dart';
 import 'feature_details.dart';
 import 'map_feature.dart';
 import 'picked_places.dart';
+import 'plan_amount.dart';
 import 'practice_places.dart';
 
 /// The map's word on one practice's target.
@@ -23,7 +24,8 @@ final class TargetSuggestion {
   /// and only when it is tapped. Null when there is nothing to offer.
   final String? offer;
 
-  /// "Your plan says 8 acres. The places you chose measure 6.5 acres.", or
+  /// "Your plan says 8 acres. The places you chose measure 6.5 acres.", with
+  /// what that means when they count as the plan's 8 ([isCloseToPlan]), or
   /// why there is no measure. Null when the two agree.
   final String? advice;
 
@@ -62,8 +64,9 @@ int _scale(PlaceMeasure measure) => switch (measure) {
 /// (`placesFor(entry, unit)`), measured by [planPlacesAmount].
 ///
 /// Null when the map has nothing to say: nothing chosen that it measures,
-/// a [unit] that isn't the measure's, or a target that agrees once it
-/// is rounded as the measure is.
+/// a [unit] that isn't the measure's, or a target that agrees once it is
+/// rounded as sizes are shown. A quarter acre doesn't agree with a plan's
+/// 0.3, though both show as 0.3: the work wouldn't count as the plan's.
 TargetSuggestion? suggestTarget({
   required PracticePlaces? places,
   required PracticeUnit? unit,
@@ -88,14 +91,28 @@ TargetSuggestion? suggestTarget({
   if (target == null) {
     return TargetSuggestion._(amount: amount, offer: words.useTheMap(amount));
   }
+  final plan = words.planSays(target);
+  if (measure == PlaceMeasure.count) {
+    if (target == amount) return null;
+    final chose = 'You chose ${formatNumber(amount)} on the map.';
+    return TargetSuggestion._(
+      amount: amount,
+      advice: '$plan $chose',
+      plan: plan,
+    );
+  }
   final scale = _scale(measure);
-  if ((target * scale).round() == (amount * scale).round() &&
-      (measure != PlaceMeasure.count || target == amount)) {
+  final close = isCloseToPlan(amount, target);
+  if (close && (target * scale).round() == (amount * scale).round()) {
     return null;
   }
-  final says = measure == PlaceMeasure.count
-      ? 'You chose ${formatNumber(amount)} on the map.'
-      : 'The places you chose measure ${words.amountText(amount)}.';
-  final plan = 'Your plan says ${words.amountText(target)}.';
-  return TargetSuggestion._(amount: amount, advice: '$plan $says', plan: plan);
+  final says = words.planAndPlaces(target, amount);
+  return TargetSuggestion._(
+    amount: amount,
+    advice: close
+        ? "$says That's close enough: work at all of them counts as "
+              '${words.amountText(target)}.'
+        : says,
+    plan: plan,
+  );
 }

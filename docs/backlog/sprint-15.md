@@ -48,6 +48,7 @@ The mock-ups in §2 are the texts. Where one doesn't say:
 **Q311 (owner, later; doesn't block v0.12.0).** A plot that reads "2.0 acres" can be 1.99, so a plan for 2 acres
 stays at "1.99 of 2 acres" and isn't done, as it has since v0.8.2. Should a practice count as done when its total
 matches the target to a tenth of an acre? It changes when a practice counts, so it is the owner's call.
+**Answered (O103):** the plan's amount counts when the map is within 10% of it: S16-1, v0.12.1.
 
 ## Handoffs
 

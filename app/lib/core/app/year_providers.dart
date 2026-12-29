@@ -140,7 +140,8 @@ final shownYearProvider = Provider.autoDispose<int>((ref) {
 
 /// A property's entries of a year as they count toward it, each place once
 /// for a practice (S13-1, D91). It waits for the catalog, which says what a
-/// practice picks, only when an entry's amount is its places.
+/// practice picks, and for the places chosen for each (S16-1), only when an
+/// entry's amount is its places.
 final countedYearProvider = Provider.autoDispose
     .family<AsyncValue<CountedYear>, PropertyYear>((ref, key) {
       final plans = ref.watch(propertyPlansProvider(key.propertyId));
@@ -152,12 +153,24 @@ final countedYearProvider = Provider.autoDispose
       if (catalog != null && !catalog.hasValue && !catalog.hasError) {
         return const AsyncLoading();
       }
+      if (hasPlaces) {
+        for (final read in [
+          ref.watch(placeUsesProvider(key.propertyId)),
+          ref.watch(livePlacesProvider(key.propertyId)),
+        ]) {
+          if (!read.hasValue && !read.hasError) return const AsyncLoading();
+        }
+      }
       return AsyncData(
         countedWork(
           work.requireValue,
           year: key.year,
           plans: plans.requireValue,
           catalog: catalog?.value,
+          chosen: hasPlaces
+              ? ref.watch(propertyPlacesProvider(key.propertyId))
+              : null,
+          today: ref.watch(todayProvider),
         ),
       );
     });

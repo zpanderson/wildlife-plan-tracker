@@ -619,6 +619,8 @@ void main() {
         asked.add((key, unit));
         return _plots;
       },
+      chosen: null,
+      today: _aug,
     );
     expect(picked.keys, ['jan']);
     expect(asked, [('food_plots_warm_season', PracticeUnit.acres)]);
