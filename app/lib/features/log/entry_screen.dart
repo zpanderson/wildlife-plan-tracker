@@ -19,6 +19,7 @@ import '../../core/domain/map/feature_details.dart';
 import '../../core/domain/map/logged_site.dart';
 import '../../core/domain/photos/photo_item.dart';
 import '../../core/domain/attachments.dart';
+import '../../core/domain/census/census_kinds.dart' show CensusKind;
 import '../../core/domain/census/census_texts.dart';
 import '../../core/domain/census/tally.dart' show TallyTexts;
 import '../../core/domain/photos/photo_messages.dart';
@@ -179,8 +180,13 @@ class _EntryScreenState extends ConsumerState<EntryScreen>
     final photos = ref.read(entryPhotosProvider(entry.id)).value ?? const [];
     // S03-18 AC7: and its receipts and documents.
     final files = ref.read(entryDocumentsProvider(entry.id)).value ?? const [];
-    // S07-7 AC9: and its counts or harvest details.
-    final kind = ref.read(entryCensusProvider(entry.id)).value?.kind;
+    // S07-7 AC9: and its counts or harvest details; and a round's checks
+    // (S17-5), once it has one.
+    final census = ref.read(entryCensusProvider(entry.id)).value;
+    final kind = switch (census?.kind) {
+      CensusKind.nestBoxCheck when census!.checks.isEmpty => null,
+      final kind => kind,
+    };
     final withIt = deletedWithText(
       photos.length,
       files: files.length,

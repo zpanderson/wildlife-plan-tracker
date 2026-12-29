@@ -19,6 +19,8 @@ import '../domain/census/count_lines.dart';
 import '../domain/census/count_runs.dart' show LoggedRun, linkedShapes;
 import '../domain/census/herd_figures.dart'
     show IncidentalObservation, censusYearOf;
+import '../domain/census/nest_box_check.dart' show BoxCheck;
+import '../domain/census/nest_box_texts.dart' show nestBoxRoundLine;
 import '../domain/census/route_rules.dart' show OneRoute, runRouteOf;
 import '../domain/census/species.dart';
 import '../domain/census/species_list.dart';
@@ -26,6 +28,7 @@ import '../domain/entry_rules.dart';
 import '../domain/map/feature_details.dart' show NamedFeature;
 import '../platform/screen_awake.dart';
 import 'route_visibility.dart';
+import 'year_providers.dart' show propertyPlansProvider;
 
 /// Property [propertyId]'s `property_species` rows (S07-4 AC10) as the
 /// species rules read them, emitted again on each change.
@@ -109,9 +112,9 @@ final censusSummariesProvider = StreamProvider.autoDispose
 
 /// Each census entry's tile line by entry id (S07-7 AC10; S07-3 AC16): a
 /// survey's counts or a harvest record's parts, named by the species file
-/// and the property's own species. A list with no census entry reads
-/// nothing. An error when the summaries, the species file or the
-/// property's species can't be read.
+/// and the property's own species; a round's boxes (S17-5). A list with no
+/// census entry reads nothing. An error when the summaries, the checks, the
+/// species file or the property's species can't be read.
 final censusLinesProvider = Provider.autoDispose
     .family<AsyncValue<Map<String, String>>, CensusLinesKey>((ref, key) {
       if (key.entryIds.isEmpty) return const AsyncData({});
@@ -119,9 +122,14 @@ final censusLinesProvider = Provider.autoDispose
       if (summaries case AsyncError(:final error, :final stackTrace)) {
         return AsyncError(error, stackTrace);
       }
-      if (!summaries.hasValue) return const AsyncLoading();
+      final checks = ref.watch(boxChecksProvider(key.propertyId));
+      if (checks case AsyncError(:final error, :final stackTrace)) {
+        return AsyncError(error, stackTrace);
+      }
+      if (!summaries.hasValue || !checks.hasValue) return const AsyncLoading();
       final found = summaries.requireValue;
-      if (found.isEmpty) return const AsyncData({});
+      final rounds = _byRound(checks.requireValue, key.entryIds.toSet());
+      if (found.isEmpty && rounds.isEmpty) return const AsyncData({});
       final species = ref.watch(propertySpeciesListProvider(key.propertyId));
       if (species case AsyncError(:final error, :final stackTrace)) {
         return AsyncError(error, stackTrace);
@@ -146,8 +154,49 @@ final censusLinesProvider = Provider.autoDispose
               custom: list.rows,
             ),
           },
+        for (final MapEntry(key: entryId, value: checks) in rounds.entries)
+          entryId: nestBoxRoundLine(checks, list),
       });
     });
+
+/// The checks of the entries [entryIds], by entry.
+Map<String, List<BoxCheck>> _byRound(
+  Iterable<BoxCheck> checks,
+  Set<String> entryIds,
+) {
+  final rounds = <String, List<BoxCheck>>{};
+  for (final check in checks) {
+    if (entryIds.contains(check.entryId)) {
+      (rounds[check.entryId] ??= []).add(check);
+    }
+  }
+  return rounds;
+}
+
+/// The entries of [entries] whose practice in the plan is "Nest box checks"
+/// (S17-5): a round before its first box, when they have nothing else.
+Set<String> _roundsByPractice(
+  Ref ref,
+  String propertyId,
+  Iterable<EntryInfo> entries,
+) {
+  final planned = [
+    for (final entry in entries)
+      if (entry.activity == Activity.census &&
+          !entry.isDeleted &&
+          entry.practiceKey != null)
+        entry,
+  ];
+  if (planned.isEmpty) return const {};
+  final plans = ref.watch(propertyPlansProvider(propertyId)).value;
+  if (plans == null) return const {};
+  return {
+    for (final entry in planned)
+      if (plans.latestPractice(entry.practiceKey!)?.catalogKey ==
+          CensusPracticeKeys.nestBoxChecks)
+        entry.id,
+  };
+}
 
 /// The census lines of [entries], a list of property [propertyId]'s
 /// entries, for its tiles (S07-7 AC10): only its census entries are read,
@@ -163,7 +212,18 @@ AsyncValue<Map<String, String>> watchCensusLines(
   if (ids.isEmpty) return const AsyncData({});
   final lines = ref.watch(censusLinesProvider(CensusLinesKey(propertyId, ids)));
   if (lines.hasError) return const AsyncData({});
-  return lines;
+  final read = lines.value;
+  if (read == null) return lines;
+  final unchecked = _roundsByPractice(
+    ref,
+    propertyId,
+    entries,
+  ).where((id) => !read.containsKey(id));
+  if (unchecked.isEmpty) return lines;
+  final species = ref.watch(propertySpeciesListProvider(propertyId)).value;
+  if (species == null) return lines;
+  final line = nestBoxRoundLine(const [], species);
+  return AsyncData({...read, for (final id in unchecked) id: line});
 }
 
 /// The census kinds of [entries] by entry id, for their amounts' words
@@ -181,12 +241,17 @@ Map<String, CensusKind> watchCensusKinds(
       .watch(censusSummariesProvider(CensusLinesKey(propertyId, ids)))
       .value;
   if (summaries == null) return const {};
+  final checks = ref.watch(boxChecksProvider(propertyId)).value ?? const [];
   return {
+    for (final id in _roundsByPractice(ref, propertyId, entries))
+      id: CensusKind.nestBoxCheck,
     for (final summary in summaries.values)
       summary.entryId: switch (summary) {
         SurveySummary(:final method) => surveyKindOf(method),
         HarvestSummary() => CensusKind.harvest,
       },
+    for (final id in _byRound(checks, ids.toSet()).keys)
+      id: CensusKind.nestBoxCheck,
   };
 }
 
@@ -199,11 +264,17 @@ List<String> _censusIds(Iterable<EntryInfo> entries) => [
 // One entry's census record (S07-7 AC1, AC3, AC8, AC9)
 
 /// An entry's census record as the Entry screen and "Edit entry" read it
-/// (D57): its live survey with the sums of its live lines, or its live
-/// harvest record; neither for a plain entry.
+/// (D57): its live survey with the sums of its live lines, its live
+/// harvest record, or its live nest box checks (S17-5); none for a plain
+/// entry.
 final class EntryCensus {
-  EntryCensus({this.survey, this.harvest, SurveyTotals? totals})
-    : totals = totals ?? SurveyTotals.empty;
+  EntryCensus({
+    this.survey,
+    this.harvest,
+    SurveyTotals? totals,
+    this.checks = const [],
+    this.catalogKey,
+  }) : totals = totals ?? SurveyTotals.empty;
 
   final CensusSurveyInfo? survey;
   final HarvestInfo? harvest;
@@ -211,10 +282,21 @@ final class EntryCensus {
   /// The survey's counts; empty without a survey or lines.
   final SurveyTotals totals;
 
-  /// What the entry has (S07-3 AC13): the survey's kind, the harvest, or
-  /// null for a plain entry.
-  CensusKind? get kind =>
-      censusKindOf(survey: survey?.toDetail(), harvest: harvest?.toDetail());
+  /// What was found in each box, in the order checked.
+  final List<BoxCheck> checks;
+
+  /// The catalog key of the entry's practice in the plan, read only for an
+  /// entry with none of the above.
+  final String? catalogKey;
+
+  /// What the entry has (S07-3 AC13, S17-5): the survey's kind, the
+  /// harvest, a round of the boxes, or null for a plain entry.
+  CensusKind? get kind => censusKindOf(
+    survey: survey?.toDetail(),
+    harvest: harvest?.toDetail(),
+    hasBoxChecks: checks.isNotEmpty,
+    catalogKey: catalogKey,
+  );
 }
 
 /// Entry [entryId]'s live survey, emitted again when it changes.
@@ -233,6 +315,25 @@ final entryHarvestProvider = StreamProvider.autoDispose
       retry: noRetry,
     );
 
+/// Entry [entryId]'s live nest box checks, emitted again when one changes
+/// (S17-5).
+final entryBoxChecksProvider = StreamProvider.autoDispose
+    .family<List<BoxCheck>, String>(
+      (ref, entryId) =>
+          ref.watch(nestBoxCheckRepositoryProvider).watchForEntry(entryId),
+      retry: noRetry,
+    );
+
+/// The property's nest box check of a day, to go on with (S17-6; D83): its
+/// latest entry that day with a box checked, or null.
+final roundOfDayProvider = StreamProvider.autoDispose
+    .family<LogEntry?, ({String propertyId, DateTime day})>(
+      (ref, key) => ref
+          .watch(nestBoxCheckRepositoryProvider)
+          .watchRoundOn(key.propertyId, key.day),
+      retry: noRetry,
+    );
+
 /// Survey [surveyId]'s live lines, emitted again when one changes.
 final surveyLinesProvider = StreamProvider.autoDispose
     .family<List<CensusCountLine>, String>(
@@ -246,15 +347,24 @@ final entryCensusProvider = Provider.autoDispose
     .family<AsyncValue<EntryCensus>, String>((ref, entryId) {
       final survey = ref.watch(entrySurveyProvider(entryId));
       final harvest = ref.watch(entryHarvestProvider(entryId));
-      for (final value in [survey, harvest]) {
+      final checks = ref.watch(entryBoxChecksProvider(entryId));
+      for (final value in <AsyncValue<Object?>>[survey, harvest, checks]) {
         if (value case AsyncError(:final error, :final stackTrace)) {
           return AsyncError(error, stackTrace);
         }
       }
-      if (!survey.hasValue || !harvest.hasValue) return const AsyncLoading();
+      if (!survey.hasValue || !harvest.hasValue || !checks.hasValue) {
+        return const AsyncLoading();
+      }
       final row = survey.requireValue;
       if (row == null) {
-        return AsyncData(EntryCensus(harvest: harvest.requireValue));
+        final record = harvest.requireValue;
+        final found = checks.requireValue;
+        if (record != null || found.isNotEmpty) {
+          return AsyncData(EntryCensus(harvest: record, checks: found));
+        }
+        final practice = _entryCatalogKey(ref, entryId);
+        return practice.whenData((key) => EntryCensus(catalogKey: key));
       }
       final lines = ref.watch(surveyLinesProvider(row.id));
       if (lines case AsyncError(:final error, :final stackTrace)) {
@@ -265,12 +375,31 @@ final entryCensusProvider = Provider.autoDispose
         EntryCensus(
           survey: row,
           harvest: harvest.requireValue,
+          checks: checks.requireValue,
           totals: countTotals([
             for (final line in lines.requireValue) line.toCountLine(),
           ]),
         ),
       );
     });
+
+/// The catalog key of census entry [entryId]'s practice as the plan has it
+/// now (S17-5). Null for other work, and when the entry or the plan can't be
+/// read: the screens that show them say so.
+AsyncValue<String?> _entryCatalogKey(Ref ref, String entryId) {
+  final entry = ref.watch(_liveEntryProvider(entryId));
+  if (entry.hasError) return const AsyncData(null);
+  if (!entry.hasValue) return const AsyncLoading();
+  final row = entry.requireValue;
+  final key = row?.practiceKey;
+  if (row == null || key == null || row.activity != Activity.census) {
+    return const AsyncData(null);
+  }
+  final plans = ref.watch(propertyPlansProvider(row.propertyId));
+  if (plans.hasError) return const AsyncData(null);
+  if (!plans.hasValue) return const AsyncLoading();
+  return AsyncData(plans.requireValue.latestPractice(key)?.catalogKey);
+}
 
 // ---------------------------------------------------------------------------
 // A property's spotlight counts (S07-8)

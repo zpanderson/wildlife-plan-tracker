@@ -19,6 +19,77 @@ const boxNotCheckedLabel = 'Not checked';
 /// "Whose?" when nobody knows.
 const speciesNotSureLabel = 'Not sure';
 
+/// The words of a round's form, its Entry screen and the box screen (S17-5,
+/// S17-6).
+abstract final class BoxCheckTexts {
+  /// The list of a round's boxes.
+  static const boxes = 'Boxes';
+
+  /// Opens the box screen.
+  static const checkBoxes = 'Check boxes';
+
+  /// On a box's sheet on the map.
+  static const checkThisBox = 'Check this box';
+
+  static const noBoxes = 'No nest boxes or bat houses on the map on this date.';
+
+  static const whatsInIt = "What's in it?";
+  static const whose = 'Whose?';
+  static const otherSpecies = 'Other';
+  static const eggs = 'Eggs';
+  static const young = 'Young';
+  static const adults = 'Adults';
+  static const doneHere = 'Done here (optional)';
+  static const note = 'Note';
+
+  /// A number nobody typed: never zero.
+  static const notCounted = 'Not counted';
+
+  static const previousBox = 'Previous box';
+  static const skip = 'Skip';
+  static const saveAndNext = 'Save and next';
+
+  /// In place of [saveAndNext] when no box is left.
+  static const saveAndFinish = 'Save and finish';
+
+  /// "Save and next" with nothing chosen.
+  static const chooseStatus = "Choose what's in the box, or skip it.";
+
+  static const saveFailed = "This box couldn't be saved.";
+
+  /// "3 of 12".
+  static String position(int index, int boxes) =>
+      '${formatNumber(index + 1)} of ${formatNumber(boxes)}';
+
+  /// The boxes on the map that day the round's list leaves out.
+  static String othersNotChecked(int boxes) => boxes == 1
+      ? '1 other box on the map is not checked.'
+      : '${formatNumber(boxes)} other boxes on the map are not checked.';
+
+  /// On the form, once boxes with a finding aren't picked any more: Save
+  /// takes the finding with the box.
+  static String takenOut(List<String> names) =>
+      'Saving also deletes what was found in ${cappedList(names)}, which '
+      '${names.length == 1 ? 'is' : 'are'} no longer chosen.';
+
+  /// A stepper's buttons, for a screen reader: "One more: Eggs".
+  static String oneMore(String label) => 'One more: $label';
+  static String oneFewer(String label) => 'One fewer: $label';
+}
+
+/// "Last check Mar 14: Eastern bluebird · 4 eggs"; with the year when it
+/// isn't the year of [date], the round's.
+String boxLastCheckLine(
+  BoxCheck last,
+  PropertySpeciesList species, {
+  required DateTime date,
+}) {
+  final day = last.date.year == date.year
+      ? formatMonthDay(last.date)
+      : formatDate(last.date);
+  return 'Last check $day: ${boxFindingText(last.finding, species)}';
+}
+
 /// A status' button; the stored word for one this build doesn't know.
 String boxStatusLabel(String status) => switch (status) {
   BoxStatuses.empty => 'Empty',

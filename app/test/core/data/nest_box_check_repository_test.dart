@@ -12,6 +12,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/nest_box_check_repo
 import 'package:wildlife_plan_tracker/core/data/repositories/report_answer_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/nest_box_check.dart';
 import 'package:wildlife_plan_tracker/core/domain/ids.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 
@@ -488,5 +489,33 @@ void main() {
     expect(check.finding, eggs);
     expect(check.updatedAt, isNotNull);
     expect(inputs.boxTargets, {box1: _bluebird});
+  });
+
+  group('S17-6: a round started with its first box (startRound)', () {
+    test('S17-6: the entry, its link and its check are written together, '
+        'with where the phone was', () async {
+      final check = await c.census.startRound(
+        c.countEntry(ranch),
+        box1,
+        eggs,
+        loggedPosition: LoggedFix.tryCreate(30.75, -98.67, 5),
+      );
+      final entry = (await c.entryService.entries.getEntry(check.entryId))!;
+      expect(entry.loggedLatitude, 30.75);
+      expect((await found(entry.id)).keys, [box1]);
+    });
+
+    test('S17-6: a box that is gone, or another place, is refused and leaves '
+        'no entry', () async {
+      final before = await c.db.select(c.db.logEntries).get();
+      for (final place in ['no-such-place', await c.feeder(ranch)]) {
+        await expectLater(
+          c.census.startRound(c.countEntry(ranch), place, empty),
+          throwsA(isA<WriteRefused>()),
+        );
+      }
+      final after = await c.db.select(c.db.logEntries).get();
+      expect(after.length, before.length);
+    });
   });
 }

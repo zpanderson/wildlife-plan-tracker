@@ -564,13 +564,15 @@ YearReport buildYearReport(
   );
   final inNestBoxes = nestBoxes?.entryIds ?? const <String>{};
   // Each entry's census kind (S08-9), as `censusKindOf` reads its rows: a
-  // live survey's kind, else a live harvest.
+  // round of the boxes (S17-5), a live survey's kind, else a live harvest.
   final censusKinds = <String, CensusKind>{
     for (final harvest in inputs.harvests)
       if (!harvest.harvest.isDeleted) harvest.entryId: CensusKind.harvest,
     for (final survey in inputs.surveys)
       if (!survey.survey.isDeleted)
         survey.entryId: surveyKindOf(survey.survey.method),
+    for (final check in inputs.boxChecks)
+      check.entryId: CensusKind.nestBoxCheck,
   };
   final featureNames = {
     for (final feature in inputs.features) feature.info.id: feature.info.name,

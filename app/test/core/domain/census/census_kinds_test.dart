@@ -31,6 +31,7 @@ void main() {
       expect(censusFormFor('spotlight_counts'), CensusKind.count);
       expect(censusFormFor('incidental_observations'), CensusKind.observation);
       expect(censusFormFor('harvest_records'), CensusKind.harvest);
+      expect(censusFormFor('nest_box_checks'), CensusKind.nestBoxCheck);
       for (final key in [
         null,
         '',
@@ -80,6 +81,41 @@ void main() {
         ),
         CensusKind.harvest,
       );
+    });
+  });
+
+  group('S17-5: a nest box check', () {
+    test('S17-5: an entry with live checks is one, whatever its practice', () {
+      expect(censusKindOf(hasBoxChecks: true), CensusKind.nestBoxCheck);
+      expect(
+        censusKindOf(hasBoxChecks: true, catalogKey: 'spotlight_counts'),
+        CensusKind.nestBoxCheck,
+      );
+    });
+
+    test('S17-5: with no check yet, the practice says so, unless the entry '
+        'has a live survey or harvest record', () {
+      const key = 'nest_box_checks';
+      expect(censusKindOf(catalogKey: key), CensusKind.nestBoxCheck);
+      expect(
+        censusKindOf(
+          survey: const SurveyDetail(method: 'custom', deleted: true),
+          catalogKey: key,
+        ),
+        CensusKind.nestBoxCheck,
+      );
+      expect(
+        censusKindOf(
+          survey: const SurveyDetail(method: 'custom'),
+          catalogKey: key,
+        ),
+        CensusKind.otherSurvey,
+      );
+      expect(
+        censusKindOf(harvest: const HarvestDetail(), catalogKey: key),
+        CensusKind.harvest,
+      );
+      expect(censusKindOf(catalogKey: 'spotlight_counts'), isNull);
     });
   });
 

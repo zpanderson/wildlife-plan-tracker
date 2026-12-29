@@ -23,6 +23,7 @@ import '../../core/domain/advice.dart';
 import '../../core/domain/census/census_advice.dart';
 import '../../core/domain/census/nest_box_check.dart'
     show boxForLine, boxTargetSpecies, boxTypes;
+import '../../core/domain/census/nest_box_texts.dart' show BoxCheckTexts;
 import '../../core/domain/census/route_rules.dart';
 import '../../core/domain/census/visible_acres.dart';
 import '../../core/domain/dashboard.dart';
@@ -740,6 +741,14 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
     _close(FeatureSheetPlaces(action));
   }
 
+  /// "Check this box" (S17-6): the box screen on this box, by its route
+  /// (D10), in today's round or a new one.
+  Future<void> _checkBox() => _run(
+    () => context.push<void>(
+      AppRoutes.checkBox(widget.propertyId, widget.featureId),
+    ),
+  );
+
   /// "Visible acres" (S07-6 AC1): the route's measurements, over the Map
   /// tab. The sheet stays open and shows the line for what was saved.
   Future<void> _openVisibleAcres() => _run(
@@ -929,6 +938,11 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
             feature: feature,
             onLogWork: () =>
                 _logWorkHere(feature!, plans.requireValue, usedFor),
+            // S17-6: a nest box or a bat house there today, in any view.
+            onCheckBox:
+                boxTypes.contains(feature.type) && isThereOn(feature, today)
+                ? _checkBox
+                : null,
             onEdit: () => _edit(
               feature!,
               resolved.view,
@@ -1278,6 +1292,7 @@ class _Buttons extends StatelessWidget {
   const _Buttons({
     required this.feature,
     required this.onLogWork,
+    this.onCheckBox,
     required this.onEdit,
     required this.onMove,
     required this.onEditShape,
@@ -1287,6 +1302,9 @@ class _Buttons extends StatelessWidget {
 
   final MapFeatureInfo feature;
   final VoidCallback onLogWork;
+
+  /// "Check this box" (S17-6), under "Log work here"; null for none.
+  final VoidCallback? onCheckBox;
   final VoidCallback onEdit;
   final VoidCallback onMove;
   final VoidCallback onEditShape;
@@ -1343,6 +1361,18 @@ class _Buttons extends StatelessWidget {
             icon: const Icon(Icons.edit_note),
             label: const Text(FeatureSheetTexts.logWorkHere),
           ),
+          if (onCheckBox case final check?) ...[
+            const SizedBox(height: AppSpace.s),
+            OutlinedButton.icon(
+              key: const ValueKey('feature-sheet-check-box'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(AppSpace.minTarget),
+              ),
+              onPressed: check,
+              icon: const Icon(Icons.checklist),
+              label: const Text(BoxCheckTexts.checkThisBox),
+            ),
+          ],
           const SizedBox(height: AppSpace.s),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,

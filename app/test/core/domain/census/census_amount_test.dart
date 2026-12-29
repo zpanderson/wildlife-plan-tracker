@@ -94,8 +94,8 @@ void main() {
   });
 
   group('S07-31 AC1, AC2: the word after a census amount', () {
-    test('S07-31 AC1: under each, "count", "observation", "survey" and '
-        '"harvest record", plural for more than one', () {
+    test('S07-31 AC1: under each, "count", "observation", "survey", '
+        '"harvest record" and "check" (S17-5), plural for more than one', () {
       final words = {
         for (final kind in CensusKind.values)
           kind: (censusEachWord(kind, 1), censusEachWord(kind, 2)),
@@ -105,6 +105,7 @@ void main() {
         CensusKind.observation: ('observation', 'observations'),
         CensusKind.otherSurvey: ('survey', 'surveys'),
         CensusKind.harvest: ('harvest record', 'harvest records'),
+        CensusKind.nestBoxCheck: ('check', 'checks'),
       });
       expect(censusEachWord(CensusKind.count, 1.5), 'counts');
     });

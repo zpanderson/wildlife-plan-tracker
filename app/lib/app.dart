@@ -26,6 +26,7 @@ import 'features/import/catalog_picker_screen.dart';
 import 'features/import/import_wizard_screen.dart';
 import 'features/import/plan_reading_screen.dart';
 import 'features/import/practice_editor_screen.dart';
+import 'features/log/census/box_check_screen.dart';
 import 'features/log/census/tally_screen.dart';
 import 'features/log/entries_screen.dart';
 import 'features/log/entry_form_screen.dart';
@@ -526,6 +527,20 @@ GoRouter buildRouter({
         month: parseAgendaMonth(state.uri.queryParameters['month']),
       ),
     ),
+    // "Check this box" on the map (S17-6): today's round or a new one.
+    GoRoute(
+      path: AppRoutes.checkBoxPath,
+      redirect: (_, state) => _guardProperty(state, propertyExists),
+      builder: (_, state) {
+        final propertyId = state.uri.queryParameters[propertyIdParam];
+        final box = state.uri.queryParameters[AppRoutes.boxParam];
+        if (propertyId == null || box == null) return const NotFoundScreen();
+        return OpensForProperty(
+          propertyId: propertyId,
+          child: BoxCheckScreen.today(propertyId: propertyId, boxId: box),
+        );
+      },
+    ),
     // An entry and its edit form (S02-14), after the fixed `/log/…` paths.
     GoRoute(
       path: '/log/:entryId',
@@ -542,6 +557,14 @@ GoRouter buildRouter({
       path: '/log/:entryId/tally',
       builder: (_, state) =>
           TallyScreen(entryId: state.pathParameters['entryId']!),
+    ),
+    // A nest box check, box by box (S17-6).
+    GoRoute(
+      path: '/log/:entryId/boxes',
+      builder: (_, state) => BoxCheckScreen(
+        entryId: state.pathParameters['entryId']!,
+        boxId: state.uri.queryParameters[AppRoutes.boxParam],
+      ),
     ),
     // The photo viewer (S03-16 AC6, S03-17 AC3): an entry's or a feature's
     // saved photos, or a form's photos passed as `extra`.

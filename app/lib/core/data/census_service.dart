@@ -1,4 +1,5 @@
 import '../domain/activity.dart';
+import '../domain/census/nest_box_check.dart' show BoxCheck, BoxFinding;
 import '../domain/map/logged_site.dart' show LoggedFix;
 import '../domain/write_refusal.dart';
 import 'census_fields.dart';
@@ -318,6 +319,31 @@ class CensusService {
       );
     }
     return true;
+  }
+
+  // -------------------------------------------------------------------------
+  // A round of the boxes (S17-6; D83)
+
+  /// The first box of a round started from the map: stores [round], then
+  /// what was found in box [featureId], in one transaction, so leaving
+  /// before a box is saved leaves no entry. [loggedPosition] is where the
+  /// phone was. Refused as [EntryService.add] and
+  /// `NestBoxCheckRepository.save` are, writing nothing.
+  Future<BoxCheck> startRound(
+    EntryFields round,
+    String featureId,
+    BoxFinding finding, {
+    LoggedFix? loggedPosition,
+  }) async {
+    _checkCensus(round.activity);
+    _validateEntry(round);
+    return db.transaction(() async {
+      final entry = await entryService.add(
+        round,
+        loggedPosition: loggedPosition,
+      );
+      return entryService.boxChecks.save(entry.id, featureId, finding);
+    });
   }
 
   // -------------------------------------------------------------------------

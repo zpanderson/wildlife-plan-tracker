@@ -233,4 +233,39 @@ void main() {
     );
     expect(on(_d(3, 4), 'd'), isNull);
   });
+
+  test(
+    "S17-6: a box's last check, with its year when it isn't the round's",
+    () {
+      final last = _check(
+        _d(3, 14),
+        _found('eggs', species: _bluebird, eggs: 4),
+      );
+      expect(
+        boxLastCheckLine(last, _species, date: _d(4, 2)),
+        'Last check Mar 14: Eastern bluebird · 4 eggs',
+      );
+      expect(
+        boxLastCheckLine(last, _species, date: DateTime.utc(2028, 2, 1)),
+        'Last check Mar 14, 2027: Eastern bluebird · 4 eggs',
+      );
+    },
+  );
+
+  test('S17-5: the words that name how many', () {
+    expect(BoxCheckTexts.position(2, 12), '3 of 12');
+    expect(
+      BoxCheckTexts.othersNotChecked(1),
+      '1 other box on the map is not checked.',
+    );
+    expect(
+      BoxCheckTexts.othersNotChecked(9),
+      '9 other boxes on the map are not checked.',
+    );
+    expect(
+      BoxCheckTexts.takenOut(['Box 1', 'Box 2']),
+      'Saving also deletes what was found in Box 1 and Box 2, which are no '
+      'longer chosen.',
+    );
+  });
 }

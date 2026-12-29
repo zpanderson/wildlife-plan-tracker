@@ -58,6 +58,7 @@ import 'package:wildlife_plan_tracker/features/import/import_wizard_screen.dart'
 import 'package:wildlife_plan_tracker/features/import/plan_reading_screen.dart';
 import 'package:wildlife_plan_tracker/features/import/practice_editor_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/detail_questions.dart';
+import 'package:wildlife_plan_tracker/features/log/census/box_card.dart';
 import 'package:wildlife_plan_tracker/features/log/census/kind_choice_sheet.dart';
 import 'package:wildlife_plan_tracker/features/log/census/route_field.dart';
 import 'package:wildlife_plan_tracker/features/log/census/tally_screen.dart';
@@ -400,6 +401,14 @@ SurfaceOpener _routeMeasured(
       );
   await push((_) => location(route.id, measured.id))(tester, w);
 };
+
+/// Adds "Box 1" to the map; its feature's id.
+Future<String> _addBox(GuardWorld w) async => (await w.map.add(
+  w.property.id,
+  'Box 1',
+  PointGeometry(gp(30.75, -98.67)),
+  type: MapFeatureType.nestBox,
+)).id;
 
 /// The Map tab, with the current property's features.
 Future<void> _openMap(WidgetTester tester, GuardWorld w) =>
@@ -1099,6 +1108,31 @@ final barSurfaces = <BarSurface>[
       ),
       (_) => find.byKey(const ValueKey('count-start-counting')),
     ),
+  ),
+  // S17-6: the box screen, on a saved round and from a box's sheet on the
+  // map.
+  BarSurface(
+    'A nest box check, box by box',
+    "route '/log/:entryId/boxes'",
+    shows: find.byType(BoxCard),
+    open: (tester, w) async {
+      await _addBox(w);
+      final round = await w.app.logWork(
+        propertyId: w.property.id,
+        practice: w.practices.firstWhere((p) => p.activity == Activity.census),
+        date: DateTime.utc(2026, 3, 20),
+      );
+      await push((_) => AppRoutes.checkBoxes(round.id))(tester, w);
+    },
+  ),
+  BarSurface(
+    'Check this box',
+    'route AppRoutes.checkBoxPath',
+    shows: find.byType(BoxCard),
+    open: (tester, w) async {
+      final box = await _addBox(w);
+      await push((w) => AppRoutes.checkBox(w.property.id, box))(tester, w);
+    },
   ),
   BarSurface(
     'Add to the map',

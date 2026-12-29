@@ -415,6 +415,27 @@ abstract final class AppRoutes {
   /// Entry screen and a new count's form open it.
   static String tally(String entryId) => '/log/$entryId/tally';
 
+  /// The box screen of the nest box check [entryId] (S17-6): box by box
+  /// from the first one not checked, or from [box]. "Check boxes" puts it
+  /// in the form's place, and the Entry screen opens it.
+  static String checkBoxes(String entryId, {String? box}) => Uri(
+    path: '/log/$entryId/boxes',
+    queryParameters: box == null ? null : {boxParam: box},
+  ).toString();
+
+  /// The box screen on box [featureId] of [propertyId], for "Check this
+  /// box" on the map (S17-6): today's round, or a new one that is saved
+  /// with its first box.
+  static String checkBox(String propertyId, String featureId) => Uri(
+    path: checkBoxPath,
+    queryParameters: {'propertyId': propertyId, boxParam: featureId},
+  ).toString();
+
+  static const checkBoxPath = '/log/boxes';
+
+  /// The box the box screen opens on: a map feature's id.
+  static const boxParam = 'box';
+
   /// The "Log work" form for unplanned work under [activity], with
   /// "Location on map" set to [mapFeatureId] when given (S03-10 AC7).
   static String logUnplannedWork(Activity activity, {String? mapFeatureId}) =>

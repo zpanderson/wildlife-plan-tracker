@@ -131,6 +131,54 @@ void main() {
     });
   });
 
+  group('S17-5, S17-6: the boxes of a round', () {
+    final map = [_box('10'), _box('2'), _box('1')];
+
+    /// The boxes listed, then those to check.
+    List<List<String>> round(
+      List<NestBox> linked, [
+      Set<String> checked = const {},
+    ]) {
+      final boxes = RoundBoxes(linked: linked, onMap: map, checked: checked);
+      return [
+        [for (final box in boxes.listed) box.id],
+        [for (final box in boxes.toCheck) box.id],
+      ];
+    }
+
+    test('S17-5: with none picked, every box on the map, in order', () {
+      expect(round(const []), [
+        ['1', '2', '10'],
+        ['1', '2', '10'],
+      ]);
+    });
+
+    test('S17-6: the picked ones alone, until each is checked', () {
+      final picked = [_box('10'), _box('2')];
+      expect(round(picked), [
+        ['2', '10'],
+        ['2', '10'],
+      ]);
+      expect(round(picked, {'2'}), [
+        ['2', '10'],
+        ['2', '10'],
+      ]);
+      // Then the others can be checked too.
+      expect(round(picked, {'2', '10'}), [
+        ['2', '10'],
+        ['1', '2', '10'],
+      ]);
+    });
+
+    test('S17-6: a box the round names that is not on the map that day is '
+        'one of them', () {
+      expect(round([_box('5')], {'5'}), [
+        ['5'],
+        ['1', '2', '5', '10'],
+      ]);
+    });
+  });
+
   group('S17-3: who is in the box', () {
     test('S17-3: the species it is for, another native one, one no law '
         'protects, or not known', () {

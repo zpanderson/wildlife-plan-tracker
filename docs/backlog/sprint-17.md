@@ -13,8 +13,8 @@ after the story (T1). Read only the sections cited. Focused tests only: CI runs 
 | S17-2 A box says which species it is for | S | §5.2 | Dev A | S17-1 | Ready for QA |
 | S17-3 The nest box rules | M | §5.4, 5.6 | Dev B | none | Ready for QA |
 | S17-4 The practice "Nest box checks" | S | §5.1 | Dev B | none | Ready for QA |
-| S17-5 A round in Log work and on the Entry screen | M | §5.5 | Dev A | S17-1, S17-3, S17-4 | To do |
-| S17-6 Checking box by box | L | §1.3, 5.5, 5.6 | Dev A | S17-5 | To do |
+| S17-5 A round in Log work and on the Entry screen | M | §5.5 | Dev A | S17-1, S17-3, S17-4 | Ready for QA |
+| S17-6 Checking box by box | L | §1.3, 5.5, 5.6 | Dev A | S17-5 | Ready for QA |
 | S17-7 The season, on the round and on the box | M | §5.7 | Dev C | S17-1, S17-3 | To do |
 | S17-8 The report, TPWD's form and the CSV | M | §5.7 | Dev C | S17-1, S17-3 | Ready for QA |
 
@@ -89,3 +89,13 @@ to "Species you count"; checks of a deleted box are still read.
 - Changed (main session): the map fills "Target Species:" only when every nest box says what it is for, so bat houses or
   one labeled box never put aside a whole answer copied from last year.
 - Step 2 (main session): `ReportService.readInputs` reads the checks and targets; `reportTables` has both tables.
+
+### S17-5, S17-6 (Dev D, 2026-12-29)
+
+- `features/log/census/`: `nest_box_part.dart` (the form), `nest_box_view.dart` (Entry screen), `box_check_screen.dart` and
+  `box_card.dart` (box by box), `property_boxes.dart`; routes `/log/:entryId/boxes` and `/log/boxes` ("Check this box").
+- `RoundBoxes` picks the boxes: the picked ones while one isn't checked, then every box on the map that day.
+  `CensusService.startRound` writes a round from the map with its first box, so backing out leaves no entry.
+- Verify: `nest_box_part_test.dart`, `box_check_screen_test.dart`, and "S17-5"/"S17-6" in the rules, texts and repository tests.
+- Assumed: the last box's button reads "Save and finish"; "Skip" and Save go to the next box not checked, so a skipped box
+  is reached again by "Previous box" or "Check boxes". An unplanned entry with no box checked is still a plain census entry.

@@ -8,6 +8,8 @@ import 'census_part.dart';
 import 'count_part.dart';
 import 'count_view.dart';
 import 'harvest_part.dart';
+import 'nest_box_part.dart';
+import 'nest_box_view.dart';
 import 'observation_part.dart';
 import 'other_survey_part.dart';
 
@@ -23,6 +25,7 @@ final Map<CensusKind, CensusPartMaker> builtCensusParts = {
   CensusKind.observation: ObservationPart.new,
   CensusKind.otherSurvey: OtherSurveyPart.new,
   CensusKind.harvest: HarvestPart.new,
+  CensusKind.nestBoxCheck: NestBoxPart.new,
 };
 
 /// The parts the forms use: [builtCensusParts]; a test may give its own
@@ -57,8 +60,10 @@ typedef CensusViewMaker = Widget Function({
   required String propertyId,
 });
 
-/// The kinds with a part of their own on the Entry screen (S07-8 AC7); a
+/// The kinds with a part of their own on the Entry screen (S07-8 AC7,
+/// S17-5); a
 /// kind not here shows S07-7's census part (its heading and counts).
 final Map<CensusKind, CensusViewMaker> censusEntryViews = {
   CensusKind.count: CountView.new,
+  CensusKind.nestBoxCheck: NestBoxCheckView.new,
 };

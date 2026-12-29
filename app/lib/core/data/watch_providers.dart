@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../domain/census/nest_box_check.dart' show BoxCheck;
 import '../domain/map/map_feature.dart' show MapFeatureInfo;
 import '../domain/map/place_uses.dart';
 import '../domain/map/plan_amount.dart' show PropertyPlaces;
@@ -143,6 +144,16 @@ final targetSpeciesProvider = StreamProvider.autoDispose
       (ref, propertyId) => ref
           .watch(featureFactRepositoryProvider)
           .watchForProperty(propertyId, FeatureFactKeys.targetSpecies),
+      retry: noRetry,
+    );
+
+/// The live nest box checks of the property with this id, by the round's
+/// date, then in the order they were made (S17-5 to S17-7).
+final boxChecksProvider = StreamProvider.autoDispose
+    .family<List<BoxCheck>, String>(
+      (ref, propertyId) => ref
+          .watch(nestBoxCheckRepositoryProvider)
+          .watchForProperty(propertyId),
       retry: noRetry,
     );
 

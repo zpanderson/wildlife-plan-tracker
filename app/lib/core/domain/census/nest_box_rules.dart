@@ -72,6 +72,42 @@ List<NestBox> _boxes(
       ),
 ]..sort(compareBoxes);
 
+/// The boxes of one round (S17-5, S17-6).
+final class RoundBoxes {
+  /// [linked] are the boxes the round's entry names and [onMap] those on the
+  /// map on its date, each in any order; [checked] are the ids of the boxes
+  /// it has a finding for.
+  factory RoundBoxes({
+    required Iterable<NestBox> linked,
+    required Iterable<NestBox> onMap,
+    required Set<String> checked,
+  }) {
+    final own = [...linked]..sort(compareBoxes);
+    final all = {
+      for (final box in [...onMap, ...own]) box.id: box,
+    }.values.toList()..sort(compareBoxes);
+    // Checking a box names it, so an entry that names checked boxes alone
+    // may have begun with none picked.
+    final picked = own.any((box) => !checked.contains(box.id));
+    return RoundBoxes._(own.isEmpty ? all : own, picked ? own : all);
+  }
+
+  RoundBoxes._(Iterable<NestBox> listed, Iterable<NestBox> toCheck)
+    : listed = List.unmodifiable(listed),
+      toCheck = List.unmodifiable(toCheck);
+
+  /// The boxes the round's form and Entry screen list: those the entry
+  /// names, else every box on the map that day.
+  final List<NestBox> listed;
+
+  /// The boxes "Check boxes" goes through: the picked ones while one of
+  /// them isn't checked, else every box on the map that day too.
+  final List<NestBox> toCheck;
+
+  /// How many [toCheck] has beyond [listed].
+  int get others => toCheck.length - listed.length;
+}
+
 // ---------------------------------------------------------------------------
 // Findings
 

@@ -27,34 +27,12 @@ import '../../../core/widgets/entry_tile.dart' show offerUndoOfDelete;
 import '../../../core/widgets/species_picker.dart';
 import '../entry_providers.dart';
 import '../entry_screen.dart' show EntryGone;
+import 'form_place.dart';
 
 /// Puts the tally of [entryId] in the place of the form on top of
-/// [router]'s stack (S07-9 AC1): the form goes, with the "Log work" steps
-/// under it ("Pick a practice", "Unplanned work"), and the tally opens on
-/// the screen under them, so Back from the tally returns to where "Log
-/// work" was tapped (or to the count's Entry screen, under its "Edit
-/// entry"). A form with nothing under it (opened by a notification) is
-/// replaced.
-void replaceWithTally(GoRouter router, String entryId) {
-  final tally = AppRoutes.tally(entryId);
-  if (!router.canPop()) {
-    unawaited(router.pushReplacement<void>(tally));
-    return;
-  }
-  final matches = router.routerDelegate.currentConfiguration.matches;
-  var steps = 0;
-  for (var i = matches.length - 2; i >= 0; i--) {
-    final match = matches[i];
-    if (match is! ImperativeRouteMatch) break;
-    final path = match.matches.uri.path;
-    if (path != AppRoutes.logPick && path != AppRoutes.logUnplanned) break;
-    steps++;
-  }
-  for (var i = 0; i <= steps; i++) {
-    router.pop();
-  }
-  unawaited(router.push<void>(tally));
-}
+/// [router]'s stack (S07-9 AC1; [replaceFormWith]).
+void replaceWithTally(GoRouter router, String entryId) =>
+    replaceFormWith(router, AppRoutes.tally(entryId));
 
 /// The theme the tally is built with (S07-9 AC2; D62): the app's dark
 /// theme, on a black ground, whatever the phone's theme, with its text in

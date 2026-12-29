@@ -4,6 +4,7 @@
 library;
 
 import 'census_kinds.dart';
+import 'nest_box_texts.dart' show nestBoxCheckLabel;
 
 abstract final class CensusTexts {
   /// The row at the top of the Log work form (rule 2), and the title of the
@@ -42,6 +43,9 @@ abstract final class CensusTexts {
 
   /// What a harvest record's delete takes with it.
   static const deletedHarvestDetails = 'harvest details';
+
+  /// What a round's delete takes with it (S17-5).
+  static const deletedBoxChecks = 'box checks';
 }
 
 /// The row's words for [kind]: the choice's options and the heading of the
@@ -52,6 +56,7 @@ String censusKindLabel(CensusKind kind) => switch (kind) {
   CensusKind.observation => 'Observation',
   CensusKind.otherSurvey => 'Other survey',
   CensusKind.harvest => 'Harvest record',
+  CensusKind.nestBoxCheck => nestBoxCheckLabel,
 };
 
 /// "What was done" proposed for unplanned census work of [kind] when it is
@@ -61,6 +66,7 @@ String censusUnplannedDescription(CensusKind kind) => switch (kind) {
   CensusKind.observation => 'Incidental observation',
   CensusKind.otherSurvey => 'Census survey',
   CensusKind.harvest => 'Harvest record',
+  CensusKind.nestBoxCheck => 'Nest box checks',
 };
 
 /// "Performed by"'s label on a form of [kind]: "Observers", or "Hunter" on
@@ -69,19 +75,21 @@ String censusPerformedByLabel(CensusKind kind) =>
     kind == CensusKind.harvest ? CensusTexts.hunter : CensusTexts.observers;
 
 /// What "Delete entry" says is deleted with an entry of [kind] (the
-/// backlog's "Texts and labels"): its counts, or its harvest details; null
-/// for a plain entry.
+/// backlog's "Texts and labels"): its counts, its harvest details, or its
+/// box checks; null for a plain entry.
 String? censusDeletedWith(CensusKind? kind) => switch (kind) {
   null => null,
   CensusKind.harvest => CensusTexts.deletedHarvestDetails,
+  CensusKind.nestBoxCheck => CensusTexts.deletedBoxChecks,
   _ => CensusTexts.deletedCounts,
 };
 
 /// The kinds in the order the row offers them (design 6.1): Spotlight
-/// count, Observation, Other survey, Harvest record.
+/// count, Observation, Other survey, Harvest record, Nest box check.
 const censusKindsInOrder = [
   CensusKind.count,
   CensusKind.observation,
   CensusKind.otherSurvey,
   CensusKind.harvest,
+  CensusKind.nestBoxCheck,
 ];

@@ -25,6 +25,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repositor
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_kinds.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/nest_box_check.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart'
     show LoggedFix;
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
@@ -37,6 +38,7 @@ import '../../../support/census_helpers.dart' show buck;
 import '../../../support/count_form_helpers.dart' show CountRanch;
 import '../../../support/discard_helpers.dart';
 import '../../../support/home_helpers.dart' show useTallScreen;
+import '../../../support/nest_box_helpers.dart' show addNestBox;
 import '../../../support/schedule_helpers.dart' show pushTo;
 import '../../../support/species_helpers.dart'
     show expectNoClippedText, useNarrowLargeText;
@@ -1257,6 +1259,17 @@ void main() {
           unit: PracticeUnit.each,
         );
         final census = censusServiceOf(app);
+        // S17-5: a round has checks of its boxes in place of a detail row.
+        if (kind == CensusKind.nestBoxCheck) {
+          final box = await addNestBox(app, propertyId, 'Box 1');
+          final entry = await census.entryService.add(fields);
+          await census.entryService.boxChecks.save(
+            entry.id,
+            box,
+            BoxFinding(status: BoxStatuses.empty),
+          );
+          return entry.id;
+        }
         final record = await switch (kind) {
           CensusKind.count => census.add(
             fields,
@@ -1277,6 +1290,7 @@ void main() {
             counts: {deerDoes: 3},
           ),
           CensusKind.harvest => census.add(fields, buck),
+          CensusKind.nestBoxCheck => throw StateError('saved above'),
         };
         return record.entry.id;
       }
@@ -1444,6 +1458,7 @@ void main() {
       (CensusKind.observation, 'observation', 'observations'),
       (CensusKind.otherSurvey, 'survey', 'surveys'),
       (CensusKind.harvest, 'harvest record', 'harvest records'),
+      (CensusKind.nestBoxCheck, 'check', 'checks'),
     ]) {
       testWidgets('S07-31 AC1: under a practice counted each, ${kind.name} '
           'reads "1 $one", then "2 $more"', (tester) async {
