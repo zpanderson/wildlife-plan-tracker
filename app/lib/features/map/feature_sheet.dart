@@ -8,7 +8,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app/app_routes.dart';
 import '../../core/app/app_theme.dart';
 import '../../core/app/census_providers.dart'
-    show propertySpeciesListProvider, watchCensusKinds, watchCensusLines;
+    show
+        nestBoxSeasonProvider,
+        propertySpeciesListProvider,
+        watchCensusKinds,
+        watchCensusLines;
 import '../../core/app/route_visibility.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
@@ -23,6 +27,9 @@ import '../../core/domain/advice.dart';
 import '../../core/domain/census/census_advice.dart';
 import '../../core/domain/census/nest_box_check.dart'
     show boxForLine, boxTargetSpecies, boxTypes;
+import '../../core/domain/census/nest_box_rules.dart' show lastBoxCheck;
+import '../../core/domain/census/nest_box_texts.dart'
+    show boxYearLine, lastBoxCheckLine;
 import '../../core/domain/census/route_rules.dart';
 import '../../core/domain/census/visible_acres.dart';
 import '../../core/domain/dashboard.dart';
@@ -796,6 +803,27 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
     return key == null ? null : boxForLine(species.info(key).name);
   }
 
+  /// A box's last check up to [date], the day the map shows it for, and that
+  /// year's line when it was checked more than once in it (S17-7); none for
+  /// any other place, and until all of it can be read.
+  List<String> _boxLines(MapFeatureInfo feature, DateTime date) {
+    if (!boxTypes.contains(feature.type)) return const [];
+    final propertyId = widget.propertyId;
+    final checks = ref.watch(boxChecksProvider(propertyId)).value;
+    final species = ref.watch(propertySpeciesListProvider(propertyId)).value;
+    final year = date.year;
+    final box = ref
+        .watch(nestBoxSeasonProvider((propertyId: propertyId, year: year)))
+        ?.box(feature.id);
+    if (checks == null || species == null) return const [];
+    final last = lastBoxCheck(feature.id, checks, date: date);
+    return [
+      if (last != null) lastBoxCheckLine(last, species, year: year),
+      if (box != null && box.checks.length > 1)
+        '$year: ${boxYearLine(box, species)}',
+    ];
+  }
+
   /// Copies a point's coordinates (S09-2, M3) and says so over the sheet.
   Future<void> _copy(String text) async {
     final asked = ask();
@@ -915,6 +943,10 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
               placeUsesOf(usedFor, plans: plans.requireValue, today: today),
             ),
             forLine: _forLine(feature),
+            boxLines: _boxLines(
+              feature,
+              routeDateShown(resolved.view, place: place, today: today),
+            ),
             placeLine: line,
             acresLine: routeAcres?.line,
             acresAdvice: routeAcres?.advice,
@@ -1060,6 +1092,7 @@ class _Details extends StatelessWidget {
     required this.choices,
     required this.usedFor,
     this.forLine,
+    this.boxLines = const [],
     this.placeLine,
     this.acresLine,
     this.acresAdvice,
@@ -1078,6 +1111,9 @@ class _Details extends StatelessWidget {
 
   /// What a box is for: "For Eastern bluebird" (S17-2); null for none.
   final String? forLine;
+
+  /// A box's last check, and its year (S17-7).
+  final List<String> boxLines;
 
   /// The line for the place shown: "Here since Jun 14, 2022", "Removed Jun
   /// 2, 2025" and so on (S05-3 AC6); null for none.
@@ -1161,6 +1197,12 @@ class _Details extends StatelessWidget {
               key: const ValueKey('feature-sheet-for-species'),
               icon: Icons.pets,
               text: forLine,
+            ),
+          for (final (i, line) in boxLines.indexed)
+            _Line(
+              key: ValueKey('feature-sheet-box-$i'),
+              icon: Icons.fact_check_outlined,
+              text: line,
             ),
           if (notes != null)
             _Line(

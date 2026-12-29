@@ -5,12 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/feature_fact_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/nest_box_check.dart'
+    show BoxFinding, BoxStatuses;
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/widgets/species_picker.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
 
+import '../../support/census_helpers.dart' show CensusData;
 import '../../support/feature_helpers.dart';
 import '../../support/home_helpers.dart' show useTallScreen;
 import '../../support/species_helpers.dart';
@@ -254,4 +257,57 @@ void main() {
       semantics.dispose();
     });
   }
+
+  testWidgets("S17-7: a box's sheet has its last check, and the year when it "
+      'was checked more than once; last year\'s check has its year', (
+    tester,
+  ) async {
+    final w = _World();
+    await w.start(tester);
+    final census = CensusData(w.map.db);
+    Future<void> check(DateTime date, BoxFinding finding) async {
+      final entry = await census.entryService.add(
+        census.countEntry(w.ranch, date: date),
+      );
+      await census.entryService.boxChecks.save(entry.id, w.box, finding);
+    }
+
+    String? line(int i) => tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byKey(ValueKey('feature-sheet-box-$i')),
+            matching: find.byType(Text),
+          ),
+        )
+        .data;
+    final second = find.byKey(const ValueKey('feature-sheet-box-1'));
+
+    await w.openSheet(tester);
+    expect(find.byKey(const ValueKey('feature-sheet-box-0')), findsNothing);
+    await check(
+      DateTime.utc(2025, 5, 1),
+      BoxFinding(status: BoxStatuses.empty),
+    );
+    await tester.pumpAndSettle();
+    expect(line(0), 'Last check May 1, 2025: Empty');
+    expect(second, findsNothing);
+
+    BoxFinding bluebird(String status, {int? eggs, int? young}) => BoxFinding(
+      status: status,
+      speciesKey: 'eastern_bluebird',
+      eggs: eggs,
+      young: young,
+    );
+    await check(DateTime.utc(2026, 3, 14), bluebird(BoxStatuses.eggs, eggs: 4));
+    await check(
+      DateTime.utc(2026, 4, 2),
+      bluebird(BoxStatuses.young, eggs: 1, young: 3),
+    );
+    await tester.pumpAndSettle();
+    expect(line(0), 'Last check Apr 2: Eastern bluebird · 1 egg · 3 young');
+    expect(
+      line(1),
+      '2026: 2 checks · Eastern bluebird · 1 nest · 4 eggs · 3 young',
+    );
+  });
 }
