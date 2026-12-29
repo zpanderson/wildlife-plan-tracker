@@ -179,13 +179,25 @@ String nestBoxRoundLine(
 /// left out.
 String? boxYearLine(BoxSeason season, PropertySpeciesList species) {
   if (!season.isChecked) return null;
-  final nesting = season.nesting;
-  final nests = nesting.attempts.length;
   return [
     _counted(season.checks.length, 'check', 'checks'),
     if (!season.isUsed) 'empty',
     // Two keys this build can't name are one "Unknown species".
     ...{for (final key in season.speciesKeys) species.info(key).name},
+    ..._nestingParts(season.nesting),
+  ].join(' · ');
+}
+
+/// A species' year in the property's boxes: "3 boxes · 2 nests · 9 eggs ·
+/// 8 young · about 7 fledged" (S17-7).
+String speciesYearLine(SpeciesSeason season) => [
+  _counted(season.boxes, 'box', 'boxes'),
+  ..._nestingParts(season.nesting),
+].join(' · ');
+
+List<String> _nestingParts(NestingFigures nesting) {
+  final nests = nesting.attempts.length;
+  return [
     if (nests > 0) _counted(nests, 'nest', 'nests'),
     if (nesting.eggs case final n?) _counted(n, 'egg', 'eggs'),
     if (nesting.young case final n?) _counted(n, 'young', 'young'),
@@ -194,7 +206,7 @@ String? boxYearLine(BoxSeason season, PropertySpeciesList species) {
     else if (nesting.fledged > 0)
       'fledged',
     if (nesting.failed > 0) '${formatNumber(nesting.failed)} failed',
-  ].join(' · ');
+  ];
 }
 
 /// The season's figures for the property, each with its label (design 5.4):

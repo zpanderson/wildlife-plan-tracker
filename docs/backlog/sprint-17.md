@@ -15,7 +15,7 @@ after the story (T1). Read only the sections cited. Focused tests only: CI runs 
 | S17-4 The practice "Nest box checks" | S | §5.1 | Dev B | none | Ready for QA |
 | S17-5 A round in Log work and on the Entry screen | M | §5.5 | Dev A | S17-1, S17-3, S17-4 | Ready for QA |
 | S17-6 Checking box by box | L | §1.3, 5.5, 5.6 | Dev A | S17-5 | Ready for QA |
-| S17-7 The season, on the round and on the box | M | §5.7 | Dev C | S17-1, S17-3 | To do |
+| S17-7 The season, on the round and on the box | M | §5.7 | Main session | S17-1, S17-3 | Ready for QA |
 | S17-8 The report, TPWD's form and the CSV | M | §5.7 | Dev C | S17-1, S17-3 | Ready for QA |
 
 ## The design, changed
@@ -99,3 +99,10 @@ to "Species you count"; checks of a deleted box are still read.
 - Verify: `nest_box_part_test.dart`, `box_check_screen_test.dart`, and "S17-5"/"S17-6" in the rules, texts and repository tests.
 - Assumed: the last box's button reads "Save and finish"; "Skip" and Save go to the next box not checked, so a skipped box
   is reached again by "Previous box" or "Check boxes". An unplanned entry with no box checked is still a plain census entry.
+
+### S17-7 (main session, 2026-12-29)
+
+- `nestBoxSeasonProvider` and `NestBoxSeasonView` (the year's figures, last year's beside them, a line for each species);
+  the box's sheet has its last check and, with more than one, the year's line (`feature_sheet.dart`, `_boxLines`).
+- Verify: `nest_box_season_view_test.dart`, and "S17-7" in `for_species_test.dart`.
+- The sheet's year is the one the map shows; a last check from an earlier year has its year. S17-5 places the view.

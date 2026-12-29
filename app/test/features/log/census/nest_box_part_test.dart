@@ -274,6 +274,10 @@ void main() {
         textAt(tester, 'nest-box-others'),
         '1 other box on the map is not checked.',
       );
+      // S17-7: the season comes last, for the year of the round.
+      await tester.ensureVisible(key('nest-box-season'));
+      expect(find.text('${_today.year} season'), findsOneWidget);
+      expect(textAt(tester, 'nest-box-Boxes checked'), '2');
       await tapShown(tester, key('round-box-$two'));
       expect(boxShown(tester), 'Box 2, 2 of 3');
       await tester.pageBack();

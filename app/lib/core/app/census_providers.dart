@@ -20,6 +20,7 @@ import '../domain/census/count_runs.dart' show LoggedRun, linkedShapes;
 import '../domain/census/herd_figures.dart'
     show IncidentalObservation, censusYearOf;
 import '../domain/census/nest_box_check.dart' show BoxCheck;
+import '../domain/census/nest_box_rules.dart';
 import '../domain/census/nest_box_texts.dart' show nestBoxRoundLine;
 import '../domain/census/route_rules.dart' show OneRoute, runRouteOf;
 import '../domain/census/species.dart';
@@ -684,5 +685,29 @@ final censusSeasonProvider = Provider.autoDispose
           ],
           species: species.requireValue,
         ),
+      );
+    });
+
+/// The property's nest boxes in a year (S17-7; D81): what `nestBoxSeason`
+/// makes of its checks, the boxes on the year's map and what each is for.
+/// Null until each has been read, and when one can't be.
+final nestBoxSeasonProvider = Provider.autoDispose
+    .family<NestBoxSeason?, ({String propertyId, int year})>((ref, key) {
+      final id = key.propertyId;
+      final checks = ref.watch(boxChecksProvider(id)).value;
+      final places = ref.watch(livePlacesProvider(id)).value;
+      final targets = ref.watch(targetSpeciesProvider(id)).value;
+      final species = ref.watch(propertySpeciesListProvider(id)).value;
+      if (checks == null ||
+          places == null ||
+          targets == null ||
+          species == null) {
+        return null;
+      }
+      return nestBoxSeason(
+        year: key.year,
+        boxes: boxesInYear(places, key.year, targets: targets),
+        checks: checks,
+        species: species,
       );
     });

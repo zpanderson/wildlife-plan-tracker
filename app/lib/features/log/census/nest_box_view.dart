@@ -9,6 +9,7 @@ import '../../../core/app/app_theme.dart';
 import '../../../core/domain/census/nest_box_texts.dart';
 import '../../../core/widgets/entry_texts.dart';
 import '../entry_providers.dart';
+import 'nest_box_season_view.dart';
 import 'property_boxes.dart';
 
 /// A nest box check's part of the Entry screen (S17-5; nest box design
@@ -50,7 +51,8 @@ class NestBoxCheckView extends ConsumerWidget {
             ..._round(context, boxes, row.startDate, [
               for (final place in places) place.id,
             ]),
-          // S17-7: the season's figures (NestBoxSeasonView) go here, last.
+          if (row != null)
+            NestBoxSeasonView(propertyId: propertyId, date: row.startDate),
         ],
       ),
     );
