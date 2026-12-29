@@ -544,18 +544,15 @@ final class _Filler {
       });
 
   /// The census records behind [works] (S07-14; design 6.7, "the
-  /// item's records"): the year's surveys and harvest records whose entry
-  /// counts toward them, the entries `workLogged` counts. Unplanned census
-  /// work isn't among them (O64).
+  /// item's records"): the year's surveys, harvest records and nest box
+  /// rounds (S17-8) whose entry counts toward them, the entries `workLogged`
+  /// counts. Unplanned census work isn't among them (O64).
   CensusItemRecords _records(Iterable<_Work> works) {
-    final census = report.census;
     final ids = {
       for (final work in works)
         for (final entry in work.entries) entry.id,
     };
-    return census == null
-        ? CensusItemRecords.none
-        : CensusItemRecords(census, ids);
+    return CensusItemRecords(report.census, ids, nestBoxes: report.nestBoxes);
   }
 
   // ---------------------------------------------------------- placement
@@ -886,6 +883,11 @@ final class _Filler {
             },
           ], unit),
         );
+      case FillRuleName.boxTargetSpecies:
+        return (
+          value: report.boxTargetNames.join(', '),
+          source: FormValueSource.map,
+        );
       case FillRuleName.workSummary:
         final activity = part.activity;
         final scope = rule.scope == 'activity' && activity != null
@@ -909,12 +911,15 @@ final class _Filler {
         return log(detailSumText(_scope(rule, works), rule.details.single));
       case FillRuleName.detailEach:
         return log(
-          detailEachText(
-            _scope(rule, works),
-            rule.details.single,
-            withAmount: rule.withAmount,
-            withDate: rule.withDate,
-          ),
+          [
+            detailEachText(
+              _scope(rule, works),
+              rule.details.single,
+              withAmount: rule.withAmount,
+              withDate: rule.withDate,
+            ),
+            if (rule.withNestBoxChecks) nestBoxCheckDatesText(_records(works)),
+          ].where((text) => text.isNotEmpty).join('; '),
         );
       case FillRuleName.amountWhere:
         final unit = PracticeUnit.values.asNameMap()[rule.unit];

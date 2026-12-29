@@ -88,12 +88,21 @@ String harvestRecordsFileName(int year, String propertyName) {
       '$suffix';
 }
 
+/// The nest box checks' file name (S17-8): "2026 nest box checks - Home
+/// Ranch.csv".
+String nestBoxChecksFileName(int year, String propertyName) {
+  final prefix = '$year nest box checks - ';
+  const suffix = '.csv';
+  return '$prefix${safeFileNamePart(propertyName, prefix: prefix, suffix: suffix)}'
+      '$suffix';
+}
+
 /// Whether [name] is a CSV export's file name, of any year and property
-/// (S06-7 AC4; S07-15): "`<year>` entries - `<name>`.csv", "`<year>` census
-/// counts - `<name>`.csv" or "`<year>` harvest records - `<name>`.csv". The
+/// (S06-7 AC4; S07-15; S17-8): "`<year>` entries - `<name>`.csv", or the
+/// same with "census counts", "harvest records" or "nest box checks". The
 /// next export deletes those from the cache folder, and nothing else.
 bool isCsvExportFileName(String name) => RegExp(
-  r'^\d{4} (entries|census counts|harvest records) - .+\.csv$',
+  r'^\d{4} (entries|census counts|harvest records|nest box checks) - .+\.csv$',
   dotAll: true,
 ).hasMatch(name);
 

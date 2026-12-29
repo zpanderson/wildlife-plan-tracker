@@ -482,12 +482,16 @@ const s0616Links = {
 /// The practices version 5 adds at the end (S06-16 AC1).
 const version5Keys = ['fence_modification', 'tame_grass_transition'];
 
+/// The practice version 10 adds at the end (S17-4).
+const version10Keys = ['nest_box_checks'];
+
 void main() {
   test('QA S02-3 AC2: against version 1, no key is removed, renamed or moved, no name, activity or unit changes, and only the four reviewed values differ (with the S02-22 version 3 window)', () {
     // S06-16 AC1: version 5 adds two practices after version 1's.
     expect(catalog.practices.map((p) => p.key), [
       for (final row in version1) row.$1,
       ...version5Keys,
+      ...version10Keys,
     ]);
     final changed = <String, String>{};
     for (final (key, activity, name, unit, start, end, frequency) in version1) {

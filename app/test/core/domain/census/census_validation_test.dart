@@ -305,4 +305,29 @@ void main() {
       expect(censusCountError(numberText(10000)), isNotNull);
     });
   });
+
+  test('S17-3: a box takes whole numbers in its range, blank for not '
+      'counted, and a note of 500 characters', () {
+    _check(
+      boxAdultsError,
+      valid: ['', '0', '99,999'],
+      invalid: {
+        for (final text in ['100000', '-1', '2.5', 'many'])
+          text: 'Enter a whole number from 0 to 99,999',
+      },
+    );
+    _check(
+      boxEggsOrYoungError,
+      valid: ['', '0', '999'],
+      invalid: {
+        for (final text in ['1000', '-1', '4.0', 'four'])
+          text: 'Enter a whole number from 0 to 999',
+      },
+    );
+    _check(
+      boxNotesError,
+      valid: ['', 'x' * 500],
+      invalid: {'x' * 501: 'Use 500 characters or fewer'},
+    );
+  });
 }

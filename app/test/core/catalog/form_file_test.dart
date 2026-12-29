@@ -338,11 +338,11 @@ void main() {
         FillRuleName.propertyAdditionalCounties,
         FillRuleName.attachments,
       };
-      expect(FillRuleName.values.length - v060.length, 15);
+      expect(FillRuleName.values.length - v060.length, 16);
       final text = File('assets/forms/pwd_888.json').readAsStringSync();
       final old = parseFormDefinition(text, rules: v060);
       final now = parseFormDefinition(text);
-      expect(old.version, 4);
+      expect(old.version, 5);
       const newer = {
         'censusSpecies',
         'routeLength',
@@ -360,6 +360,8 @@ void main() {
         // S13-2.
         'featureAny',
         'placesAmount',
+        // S17-8.
+        'boxTargetSpecies',
       };
       var kept = 0;
       for (final field in old.allFields) {
@@ -376,7 +378,7 @@ void main() {
           );
         }
       }
-      expect(kept, 23 + 205 + 5);
+      expect(kept, 23 + 205 + 5 + 1);
     });
 
     test('S10-3: the detail rules\' parameters are read, and an item\'s '

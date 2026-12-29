@@ -79,6 +79,7 @@ class NestBoxCheckRepository extends StampedRepository {
         featureId: link.mapFeatureId,
         date: row.readTable(e).startDate,
         createdAt: check.createdAt,
+        updatedAt: check.updatedAt,
         finding: _finding(check),
       );
     });
@@ -185,6 +186,7 @@ class NestBoxCheckRepository extends StampedRepository {
         featureId: featureId,
         date: entry.startDate,
         createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
         finding: _finding(row),
       );
     });

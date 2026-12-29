@@ -386,6 +386,8 @@ const openTextValues = <String, List<String>>{
     'summary',
     'work',
     'census',
+    // S17-8 (2026-12-29).
+    'nestBoxes',
     'map',
     'photos',
     'documents',
@@ -703,6 +705,7 @@ void main() {
       'summary',
       'work',
       'census',
+      'nestBoxes',
       'map',
       'photos',
       'documents',

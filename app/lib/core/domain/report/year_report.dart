@@ -34,6 +34,7 @@ import 'answer_rules.dart';
 import 'census_section.dart';
 import 'entry_columns.dart';
 import 'form_definition.dart';
+import 'nest_box_section.dart';
 import 'report_inputs.dart';
 import 'report_map.dart';
 
@@ -56,6 +57,9 @@ enum ReportSection {
   /// Census: the year's counts, observations, other surveys and harvest
   /// records (S07-13; RPT-2 section 5).
   census,
+
+  /// Nest boxes: the season's figures, box by box, and the rounds (S17-8).
+  nestBoxes,
 
   /// The year's map (RPT-6, S13-3).
   map,
@@ -127,6 +131,7 @@ final class ReportWorkEntry {
     Iterable<ReportPhoto> photos = const [],
     required this.exported,
     this.seeCensus = false,
+    this.seeNestBoxes = false,
     this.censusKind,
   }) : featureNames = List.unmodifiable(featureNames),
        photos = List.unmodifiable(photos);
@@ -162,6 +167,10 @@ final class ReportWorkEntry {
   /// Whether its census record is in the Census section, so its line ends
   /// "See Census." (S07-13 AC7; design 6.7).
   final bool seeCensus;
+
+  /// Whether it is a round of the Nest boxes section, so its line ends "See
+  /// Nest boxes." (S17-8).
+  final bool seeNestBoxes;
 
   /// The kind of its live census record (`censusKindOf`), or null for a
   /// plain entry: its amount reads "1 count", not "1 each" (S08-9).
@@ -240,6 +249,8 @@ final class YearReport {
     required this.symbolChoices,
     Iterable<ReportOwner> owners = const [],
     this.census,
+    this.nestBoxes,
+    Iterable<String> boxTargetNames = const [],
     this.entryDetails = const {},
     this.workDetails,
     Iterable<LeftOutPlacePhotos> leftOutPlacePhotos = const [],
@@ -256,7 +267,8 @@ final class YearReport {
        documents = List.unmodifiable(documents),
        leftOutPlacePhotos = List.unmodifiable(leftOutPlacePhotos),
        propertyDocuments = List.unmodifiable(propertyDocuments),
-       mapFeatures = List.unmodifiable(mapFeatures);
+       mapFeatures = List.unmodifiable(mapFeatures),
+       boxTargetNames = List.unmodifiable(boxTargetNames);
 
   final int year;
 
@@ -389,6 +401,14 @@ final class YearReport {
   /// and no live harvest record (D52).
   final CensusSection? census;
 
+  /// The year's nest boxes (S17-8), or null when the year has no check.
+  final NestBoxSection? nestBoxes;
+
+  /// The species the boxes on the year's map are for, by name, each once in
+  /// the boxes' order. Empty unless somebody said it of every nest box: some
+  /// of the answer would put last year's whole one aside.
+  final List<String> boxTargetNames;
+
   /// What the entries say about their work, by entry id and detail key, as
   /// stored (S10-3; `ReportInputs.entryDetails`), and the questions file
   /// that reads them.
@@ -400,14 +420,15 @@ final class YearReport {
   final Map<String, PickedPlaces> pickedPlaces;
 
   /// The package's sections, in order (design 6.7): the form and the cover
-  /// always; the summary with a plan in effect; the work, census, map, photos
-  /// and documents when there is any. Expenses are absent.
+  /// always; the summary with a plan in effect; the work, census, nest boxes,
+  /// map, photos and documents when there is any. Expenses are absent.
   List<ReportSection> get sections => [
     ReportSection.form,
     ReportSection.cover,
     if (summary != null) ReportSection.summary,
     if (work.isNotEmpty) ReportSection.work,
     if (census != null) ReportSection.census,
+    if (nestBoxes != null) ReportSection.nestBoxes,
     if (map != null) ReportSection.map,
     if (appendixPhotos.isNotEmpty) ReportSection.photos,
     if (documents.isNotEmpty) ReportSection.documents,
@@ -532,6 +553,16 @@ YearReport buildYearReport(
   final byId = {for (final entry in entries) entry.id: entry};
   final census = buildCensusSection(inputs, year: year, entries: byId);
   final inCensus = census?.entryIds ?? const <String>{};
+  final species = reportSpeciesList(inputs);
+  final boxes = reportBoxes(inputs, year);
+  final nestBoxes = buildNestBoxSection(
+    inputs,
+    year: year,
+    entries: byId,
+    boxes: boxes,
+    species: species,
+  );
+  final inNestBoxes = nestBoxes?.entryIds ?? const <String>{};
   // Each entry's census kind (S08-9), as `censusKindOf` reads its rows: a
   // live survey's kind, else a live harvest.
   final censusKinds = <String, CensusKind>{
@@ -561,6 +592,7 @@ YearReport buildYearReport(
           photos: photosOfEntry[info.id] ?? const [],
           documentCount: documentsOfEntry[info.id] ?? 0,
           seeCensus: inCensus.contains(info.id),
+          seeNestBoxes: inNestBoxes.contains(info.id),
           censusKind: censusKinds[info.id],
         ),
     ]..sort((a, b) => _byExport(a.exported, b.exported));
@@ -674,6 +706,8 @@ YearReport buildYearReport(
     symbolChoices: inputs.symbolChoices,
     owners: inputs.owners,
     census: census,
+    nestBoxes: nestBoxes,
+    boxTargetNames: reportBoxTargetNames(boxes, inputs.boxTargets, species),
     entryDetails: inputs.entryDetails,
     workDetails: inputs.workDetails,
     leftOutPlacePhotos:
@@ -719,6 +753,7 @@ ReportWorkEntry _workEntry(
   required List<ReportPhoto> photos,
   required int documentCount,
   bool seeCensus = false,
+  bool seeNestBoxes = false,
   CensusKind? censusKind,
 }) {
   final info = entry.info;
@@ -790,6 +825,7 @@ ReportWorkEntry _workEntry(
       )?.text,
     ),
     seeCensus: seeCensus,
+    seeNestBoxes: seeNestBoxes,
     censusKind: censusKind,
   );
 }

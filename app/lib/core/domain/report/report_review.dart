@@ -362,6 +362,7 @@ String? packageSectionName(ReportSection section) => switch (section) {
   ReportSection.photos => 'Photos',
   ReportSection.documents => 'Supporting documents',
   ReportSection.census => 'Census',
+  ReportSection.nestBoxes => 'Nest boxes',
   ReportSection.map => 'Map',
   ReportSection.expenses => null,
 };

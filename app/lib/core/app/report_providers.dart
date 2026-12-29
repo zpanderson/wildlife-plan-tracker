@@ -56,6 +56,8 @@ List<ResultSetImplementation<dynamic, dynamic>> reportTables(AppDatabase db) =>
       db.mapFeatures,
       db.mapFeaturePlacements,
       db.featurePractices,
+      db.featureFacts,
+      db.nestBoxChecks,
       db.propertyBoundaries,
       db.practiceCompletions,
       db.photos,

@@ -335,6 +335,13 @@ void main() {
       }
     });
 
+    test('S17-4: a nongame census may be a survey or nest box checks, so it '
+        'asks which', () {
+      final census = practice({'census.nongame.checked': 'X'});
+      expect(census.choices, ['nongame_species_surveys', 'nest_box_checks']);
+      expect(census.why, ReadDoubts.pickPractice);
+    });
+
     test('S14-3: miscellaneous counts are the camera survey only when '
         'cameras are ticked', () {
       final cameras = practice({

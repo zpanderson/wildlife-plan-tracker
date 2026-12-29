@@ -180,7 +180,10 @@ enum FillRuleName {
   /// entries whose amount is their places; never less than
   /// [largestAmount], which it is when none is. With `featureType`, how
   /// many places of that type the entries name.
-  placesAmount;
+  placesAmount,
+
+  /// The species the boxes on the year's map are for, each once (S17-8).
+  boxTargetSpecies;
 
   /// The rule stored as [name], or null when this build doesn't know it.
   static FillRuleName? fromName(String name) => values.asNameMap()[name];
@@ -215,6 +218,7 @@ final class FillRule {
     this.when,
     this.withAmount = false,
     this.withDate = false,
+    this.withNestBoxChecks = false,
   });
 
   /// The rule's name as stored.
@@ -265,6 +269,9 @@ final class FillRule {
   /// its date.
   final bool withAmount;
   final bool withDate;
+
+  /// Whether the dates of the item's nest box checks follow (S17-8).
+  final bool withNestBoxChecks;
 
   @override
   String toString() => 'FillRule($name)';

@@ -382,6 +382,14 @@ final _noSpeciesFile = SpeciesCatalog(
   species: const [],
 );
 
+/// The species file with the property's rows, as the report names species;
+/// without the file, each reads as "Unknown species".
+PropertySpeciesList reportSpeciesList(ReportInputs inputs) =>
+    PropertySpeciesList.of(
+      inputs.species ?? _noSpeciesFile,
+      inputs.propertySpecies,
+    );
+
 /// The census section of [inputs]' [year] (S07-13 AC2), or null when the
 /// year has no live survey and no live harvest record (D52). [entries] are
 /// the year's live entries by id: a record whose entry isn't among them is
@@ -407,10 +415,7 @@ CensusSection? buildCensusSection(
   ];
   if (yearSurveys.isEmpty && yearHarvests.isEmpty) return null;
 
-  final speciesList = PropertySpeciesList.of(
-    inputs.species ?? _noSpeciesFile,
-    inputs.propertySpecies,
-  );
+  final speciesList = reportSpeciesList(inputs);
   SpeciesInfo speciesOf(String key) => speciesList.info(key);
   bool isDeer(String key) => speciesOf(key).group?.herdFigures ?? false;
 

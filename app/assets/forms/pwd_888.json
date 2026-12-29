@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 4,
+  "version": 5,
   "form": "pwd888",
   "number": "PWD 888-W7000",
   "revision": "07/08",
@@ -1418,7 +1418,7 @@
           "catalogKeys": ["nest_boxes"],
           "fields": [
             {"key": "checked", "kind": "check", "wordField": 318, "fill": {"rule": "workLogged"}},
-            {"key": "target_species", "kind": "text", "label": "Target Species:", "wordField": 319, "carry": true},
+            {"key": "target_species", "kind": "text", "label": "Target Species:", "wordField": 319, "fill": {"rule": "boxTargetSpecies"}, "carry": true},
             {
               "key": "cavity",
               "kind": "check",
@@ -1750,12 +1750,12 @@
         {
           "key": "census.nongame",
           "title": "Census and monitoring of nongame wildlife species.",
-          "catalogKeys": ["nongame_species_surveys"],
+          "catalogKeys": ["nongame_species_surveys", "nest_box_checks"],
           "placeBy": {"detail": "nongame.kind", "option": "nongame"},
           "fields": [
             {"key": "checked", "kind": "check", "wordField": 445, "fill": {"rule": "workLogged"}},
             {"key": "species", "kind": "text", "label": "Species:", "wordField": 446, "carry": true, "fill": {"rule": "censusSpecies"}},
-            {"key": "method_dates", "kind": "text", "label": "Method and dates:", "wordField": 447, "fill": {"rule": "detailEach", "detail": "nongame.method", "with": ["date"]}},
+            {"key": "method_dates", "kind": "text", "label": "Method and dates:", "wordField": 447, "fill": {"rule": "detailEach", "detail": "nongame.method", "with": ["date", "nestBoxChecks"]}},
             {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 448, "carry": true, "fill": {"rule": "workSummary"}}
           ]
         },

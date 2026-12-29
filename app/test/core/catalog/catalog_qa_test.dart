@@ -86,8 +86,9 @@ void main() {
     // S12-1 (2026-12-23): version 8 adds `places` to every practice but
     // the five with nothing of their own on the map.
     // S13-2: version 9 adds two map types to `places`, the same day.
-    expect(doc['version'], 9);
-    expect(doc['updated'], '2026-12-23');
+    // S17-4: version 10 adds one practice, on 2026-12-29.
+    expect(doc['version'], 10);
+    expect(doc['updated'], '2026-12-29');
     for (final p in practicesOf(doc)) {
       expect(p.keys.toSet(), {
         'key',
@@ -219,8 +220,8 @@ void main() {
       practices.add({...practicesOf(doc).first, 'name': 'Copy'});
       expect(
         () => parseCatalog(jsonEncode(doc)),
-        // S06-16: 51 practices from version 5, so the copy is index 51.
-        formatErrorWith(['grazing_management', 'index 51', 'duplicate']),
+        // S17-4: 52 practices from version 10, so the copy is index 52.
+        formatErrorWith(['grazing_management', 'index 52', 'duplicate']),
       );
     });
 
@@ -394,14 +395,14 @@ void main() {
       rebuilt.addAll(list.map((p) => p.key));
     }
     expect(rebuilt.toSet(), catalog.practices.map((p) => p.key).toSet());
-    // S06-16: 51 practices from version 5.
-    expect(rebuilt, hasLength(51));
+    // S17-4: 52 practices from version 10.
+    expect(rebuilt, hasLength(52));
   });
 
   test('QA S01-3: the parsed catalog cannot be changed by callers', () {
     expect(() => catalog.practices.removeLast(), throwsUnsupportedError);
     catalog.forActivity(Activity.census).clear();
-    expect(catalog.forActivity(Activity.census), hasLength(10));
+    expect(catalog.forActivity(Activity.census), hasLength(11));
     expect(catalog.byKey('no_such_practice'), isNull);
   });
 }

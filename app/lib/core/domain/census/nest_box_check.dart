@@ -125,6 +125,7 @@ final class BoxCheck {
     required this.featureId,
     required this.date,
     required this.createdAt,
+    this.updatedAt,
     required this.finding,
   });
 
@@ -141,6 +142,9 @@ final class BoxCheck {
 
   /// When the box was checked: orders two checks of one date.
   final DateTime createdAt;
+
+  /// When it was last changed, for the CSV (S17-8); null when not read.
+  final DateTime? updatedAt;
 
   final BoxFinding finding;
 }

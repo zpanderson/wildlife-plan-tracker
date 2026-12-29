@@ -5,14 +5,18 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/census_service.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/report_service.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/feature_fact_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/nest_box_check_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/report_answer_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/nest_box_check.dart';
 import 'package:wildlife_plan_tracker/core/domain/ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 
 import '../../support/census_helpers.dart';
+import '../../support/report_fixtures.dart' show pwd888;
 import '../../support/write_refusal_matchers.dart';
 
 const _bluebird = 'eastern_bluebird';
@@ -449,4 +453,40 @@ void main() {
       expect(await today(), isNull);
     },
   );
+
+  test('S17-8: the report reads the live checks and what each box is for, and '
+      "no other property's", () async {
+    final facts = FeatureFactRepository(
+      c.db,
+      clock: checks.clock,
+      currentUserId: checks.currentUserId,
+    );
+    await facts.set(box1, FeatureFactKeys.targetSpecies, _bluebird);
+    final saved = await checks.save(round, box1, eggs);
+    await checks.save(round, box2, empty);
+    await checks.remove(round, box2);
+    final deleted = await addRound();
+    await checks.save(deleted, box2, eggs);
+    await c.entryService.softDelete(deleted);
+    final other = await c.property('Other Ranch');
+    await checks.save(
+      await addRound(of: other),
+      await addBox(other, 'Box 1'),
+      eggs,
+    );
+
+    final inputs = await ReportService(
+      db: c.db,
+      answers: ReportAnswerRepository(
+        c.db,
+        clock: checks.clock,
+        currentUserId: checks.currentUserId,
+      ),
+    ).readInputs(ranch, 2026, form: pwd888);
+    final check = inputs!.boxChecks.single;
+    expect((check.id, check.entryId, check.featureId), (saved.id, round, box1));
+    expect(check.finding, eggs);
+    expect(check.updatedAt, isNotNull);
+    expect(inputs.boxTargets, {box1: _bluebird});
+  });
 }

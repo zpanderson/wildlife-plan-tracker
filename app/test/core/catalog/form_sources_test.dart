@@ -168,18 +168,17 @@ void main() {
           field.fullKey,
     ], isEmpty);
     // The 281 lines with no rule before this story, less the 205, less the
-    // seven the map fills since S13-2.
-    expect(form.allFields.where((field) => field.fill == null), hasLength(69));
+    // seven the map fills since S13-2 and the boxes' species (S17-8).
+    expect(form.allFields.where((field) => field.fill == null), hasLength(68));
   });
 
   test('S10-3 (S10-10): an item that shares its practices with other items is '
       'placed by an answer of theirs, each by its own option', () {
+    bool isShared(String key) =>
+        form.allItems.where((i) => i.catalogKeys.contains(key)).length > 1;
     final places = <String>{};
     for (final item in form.allItems) {
-      final shared = item.catalogKeys.any(
-        (key) =>
-            form.allItems.where((i) => i.catalogKeys.contains(key)).length > 1,
-      );
+      final shared = item.catalogKeys.any(isShared);
       expect(item.placeBy != null, shared, reason: item.key);
       final place = item.placeBy;
       if (place == null) continue;
@@ -189,7 +188,15 @@ void main() {
         contains(place.option),
         reason: item.key,
       );
-      expect(askedOf(question), containsAll(item.catalogKeys));
+      // S17-4: nest box checks fit this item only, so they need no answer.
+      expect(
+        askedOf(question),
+        containsAll([
+          for (final key in item.catalogKeys)
+            if (isShared(key)) key,
+        ]),
+        reason: item.key,
+      );
       expect(places.add('${place.detail} ${place.option}'), isTrue);
     }
     expect(places, hasLength(14));
