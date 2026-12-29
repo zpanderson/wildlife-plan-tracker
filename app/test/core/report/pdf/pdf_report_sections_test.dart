@@ -28,6 +28,7 @@ import 'package:wildlife_plan_tracker/core/report/report_renderer.dart';
 
 import '../../../support/forms/form_fonts.dart';
 import '../../../support/import_rules.dart';
+import '../../../support/nest_box_report_fixtures.dart';
 import '../../../support/pdf_bytes.dart';
 import '../../../support/report_copy_fakes.dart';
 import '../../../support/report_fixtures.dart';
@@ -299,6 +300,23 @@ void main() {
           ),
         ),
       ]);
+    });
+
+    test('S17-8: the nest boxes start a page, are in the contents and are a '
+        'bookmark, with their figures, boxes and rounds', () async {
+      final pdf = await build(nestBoxReport());
+      final pages = bodies(pdf);
+      final (_, page) = bookmarks(pdf)
+          .singleWhere((mark) => mark.$1 == 'Nest boxes');
+      expect(
+        pages.singleWhere(
+          (text) => text.startsWith('2026 Wildlife Management Annual Report'),
+        ),
+        contains('Nest boxes $page'),
+      );
+      expect(pages[page - 1], startsWith('Nest boxes Boxes 4 Boxes checked 4'));
+      expect(pages[page - 1], contains('Box by box'));
+      expect(pages[page - 1], contains('Bat house 1: Bats'));
     });
 
     test('S06-12 AC2: the form\'s pages have TPWD\'s footer only; every page '

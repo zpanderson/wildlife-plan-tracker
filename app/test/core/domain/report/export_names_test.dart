@@ -116,6 +116,9 @@ void main() {
         // S07-15 (2026-12-17): the census counts and harvest records too.
         '2026 census counts - Home Ranch.csv',
         '2025 harvest records - Other Place.csv',
+        // S17-8 (2026-12-29): and the nest box checks.
+        nestBoxChecksFileName(2026, 'Home Ranch'),
+        '2025 nest box checks - Other Place.csv',
       ]) {
         expect(isCsvExportFileName(name), isTrue, reason: name);
       }

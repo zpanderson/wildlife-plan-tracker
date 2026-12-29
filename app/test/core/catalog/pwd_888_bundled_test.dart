@@ -176,6 +176,8 @@ const proposed = {
   'pwd888.food.food_plots.warm_season': 'workLogged food_plots_warm_season',
   'pwd888.food.feeders_minerals.feeders': 'featureCount feeder',
   // S13-2: from the map.
+  // S17-8: what the year's boxes are for.
+  'pwd888.shelter.nest_boxes.target_species': 'boxTargetSpecies',
   'pwd888.shelter.nest_boxes.cavity': 'featureAny nestBox',
   'pwd888.shelter.nest_boxes.cavity.number': 'featureCount nestBox',
   'pwd888.shelter.nest_boxes.bat_boxes': 'featureAny batHouse',
@@ -941,7 +943,7 @@ void main() {
     /// again, "Size:" adds the seasons' acres, and no item has `placeBy`.
     /// What version 4 added comes out too (S13-2, 2026-12-23): the rules over
     /// the map, each on a field that carries. So does version 5's practice
-    /// (S17-4, 2026-12-29).
+    /// (S17-4, 2026-12-29) and its rule over the boxes (S17-8).
     Map<String, Object?> asVersionOne(Map<String, Object?> decoded) {
       void walk(List<Object?> fields) {
         for (final f in fields.cast<Map<String, Object?>>()) {
@@ -969,6 +971,7 @@ void main() {
                 'featureAny',
                 'featureCount',
                 'placesAmount',
+                'boxTargetSpecies',
               }.contains(fill?['rule'])) {
             f.remove('fill');
           }

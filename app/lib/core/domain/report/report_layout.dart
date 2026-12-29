@@ -1,6 +1,6 @@
 /// The evidence sections, laid out as a flat list of blocks (S06-12 AC1;
 /// D52, D53; reports design 6.7): the cover and index, the summary, "Work
-/// by activity", the census (S07-13), the map (S13-3), the photos and the
+/// by activity", the census (S07-13), the nest boxes (S17-8), the map (S13-3), the photos and the
 /// supporting documents, in design 6.7's order, after the form's pages
 /// (`layoutForm`).
 ///
@@ -32,6 +32,8 @@ import '../census/census_texts.dart'
     show censusKindLabel, censusPerformedByLabel;
 import '../census/count_texts.dart' show countWeatherLine, routeChoiceText;
 import '../census/herd_texts.dart';
+import '../census/nest_box_texts.dart'
+    show nestBoxRoundLine, nestBoxSeasonFigures;
 import '../census/observation.dart' show observedFromLabel, observedFromLine;
 import '../census/species.dart' show ClassLabel;
 import '../advice.dart';
@@ -57,6 +59,7 @@ import 'form_definition.dart';
 import 'form_layout.dart';
 import 'form_values.dart';
 import 'map_key.dart';
+import 'nest_box_section.dart';
 import 'printable_text.dart';
 import 'report_inputs.dart';
 import 'report_map.dart';
@@ -112,6 +115,7 @@ String? reportSectionTitle(ReportSection section) => switch (section) {
   ReportSection.photos => 'Photos',
   ReportSection.documents => 'Supporting documents',
   ReportSection.census => CensusReportTexts.title,
+  ReportSection.nestBoxes => NestBoxReportTexts.title,
   ReportSection.map => 'Map',
   ReportSection.expenses => null,
 };
@@ -779,6 +783,7 @@ final class _ReportLayouter {
     ReportSection.photos => _photos(),
     ReportSection.documents => _documents(),
     ReportSection.census => _census(),
+    ReportSection.nestBoxes => _nestBoxes(),
     ReportSection.map => _map(),
     ReportSection.form || ReportSection.expenses => null,
   };
@@ -1312,13 +1317,14 @@ final class _ReportLayouter {
   /// A table (D53): [headers] in bold, then each row of [rows] at its
   /// date's place; a cell over [maxTableValueLength] characters (only a
   /// stored word this build doesn't know can be) is left empty and printed
-  /// after its row as a paragraph with its header.
+  /// after its row as a paragraph with its header. In [section].
   List<ReportBlock> _table(
     List<String> headers,
     List<({DateTime? date, List<String> cells})> rows,
-    List<int> flex,
-  ) {
-    _censusAt();
+    List<int> flex, {
+    ReportSection section = ReportSection.census,
+  }) {
+    _where = _placeOf(section);
     final blocks = <ReportBlock>[
       _row(
         headers,
@@ -1328,7 +1334,7 @@ final class _ReportLayouter {
       ),
     ];
     for (final row in rows) {
-      _censusAt(row.date);
+      _where = _placeOf(section, row.date);
       final long = [
         for (final (i, cell) in row.cells.indexed)
           if (cell.characters.length > maxTableValueLength) i,
@@ -1718,6 +1724,78 @@ final class _ReportLayouter {
     return blocks;
   }
 
+  // ------------------------------------------------------- the nest boxes
+
+  /// The nest box section (S17-8; nest box design 5.7): the season's figures
+  /// and what each species did, a row for each box, then the rounds by date.
+  List<ReportBlock> _nestBoxes() {
+    final section = report.nestBoxes!;
+    final season = section.season;
+    final species = section.speciesList;
+    const at = ReportSection.nestBoxes;
+    final blocks = <ReportBlock>[
+      _heading(NestBoxReportTexts.title, ReportTextStyle.heading),
+      for (final figure in nestBoxSeasonFigures(season))
+        _row([figure.label, figure.value], flex: const [2, 1]),
+      if (season.bySpecies.isNotEmpty) ...[
+        const ReportGap(6),
+        ..._table(
+          NestBoxReportTexts.speciesHeaders,
+          [
+            for (final row in season.bySpecies)
+              (date: null, cells: nestBoxSpeciesCells(row, species)),
+          ],
+          const [5, 2, 2, 2, 2, 3, 2],
+          section: at,
+        ),
+      ],
+      if (season.boxes.isNotEmpty) ...[
+        const ReportGap(6),
+        _heading(NestBoxReportTexts.boxes),
+        ..._table(
+          NestBoxReportTexts.boxHeaders,
+          [
+            for (final box in season.boxes)
+              (date: null, cells: nestBoxCells(box, species)),
+          ],
+          const [4, 4, 3, 4, 2, 2, 2, 3, 2],
+          section: at,
+        ),
+        const ReportGap(3),
+        _paragraph(NestBoxReportTexts.estimate, style: ReportTextStyle.detail),
+      ],
+      const ReportGap(6),
+      _heading(NestBoxReportTexts.rounds),
+    ];
+    for (final round in section.rounds) {
+      _where = _placeOf(at, round.date);
+      final observers = round.entry.performedBy?.trim() ?? '';
+      blocks
+        ..add(const ReportGap(3))
+        ..add(
+          _paragraph(
+            [
+              formatDate(round.date),
+              nestBoxRoundLine([
+                for (final check in round.checks) check.check,
+              ], species),
+            ].join(lineSeparator),
+            style: ReportTextStyle.strong,
+          ),
+        );
+      if (observers.isNotEmpty) {
+        blocks.add(_detail(NestBoxReportTexts.observers, observers));
+      }
+      for (final line in nestBoxRoundLines(round, species)) {
+        blocks
+          ..add(_paragraph(line.text, indent: entryIndent))
+          ..addAll(_paragraphs(line.notes, indent: 2 * entryIndent));
+      }
+      blocks.addAll(_paragraphs(round.entry.notes, indent: entryIndent));
+    }
+    return blocks;
+  }
+
   // -------------------------------------------------------- the documents
 
   List<ReportBlock> _documents() {
@@ -1814,6 +1892,7 @@ String entryLineText(ReportWorkEntry entry) {
     if (entry.isLoggedOnSite) loggedOnSiteText,
     if (entry.isLate) enteredLateText,
     if (entry.seeCensus) CensusReportTexts.seeCensus,
+    if (entry.seeNestBoxes) NestBoxReportTexts.seeNestBoxes,
   ].join(lineSeparator);
 }
 

@@ -16,7 +16,7 @@ after the story (T1). Read only the sections cited. Focused tests only: CI runs 
 | S17-5 A round in Log work and on the Entry screen | M | §5.5 | Dev A | S17-1, S17-3, S17-4 | To do |
 | S17-6 Checking box by box | L | §1.3, 5.5, 5.6 | Dev A | S17-5 | To do |
 | S17-7 The season, on the round and on the box | M | §5.7 | Dev B | S17-1, S17-3 | To do |
-| S17-8 The report, TPWD's form and the CSV | M | §5.7 | Dev B | S17-1, S17-3 | To do |
+| S17-8 The report, TPWD's form and the CSV | M | §5.7 | Dev B | S17-1, S17-3 | In progress |
 
 ## The design, changed
 
@@ -69,3 +69,14 @@ live check as a `BoxCheck`, of live entries and links).
 - `form_sources_test.dart` now asks `placeBy`'s question only of practices that fit several items.
 - Left for S17-5: the kind in `census_kinds.dart`; `census_form_test.dart` switches over every kind, so it wouldn't
   compile. "Method and dates:" stays blank for checks until S17-8.
+
+### S17-8, step 1: all but the reads (Dev C, 2026-12-29)
+
+- `core/domain/report/`: `nest_box_section.dart` (section `nestBoxes`, after Census), `nest_box_columns.dart` (the CSV,
+  17 columns, no "Location ID": no other list has one); the rule `boxTargetSpecies`, and `nestBoxChecks` in a
+  `detailEach` rule's `with`. `pwd_888.json` stays version 5, not released yet.
+- Verify: `nest_box_section_test.dart`, `nest_box_columns_test.dart`, `census_fill_rules_test.dart` (group S17-8).
+- Assumed: "Logged at (UTC)" is when the box was checked; "Method and dates:" says "and 2 more" after ten dates.
+- Changed (main session): the map fills "Target Species:" only when every nest box says what it is for, so bat houses or
+  one labeled box never put aside a whole answer copied from last year.
+- Step 2: fill `ReportInputs.boxChecks` and `boxTargets`, and `BoxCheck.updatedAt` (new); add both to `reportTables`.

@@ -15,53 +15,52 @@ library;
 import '../census/census_records.dart' show HarvestMeasureKeys;
 import '../census/count_lines.dart' show SurveyTotals;
 import '../census/herd_figures.dart';
+import '../census/nest_box_rules.dart' show speciesInMostBoxes;
 import '../census/species.dart' show FormBoxes, SpeciesInfo;
+import '../census/species_list.dart' show PropertySpeciesList;
 import '../census/visible_acres.dart' show visibleAcresText;
-import '../formatting.dart' show formatNumber;
+import '../formatting.dart' show formatMonthDay, formatNumber;
 import 'census_section.dart';
+import 'fill_rules.dart' show workDatesShown;
+import 'nest_box_section.dart';
 
-/// The census records behind one item of the form: those of [census]
-/// whose entry is among the item's entries.
+/// The census records behind one item of the form: those of the year's
+/// Census and Nest boxes sections whose entry is among the item's entries.
 final class CensusItemRecords {
-  CensusItemRecords(CensusSection census, Set<String> entryIds)
-    : this._(
-        census,
-        runs: [
-          for (final run in census.runs)
-            if (entryIds.contains(run.record.entryId)) run,
-        ],
-        observations: [
-          for (final record in census.observations)
-            if (entryIds.contains(record.entryId)) record,
-        ],
-        otherSurveys: [
-          for (final record in census.otherSurveys)
-            if (entryIds.contains(record.entryId)) record,
-        ],
-        harvests: [
-          for (final record in census.harvests)
-            if (entryIds.contains(record.harvest.entryId)) record,
-        ],
-      );
+  CensusItemRecords(
+    this._census,
+    Set<String> entryIds, {
+    NestBoxSection? nestBoxes,
+  }) : runs = [
+         for (final run in _census?.runs ?? const <CensusRun>[])
+           if (entryIds.contains(run.record.entryId)) run,
+       ],
+       observations = [
+         for (final record
+             in _census?.observations ?? const <CensusSurveyRecord>[])
+           if (entryIds.contains(record.entryId)) record,
+       ],
+       otherSurveys = [
+         for (final record
+             in _census?.otherSurveys ?? const <CensusSurveyRecord>[])
+           if (entryIds.contains(record.entryId)) record,
+       ],
+       harvests = [
+         for (final record
+             in _census?.harvests ?? const <CensusHarvestRecord>[])
+           if (entryIds.contains(record.harvest.entryId)) record,
+       ],
+       rounds = [
+         for (final round in nestBoxes?.rounds ?? const <NestBoxRound>[])
+           if (entryIds.contains(round.entryId)) round,
+       ],
+       _boxSpecies = nestBoxes?.speciesList;
 
-  /// No census record: the year has no Census section.
-  static final none = CensusItemRecords._(
-    null,
-    runs: const [],
-    observations: const [],
-    otherSurveys: const [],
-    harvests: const [],
-  );
-
-  CensusItemRecords._(
-    this._census, {
-    required this.runs,
-    required this.observations,
-    required this.otherSurveys,
-    required this.harvests,
-  });
+  /// No census record: the year has none.
+  static final none = CensusItemRecords(null, const {});
 
   final CensusSection? _census;
+  final PropertySpeciesList? _boxSpecies;
 
   /// The year's Census section; read only when [isEmpty] is false.
   CensusSection get census => _census!;
@@ -71,7 +70,11 @@ final class CensusItemRecords {
   final List<CensusSurveyRecord> otherSurveys;
   final List<CensusHarvestRecord> harvests;
 
-  /// Whether no census record is behind the item.
+  /// The nest box rounds (S17-8; N5), by date.
+  final List<NestBoxRound> rounds;
+
+  /// Whether no count, observation, survey or harvest record is behind the
+  /// item; [rounds] are apart.
   bool get isEmpty =>
       runs.isEmpty &&
       observations.isEmpty &&
@@ -101,8 +104,9 @@ List<String> _mostFirst(
   });
 
 /// `censusSpecies`: the species the item's surveys counted (above 0),
-/// most counted first, by their names, each once: "White-tailed deer,
-/// Feral hog". Empty with none.
+/// most counted first, then those its nest box checks found, in most boxes
+/// first (S17-8), by their names, each once: "White-tailed deer, Feral
+/// hog". Empty with none.
 String censusSpeciesText(CensusItemRecords records) {
   final counted = <String, int>{};
   for (final survey in records.surveys) {
@@ -112,10 +116,31 @@ String censusSpeciesText(CensusItemRecords records) {
       if (total > 0) counted[key] = (counted[key] ?? 0) + total;
     }
   }
-  if (counted.isEmpty) return '';
-  final speciesOf = records.census.speciesOf;
-  return {for (final key in _mostFirst(counted, speciesOf)) speciesOf(key).name}
-      .join(', ');
+  return {
+    if (counted.isNotEmpty)
+      for (final key in _mostFirst(counted, records.census.speciesOf))
+        records.census.speciesOf(key).name,
+    if (records._boxSpecies case final species?)
+      for (final key in speciesInMostBoxes([
+        for (final round in records.rounds)
+          for (final check in round.checks) check.check,
+      ], species))
+        species.info(key).name,
+  }.join(', ');
+}
+
+/// `detailEach`'s `with` `nestBoxChecks` (S17-8): the dates of the item's
+/// nest box rounds, each once, "Nest box checks: Mar 3, Mar 17, Apr 2", with
+/// "and 3 more" after [workDatesShown] as `workDates` has it. Empty with
+/// none.
+String nestBoxCheckDatesText(CensusItemRecords records) {
+  final dates = {
+    for (final round in records.rounds) formatMonthDay(round.date),
+  };
+  if (dates.isEmpty) return '';
+  final more = dates.length - workDatesShown;
+  return 'Nest box checks: ${dates.take(workDatesShown).join(', ')}'
+      '${more > 0 ? ' and $more more' : ''}';
 }
 
 /// The item's routes, each with the distinct values [valueOf] gives its

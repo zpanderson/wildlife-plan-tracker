@@ -893,6 +893,8 @@ void main() {
           'summary',
           'work',
           'census',
+          // S17-8 (2026-12-29).
+          'nestBoxes',
           'map',
           'photos',
           'documents',

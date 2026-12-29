@@ -126,6 +126,31 @@ String? boxYearLine(BoxSeason season, PropertySpeciesList species) {
   ].join(' · ');
 }
 
+/// The season's figures for the property, each with its label (design 5.4):
+/// on the round and in the year's report. The boxes used by the species they
+/// are for are left out when no box says.
+List<({String label, String value})> nestBoxSeasonFigures(
+  NestBoxSeason season,
+) => [
+  (label: 'Boxes', value: formatNumber(season.boxes.length)),
+  (label: 'Boxes checked', value: formatNumber(season.boxesChecked)),
+  (label: 'Rounds', value: formatNumber(season.rounds)),
+  (label: 'Checks', value: formatNumber(season.checks)),
+  (label: 'Boxes used', value: formatNumber(season.boxesUsed)),
+  if (season.boxesWithTarget > 0)
+    (
+      label: 'Boxes used by the species they are for',
+      value:
+          '${formatNumber(season.boxesUsedByTarget)} of '
+          '${formatNumber(season.boxesWithTarget)}',
+    ),
+  (
+    label: 'Boxes with house sparrows or starlings',
+    value: formatNumber(season.boxesWithUnprotectedBird),
+  ),
+  (label: 'Nests removed', value: formatNumber(season.nestsRemoved)),
+];
+
 String _counted(int n, String one, String other) =>
     '${formatNumber(n)} ${n == 1 ? one : other}';
 

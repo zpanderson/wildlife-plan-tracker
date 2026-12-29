@@ -168,8 +168,8 @@ void main() {
           field.fullKey,
     ], isEmpty);
     // The 281 lines with no rule before this story, less the 205, less the
-    // seven the map fills since S13-2.
-    expect(form.allFields.where((field) => field.fill == null), hasLength(69));
+    // seven the map fills since S13-2 and the boxes' species (S17-8).
+    expect(form.allFields.where((field) => field.fill == null), hasLength(68));
   });
 
   test('S10-3 (S10-10): an item that shares its practices with other items is '

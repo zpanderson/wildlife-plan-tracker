@@ -34,6 +34,7 @@ import '../../core/domain/report/export_names.dart';
 import '../../core/domain/report/form_definition.dart';
 import '../../core/domain/report/form_values.dart';
 import '../../core/domain/report/harvest_columns.dart';
+import '../../core/domain/report/nest_box_columns.dart';
 import '../../core/domain/report/entries_off_map.dart';
 import '../../core/domain/report/report_advice.dart';
 import '../../core/domain/report/report_inputs.dart' show ReportDocument;
@@ -175,8 +176,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
       );
   }
 
-  /// Writes [report]'s entries as CSV, and its census counts and harvest
-  /// records when it has any, and shares them in one share sheet (S06-7
+  /// Writes [report]'s entries as CSV, and its census counts, harvest records
+  /// and nest box checks when it has any, and shares them in one share sheet (S06-7
   /// AC2, AC5; S07-15 AC6). A late answer is used only while this screen's
   /// route is current (D48, AC6): after it was left, nothing is shown or
   /// shared.
@@ -187,6 +188,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
     final property = report.cover.propertyName;
     final counts = exportedCensusCounts(report);
     final harvests = exportedHarvests(report);
+    final boxChecks = exportedBoxChecks(report);
     final csvFiles = <CsvFile>[
       (
         fileName: csvExportFileName(year, property),
@@ -201,6 +203,11 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
         (
           fileName: harvestRecordsFileName(year, property),
           bytes: csvBytes(harvestColumns, harvests),
+        ),
+      if (boxChecks.isNotEmpty)
+        (
+          fileName: nestBoxChecksFileName(year, property),
+          bytes: csvBytes(nestBoxCheckColumns, boxChecks),
         ),
     ];
     final asked = ask();

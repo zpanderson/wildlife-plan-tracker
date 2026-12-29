@@ -11,7 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/nest_box_check.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/route_rules.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/census_fill_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart';
@@ -20,6 +22,7 @@ import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 
 import '../../../support/census_report_fixtures.dart';
+import '../../../support/nest_box_report_fixtures.dart';
 import '../../../support/report_fixtures.dart';
 
 DateTime _d(int month, int day) => DateTime.utc(2026, month, day);
@@ -535,5 +538,178 @@ void main() {
       expect(harvestHasChecked(CensusItemRecords.none, 'deer'), isFalse);
       expect(harvestHasChecked(CensusItemRecords.none, 'harvestDate'), isFalse);
     });
+  });
+
+  // S17-8: nest box checks (nest box design 5.7, N5).
+  group('S17-8: the form from nest boxes', () {
+    const target = 'shelter.nest_boxes.target_species';
+    const species = 'census.nongame.species';
+    const method = 'census.nongame.method_dates';
+
+    test("S17-8: Target Species has what the year's boxes are for, each once, "
+        'from the map; a typed answer wins, and one copied from last year '
+        'gives way', () {
+      final field = nestBoxReport(box2For: bluebird)
+          .filledForm['pwd888.$target']!;
+      expect(field.value, 'Bats, Eastern bluebird');
+      expect(field.source, FormValueSource.map);
+      expect(
+        value(
+          nestBoxReport(
+            box2For: bluebird,
+            answers: const {'pwd888.$target': 'Wood duck'},
+          ),
+          target,
+        ),
+        'Wood duck',
+      );
+      expect(
+        value(
+          nestBoxReport(
+            box2For: bluebird,
+            answers: const {'pwd888.$target': 'Wood duck'},
+            copiedFrom: const {'pwd888.$target': 2025},
+          ),
+          target,
+        ),
+        'Bats, Eastern bluebird',
+      );
+      final noneSaid = censusReportOf(
+        features: [
+          boxFeature('Box 1'),
+          boxFeature('Box 2'),
+          boxFeature('Box 3', removedOn: DateTime.utc(2025, 6, 1)),
+        ],
+        boxTargets: const {'Box 2': 'not_in_the_file', 'Box 3': bluebird},
+      );
+      expect(value(noneSaid, target), '');
+    });
+
+    test('S17-8: Target Species is left alone until every nest box says what '
+        'it is for, and by bat houses alone', () {
+      String copied(Map<String, String?> targets, {int boxes = 2}) => value(
+        censusReportOf(
+          answers: const {'pwd888.$target': 'Wood duck'},
+          copiedFrom: const {'pwd888.$target': 2025},
+          features: [
+            for (var i = 1; i <= boxes; i++) boxFeature('Box $i'),
+            boxFeature('Bat house 1', type: MapFeatureType.batHouse),
+          ],
+          boxTargets: targets,
+        ),
+        target,
+      );
+      expect(copied(const {}, boxes: 0), 'Wood duck');
+      expect(copied(const {'Box 1': bluebird}), 'Wood duck');
+      expect(
+        copied(const {'Box 1': bluebird, 'Box 2': bluebird}),
+        'Bats, Eastern bluebird',
+      );
+    });
+
+    test("S17-8: nongame's Species has the rounds' species, most boxes first, "
+        'and Method and dates their dates; unplanned rounds give nothing '
+        '(O64)', () {
+      final report = nestBoxReport();
+      expect(value(report, species), 'Eastern bluebird, House sparrow');
+      expect(
+        value(report, method),
+        'Nest box checks: Mar 3, Mar 17, Apr 2, '
+        'Apr 20',
+      );
+      expect(report.filledForm['pwd888.$method']!.source, FormValueSource.log);
+
+      final date = DateTime.utc(2026, 3, 3);
+      final unplanned = censusReportOf(
+        entries: [censusEntry('r1', date)],
+        features: [boxFeature('Box 1')],
+        boxChecks: [
+          boxCheck('r1', date, 'Box 1', BoxStatuses.nest, species: bluebird),
+        ],
+      );
+      expect(unplanned.nestBoxes, isNotNull);
+      expect(value(unplanned, species), '');
+      expect(value(unplanned, method), '');
+    });
+
+    test("S17-8: a survey's species and method come first, then the checks', "
+        'each species once; the species in more boxes is first', () {
+      final survey = planPractice(
+        'survey',
+        Activity.census,
+        catalogKey: 'nongame_species_surveys',
+        description: 'Songbird survey',
+      );
+      final date = DateTime.utc(2026, 4, 12);
+      final report = censusReportOf(
+        practices: [survey, boxPractice],
+        entries: [
+          censusEntry('s1', date, practice: survey),
+          censusEntry('r1', date, practice: boxPractice),
+          censusEntry('r2', date, practice: boxPractice),
+        ],
+        surveys: [
+          surveyOf(
+            's1',
+            date,
+            method: CensusMethods.custom,
+            counts: {(bluebird, CensusClassKeys.unidentified): 2},
+          ),
+        ],
+        details: const {
+          's1': {
+            'nongame.kind': '["nongame"]',
+            'nongame.method': 'Walked a route',
+          },
+        },
+        features: [for (var i = 1; i <= 3; i++) boxFeature('Box $i')],
+        boxChecks: [
+          boxCheck('r1', date, 'Box 1', BoxStatuses.nest, species: bluebird),
+          boxCheck('r1', date, 'Box 2', BoxStatuses.nest, species: 'bats'),
+          boxCheck(
+            'r1',
+            date,
+            'Box 3',
+            BoxStatuses.nest,
+            species: houseSparrow,
+          ),
+          boxCheck(
+            'r2',
+            date,
+            'Box 2',
+            BoxStatuses.nest,
+            species: houseSparrow,
+          ),
+        ],
+      );
+      expect(value(report, species), 'Eastern bluebird, House sparrow, Bats');
+      expect(
+        value(report, method),
+        'Walked a route (Apr 12); Nest box checks: Apr 12',
+      );
+    });
+
+    test(
+      'S17-8: after ten dates, "and 2 more", as the other dates have it',
+      () {
+        final dates = [
+          for (var day = 1; day <= 12; day++) DateTime.utc(2026, 5, day),
+        ];
+        final report = censusReportOf(
+          practices: [boxPractice],
+          entries: [
+            for (final date in dates)
+              censusEntry('r${date.day}', date, practice: boxPractice),
+          ],
+          features: [boxFeature('Box 1')],
+          boxChecks: [
+            for (final date in dates)
+              boxCheck('r${date.day}', date, 'Box 1', BoxStatuses.empty),
+          ],
+        );
+        expect(value(report, method), endsWith('May 9, May 10 and 2 more'));
+        expect(value(report, species), '');
+      },
+    );
   });
 }

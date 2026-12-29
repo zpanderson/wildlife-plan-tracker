@@ -227,7 +227,7 @@ List<String> speciesChips(
     ?box.targetKey,
     ?proposedSpecies(box.id, checks, date: date, exceptEntryId: exceptEntryId),
     if (last != null) ?speciesFound(last.finding),
-    ..._mostBoxesFirst(_boxesBySpecies(thisYear), species).nonNulls,
+    ...speciesInMostBoxes(thisYear, species),
     for (final s in species.catalog.species)
       if (s.unprotectedBird) s.key,
   };
@@ -236,6 +236,13 @@ List<String> speciesChips(
       if (species.info(key).known) key,
   ].take(maxSpeciesChips).toList();
 }
+
+/// The species found at [checks], each once, in most boxes first, then by
+/// name.
+List<String> speciesInMostBoxes(
+  Iterable<BoxCheck> checks,
+  PropertySpeciesList species,
+) => _mostBoxesFirst(_boxesBySpecies(checks), species).nonNulls.toList();
 
 /// The boxes each species was found in; null for boxes in use by nobody
 /// knows what.

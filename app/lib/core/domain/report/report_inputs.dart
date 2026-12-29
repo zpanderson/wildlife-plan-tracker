@@ -8,6 +8,7 @@ library;
 
 import '../census/census_records.dart';
 import '../census/count_lines.dart';
+import '../census/nest_box_check.dart' show BoxCheck;
 import '../census/route_rules.dart' show VisibilityMeasurement;
 import '../census/species.dart';
 import '../dashboard.dart';
@@ -320,6 +321,8 @@ final class ReportInputs {
     this.hasPlanFiles = false,
     this.pickedPlaces = const {},
     this.placeUses = PlaceUses.none,
+    Iterable<BoxCheck> boxChecks = const [],
+    Map<String, String?> boxTargets = const {},
   }) : owners = List.unmodifiable(owners),
        accounts = List.unmodifiable(accounts),
        entries = List.unmodifiable(entries),
@@ -337,7 +340,9 @@ final class ReportInputs {
            key: List<VisibilityMeasurement>.unmodifiable(value),
        }),
        propertySpecies = List.unmodifiable(propertySpecies),
-       references = Map.unmodifiable(references);
+       references = Map.unmodifiable(references),
+       boxChecks = List.unmodifiable(boxChecks),
+       boxTargets = Map.unmodifiable(boxTargets);
 
   /// The year the rows were read for.
   final int year;
@@ -430,4 +435,12 @@ final class ReportInputs {
   /// What the live places are used for today (S15-4), for the map's key
   /// (S15-11): a use has no dates of its own.
   final PlaceUses placeUses;
+
+  /// The live nest box checks of the property's live entries (S17-8), of any
+  /// year: the report reads its own year's.
+  final List<BoxCheck> boxChecks;
+
+  /// Which species each box is for, as stored (`nest_box.target_species`,
+  /// D109), by feature id.
+  final Map<String, String?> boxTargets;
 }
