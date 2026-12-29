@@ -7,6 +7,9 @@
 /// [countedOnce] first (`counted_once_scan_test.dart` holds every caller to
 /// it). An entry that doesn't say its amount is its places counts as it
 /// always did.
+///
+/// Once a practice's own places have all counted and measure close to its
+/// target, they count as the target (S16-1, D108; `plan_amount.dart`).
 library;
 
 import 'dart:math' as math;
@@ -16,12 +19,13 @@ import '../entry_rules.dart';
 import '../practice_unit.dart';
 import 'feature_details.dart';
 import 'picked_places.dart';
+import 'plan_amount.dart';
 import 'practice_places.dart';
 
 /// The places of an entry whose amount is its places
 /// (`entry.amount_from`), and what its practice picks.
 final class PickedPlaces {
-  PickedPlaces(Iterable<NamedFeature> places, {this.picks})
+  PickedPlaces(Iterable<NamedFeature> places, {this.picks, this.plan})
     : places = List.unmodifiable(
         {for (final place in places) place.info.id: place}.values,
       );
@@ -34,32 +38,62 @@ final class PickedPlaces {
   /// known, as for a practice from a newer version's catalog: the entry's
   /// places are then told apart but not measured.
   final PracticePlaces? picks;
+
+  /// The plan's amount for the practice's own places in the entry's year,
+  /// which they may stand for; null when they never do.
+  final PlanAmount? plan;
 }
 
 /// [PickedPlaces] for each entry of [places] (the features of each entry
 /// whose amount is its places, by entry id). [picksOf] is the catalog's: what
 /// a practice with that catalog key picks when it is counted in that unit.
+/// [chosen] are the property's places and what they are used for; null while
+/// that isn't known, and then no place stands for a plan's amount. [plans]
+/// are read as they are on [today].
 Map<String, PickedPlaces> pickedPlacesOf({
   required Iterable<EntryInfo> entries,
   required Map<String, List<NamedFeature>> places,
   required PropertyPlans plans,
   required PracticePlaces? Function(String? catalogKey, PracticeUnit? unit)
   picksOf,
-}) => {
-  if (places.isNotEmpty)
-    for (final entry in entries)
-      if (places[entry.id] case final own?)
-        entry.id: PickedPlaces(
-          own,
-          picks: switch (entry.practiceKey) {
-            final key? => switch (plans.latestPractice(key)) {
-              final practice? => picksOf(practice.catalogKey, entry.unit),
-              null => null,
-            },
-            null => null,
-          },
-        ),
-};
+  required PropertyPlaces? chosen,
+  required DateTime today,
+}) {
+  if (places.isEmpty) return const {};
+  PracticePlaces? picksFor(EntryInfo entry) {
+    final key = entry.practiceKey;
+    final practice = key == null ? null : plans.latestPractice(key);
+    return practice == null ? null : picksOf(practice.catalogKey, entry.unit);
+  }
+
+  // One for all of a practice's entries in a year.
+  final amounts = <(String?, PracticeUnit?, int), PlanAmount?>{};
+  final picked = <String, PickedPlaces>{};
+  for (final entry in entries) {
+    final own = places[entry.id];
+    if (own == null) continue;
+    final picks = picksFor(entry);
+    picked[entry.id] = PickedPlaces(
+      own,
+      picks: picks,
+      plan: chosen == null
+          ? null
+          : amounts.putIfAbsent(
+              (entry.practiceKey, entry.unit, entry.year),
+              () => planAmountOf(
+                plans: plans,
+                practiceKey: entry.practiceKey,
+                picks: picks,
+                unit: entry.unit,
+                places: chosen,
+                year: entry.year,
+                today: today,
+              ),
+            ),
+    );
+  }
+  return picked;
+}
 
 /// Work at a place, for "worked Jan 3 · counts once this year".
 typedef PlaceWork = ({String entryId, DateTime date});
@@ -132,6 +166,9 @@ final class CountedYear {
 ///   deleting a place never takes logged work away, and doesn't count it
 ///   twice either.
 /// - **An entry left with no place** counts its amount as logged.
+/// - **The practice's own places** count as the plan's amount from the entry
+///   that works the last of them, when they measure close to it
+///   ([PlanAmount]). A place worked beside them adds what it measures.
 CountedYear countedOnce(
   Iterable<EntryInfo> entries,
   Map<String, PickedPlaces> picked, {
@@ -145,7 +182,11 @@ CountedYear countedOnce(
   for (final entry in _fromPlaces(all, picked, year)) {
     final key = entry.practiceKey!;
     final own = _EntryPlaces.of(entry, picked[entry.id]!);
-    counted[entry.id] = (tallies[(key, entry.unit!)] ??= _Tally()).add(own);
+    counted[entry.id] = (tallies[(key, entry.unit!)] ??= _Tally()).add(
+      own,
+      entry.startDate,
+      picked[entry.id]!.plan,
+    );
     for (final id in own.ids) {
       ((work[key] ??= {})[id] ??= []).add((
         entryId: entry.id,
@@ -176,7 +217,8 @@ double distinctPlacesAmount(
   final tally = _Tally();
   for (final entry in _fromPlaces(entries, picked, year)) {
     if (entry.unit != unit) continue;
-    tally.add(_EntryPlaces.of(entry, picked[entry.id]!));
+    final own = picked[entry.id]!;
+    tally.add(_EntryPlaces.of(entry, own), entry.startDate, own.plan);
   }
   return tally.total;
 }
@@ -256,20 +298,49 @@ final class _Tally {
   final _counted = <String, double>{};
   var _sum = 0.0;
 
-  /// [_sum] as an amount is stored, in hundredths.
+  /// The places that have all counted for a practice, with its plan's
+  /// amount. No place is in two.
+  final _whole = <({Set<String> ids, double target})>[];
+
+  /// [_counts] as an amount is stored, in hundredths. It never goes down.
   var _hundredths = 0;
 
   double get total => _hundredths / 100;
 
-  CountedAmount add(_EntryPlaces entry) {
+  /// [_sum], with the plan's amount for places that measure close to it.
+  double get _counts {
+    var counts = _sum;
+    for (final (:ids, :target) in _whole) {
+      final measured = ids.fold(0.0, (sum, id) => sum + _counted[id]!);
+      if (isCloseToPlan(measured, target)) counts += target - measured;
+    }
+    return counts;
+  }
+
+  /// Counts [entry], work on [date] for a practice with [plan]'s amount.
+  CountedAmount add(_EntryPlaces entry, DateTime date, PlanAmount? plan) {
     if (entry.ids.isEmpty) return (adds: entry.amount, again: false);
     final again = entry.ids.any(_counted.containsKey);
     entry.measured.forEach(_raise);
     if (entry.unmeasured.isNotEmpty) _raiseUnmeasured(entry);
+    if (plan != null) _complete(plan, date);
     final before = _hundredths;
     // The smallest amount stands for less than it, as `placesAmount` has it.
-    if (_sum > 0) _hundredths = math.max((_sum * 100).round(), 1);
+    if (_sum > 0) {
+      _hundredths = math.max(before, math.max((_counts * 100).round(), 1));
+    }
     return (adds: (_hundredths - before) / 100, again: again);
+  }
+
+  /// Notes [plan]'s places once they have all counted. In a tally of several
+  /// practices, places that already stand for another's amount don't stand
+  /// for this one's too, unless these are those and more.
+  void _complete(PlanAmount plan, DateTime date) {
+    final ids = plan.placesOn(date, _counted.containsKey);
+    if (ids.isEmpty || !ids.every(_counted.containsKey)) return;
+    _whole.removeWhere((whole) => ids.containsAll(whole.ids));
+    if (_whole.any((whole) => whole.ids.any(ids.contains))) return;
+    _whole.add((ids: ids, target: plan.target));
   }
 
   /// Place [id] counts for [value], unless it counts for more already.

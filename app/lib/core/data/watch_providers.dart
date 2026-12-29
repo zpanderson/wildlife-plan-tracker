@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/map/map_feature.dart' show MapFeatureInfo;
 import '../domain/map/place_uses.dart';
+import '../domain/map/plan_amount.dart' show PropertyPlaces;
 import 'database.dart';
 import 'providers.dart';
 import 'repositories/local_settings_repository.dart';
@@ -143,6 +144,16 @@ final livePlacesProvider = StreamProvider.autoDispose
           .map((places) => [for (final place in places) place.info]),
       retry: noRetry,
     );
+
+/// [livePlacesProvider] and [placeUsesProvider] together, for the plan's
+/// amount that a practice's places may stand for (S16-1). Null while either
+/// loads, and when one can't be read.
+final propertyPlacesProvider = Provider.autoDispose
+    .family<PropertyPlaces?, String>((ref, propertyId) {
+      final uses = ref.watch(placeUsesProvider(propertyId)).value;
+      final live = ref.watch(livePlacesProvider(propertyId)).value;
+      return uses == null || live == null ? null : (uses: uses, live: live);
+    });
 
 /// Whether the overview draws the county lines and the counties' names on
 /// this phone (S04-45 AC2): off while it is read, when no row is stored,

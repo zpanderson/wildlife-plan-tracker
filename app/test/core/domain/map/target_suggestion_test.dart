@@ -133,7 +133,20 @@ void main() {
     }
     expect(
       suggest(_plots, PracticeUnit.acres, chosen, target: 6.5)!.advice,
-      'Your plan says 6.5 acres. The places you chose measure 6.42 acres.',
+      'Your plan says 6.5 acres. The places you chose measure 6.42 acres. '
+      "That's close enough: work at all of them counts as 6.5 acres.",
+      reason: 'S16-1',
+    );
+  });
+
+  test("S16-1: a quarter acre and the plan's 0.3 both show as 0.3, but are "
+      'more than a tenth apart, so the difference is said', () {
+    final says = suggest(_plots, PracticeUnit.acres, [
+      _place('Small plot', _acres(0.25)),
+    ], target: 0.3)!;
+    expect(
+      says.advice,
+      'Your plan says 0.3 acres. The places you chose measure 0.25 acres.',
     );
   });
 

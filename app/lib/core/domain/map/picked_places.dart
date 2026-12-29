@@ -65,12 +65,25 @@ double? placeMeasureOn(
 
 /// What the map makes of the places chosen for an entry.
 final class PlacesAmount {
-  const PlacesAmount({this.amount, this.unmeasured = const []});
+  const PlacesAmount({
+    this.amount,
+    this.measured,
+    this.offPlan,
+    this.unmeasured = const [],
+  });
 
   /// The amount, with two decimals at most, as an amount is typed. Null when
   /// no chosen place gives one, and when one can't be measured: part of the
   /// acres would read as all of them.
   final double? amount;
+
+  /// What the map measures, where [amount] has the plan's number in its
+  /// place (S16-1); else null.
+  final double? measured;
+
+  /// The plan's target and what the practice's own places measure, when
+  /// they are all chosen and the two are too far apart for that (S16-1).
+  final ({double target, double measured})? offPlan;
 
   /// The names of the chosen places that can't be measured.
   final List<String> unmeasured;
@@ -317,10 +330,31 @@ final class PlaceWords {
   /// Under the row: "12 boxes · from the map".
   String fromTheMap(double amount) => '${amountText(amount)} · from the map';
 
+  /// The same where the plan's number stands for the map's (S16-1): "2
+  /// acres · from your plan".
+  String fromYourPlan(double amount) =>
+      '${amountText(amount)} · from your plan';
+
+  /// Under [fromYourPlan]: "The map measures 1.99 acres."
+  String theMapMeasures(double measured) =>
+      'The map measures ${amountText(measured)}.';
+
+  /// "Your plan says 8 acres."
+  String planSays(double target) => 'Your plan says ${amountText(target)}.';
+
+  /// "Your plan says 8 acres. The places you chose measure 6.49 acres."
+  String planAndPlaces(double target, double measured) =>
+      '${planSays(target)} '
+      'The places you chose measure ${amountText(measured)}.';
+
   static const typeNumber = 'Type a number instead';
 
   /// Back from a typed number: "Use the map: 12 boxes".
   String useTheMap(double amount) => 'Use the map: ${amountText(amount)}';
+
+  /// The same where that is the plan's number (S16-1): "Use your plan: 2
+  /// acres".
+  String useYourPlan(double amount) => 'Use your plan: ${amountText(amount)}';
 
   /// Why there is no amount: "The map can't measure North plot."
   static String cantMeasure(List<String> names) =>

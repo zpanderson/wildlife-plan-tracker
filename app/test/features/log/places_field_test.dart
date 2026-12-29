@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
+import 'package:wildlife_plan_tracker/core/app/year_providers.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/entry_detail_repository.dart';
@@ -17,6 +18,7 @@ import 'package:wildlife_plan_tracker/core/domain/details/entry_marks.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_progress.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/widgets/form_validation.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
@@ -86,6 +88,15 @@ Future<void> _save(WidgetTester tester) async {
   await tester.tap(find.widgetWithText(FilledButton, 'Save'));
   await tester.pumpAndSettle();
 }
+
+/// The food plots with a target of [acres].
+PracticeFields _plotsOf(double acres) => PracticeFields(
+  activity: Activity.supplementalFood,
+  description: 'Warm-season food plots',
+  unit: PracticeUnit.acres,
+  catalogKey: 'food_plots_warm_season',
+  targetAmount: acres,
+);
 
 String _amountLine(WidgetTester tester) =>
     tester.widget<Text>(placesAmountLine).data!;
@@ -803,6 +814,176 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(placesRowTexts(tester), ['None of 1 chosen']);
+    });
+  });
+
+  group("S16-1: the plan's acres", () {
+    /// Two plots of 1.99 acres together, chosen for a practice with a target
+    /// of [acres], and Log work open with both ticked.
+    Future<List<String>> ticked(WidgetTester tester, double acres) async {
+      final practice = await ranch(tester, _plotsOf(acres));
+      final ids = [
+        await plot('Creek plot', squareArea(.0006)),
+        await plot('North plot', squareArea(.000632)),
+      ];
+      await map.uses.setPlaces(property.id, practice.practiceKey, ids);
+      await logWork(tester, practice);
+      await openPlaces(tester);
+      await tickPlaces(tester, ids);
+      await donePlaces(tester);
+      return ids;
+    }
+
+    final measured = find.byKey(const ValueKey('places-measured'));
+    final offPlan = find.byKey(const ValueKey('places-off-plan'));
+
+    testWidgets("S16-1: both plots at 1.99 acres record the plan's 2, saying "
+        'what the map measures, and the practice is done on Home', (
+      tester,
+    ) async {
+      final ids = await ticked(tester, 2);
+      expect(_amountLine(tester), '2 acres · from your plan');
+      expect(
+        tester.widget<Text>(measured).data,
+        'The map measures 1.99 acres.',
+      );
+      expect(offPlan, findsNothing);
+
+      // One of them is what it measures.
+      await openPlaces(tester);
+      await tickPlaces(tester, [ids.last]);
+      await donePlaces(tester);
+      expect(_amountLine(tester), '0.94 acres · from the map');
+      expect(measured, findsNothing);
+      await openPlaces(tester);
+      await tickPlaces(tester, [ids.last]);
+      await donePlaces(tester);
+
+      // A typed number is the person's, and the way back is the plan's.
+      await typeANumber(tester);
+      expect(measured, findsNothing);
+      await _type(tester, 'Acres', '1.5');
+      expect(find.text('Use your plan: 2 acres'), findsOneWidget);
+      await _tapShown(tester, useMapLink);
+      await _save(tester);
+
+      final entry = await only(tester);
+      expect(entry.amount, 2);
+      expect(await mark(entry.id), amountFromPlaces);
+      expect(await map.linked(entry.id), ids.toSet());
+      final home = container(tester)
+          .read(yearDashboardProvider((propertyId: property.id, year: 2026)));
+      final progress = home.requireValue.practices.single;
+      expect(progress.status, PracticeStatus.done);
+      expect(progress.progressLabel, '2 of 2 acres');
+    });
+
+    testWidgets('S16-1: more than a tenth apart, the measured acres are '
+        'recorded, with the difference as advice', (tester) async {
+      await ticked(tester, 8);
+      expect(_amountLine(tester), '1.99 acres · from the map');
+      expect(measured, findsNothing);
+      expect(
+        find.descendant(
+          of: offPlan,
+          matching: find.text(
+            'Your plan says 8 acres. The places you chose measure 1.99 acres.',
+          ),
+        ),
+        findsOneWidget,
+      );
+      await _save(tester);
+      expect((await only(tester)).amount, 1.99);
+    });
+
+    testWidgets('S16-1: an entry saved at 1.99 opens as it was, and its '
+        'screen says nothing', (tester) async {
+      final practice = await ranch(tester, _plotsOf(2));
+      final ids = [
+        await plot('Creek plot', squareArea(.0006)),
+        await plot('North plot', squareArea(.000632)),
+      ];
+      await map.uses.setPlaces(property.id, practice.practiceKey, ids);
+      final entry = await logged(
+        tester,
+        practice,
+        january,
+        amount: 1.99,
+        places: ids,
+        fromMap: true,
+      );
+      await pushTo(tester, AppRoutes.entry(entry.id));
+      expect(find.textContaining('The map now measures'), findsNothing);
+      await pushTo(tester, AppRoutes.editEntry(entry.id));
+      expect(_amountLine(tester), '1.99 acres · from the map');
+      final before = await changesCount();
+      await _save(tester);
+      expect(await changesCount(), before);
+      expect((await stored(entry.id)).amount, 1.99);
+    });
+  });
+
+  group('QA S16-1 (round 1)', () {
+    testWidgets("QA S16-1: a fence that measures 0.49 miles records the plan's "
+        '0.5', (tester) async {
+      final practice = await ranch(
+        tester,
+        PracticeFields(
+          activity: Activity.supplementalShelter,
+          description: 'Fence line',
+          unit: PracticeUnit.miles,
+          catalogKey: 'fence_line_management',
+          targetAmount: 0.5,
+        ),
+      );
+      final fence = await map.add(
+        property.id,
+        'South fence',
+        LineGeometry([gp(30.75, -98.67), gp(30.75 + 0.0071, -98.67)]),
+        type: MapFeatureType.fence,
+      );
+      await map.uses.setPlaces(property.id, practice.practiceKey, [fence.id]);
+      await logWork(tester, practice);
+      await openPlaces(tester);
+      await tickPlaces(tester, [fence.id]);
+      await donePlaces(tester);
+      expect(_amountLine(tester), '0.5 miles · from your plan');
+      expect(find.text('The map measures 0.49 miles.'), findsOneWidget);
+      await _save(tester);
+      expect((await only(tester)).amount, 0.5);
+      final home = container(tester)
+          .read(yearDashboardProvider((propertyId: property.id, year: 2026)));
+      final progress = home.requireValue.practices.single;
+      expect(progress.status, PracticeStatus.done);
+      expect(progress.progressLabel, '0.5 of 0.5 miles');
+    });
+
+    testWidgets('QA S16-1: one of two plots, for work dated before the year '
+        "they were chosen, isn't said to be all of them", (tester) async {
+      final practice = await ranch(tester, _plotsOf(2));
+      final ids = [
+        await plot('Creek plot', squareArea(.0006)),
+        await plot('North plot', squareArea(.000632)),
+      ];
+      await map.uses.setPlaces(property.id, practice.practiceKey, ids);
+      await logWork(tester, practice);
+      await openPlaces(tester);
+      await tickPlaces(tester, [ids.first]);
+      await donePlaces(tester);
+      final offPlan = find.byKey(const ValueKey('places-off-plan'));
+      expect(_amountLine(tester), '0.94 acres · from the map');
+      expect(offPlan, findsNothing);
+      await _tapShown(tester, _field('Date'));
+      await enterPickerDate(tester, DateTime.utc(2025, 9, 1));
+      await tester.pumpAndSettle();
+      expect(_amountLine(tester), '0.94 acres · from the map');
+      expect(offPlan, findsNothing);
+
+      // Both of them are the plan's in that year too.
+      await openPlaces(tester);
+      await tickPlaces(tester, [ids.last]);
+      await donePlaces(tester);
+      expect(_amountLine(tester), '2 acres · from your plan');
     });
   });
 

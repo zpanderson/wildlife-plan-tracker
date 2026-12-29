@@ -45,6 +45,7 @@ import '../../core/domain/map/feature_details.dart';
 import '../../core/domain/map/logged_site.dart';
 import '../../core/domain/map/map_feature.dart' show MapFeatureInfo;
 import '../../core/domain/map/picked_places.dart';
+import '../../core/domain/map/plan_amount.dart';
 import '../../core/domain/number_input.dart';
 import '../../core/domain/photos/photo_item.dart';
 import '../../core/domain/photos/photo_location.dart';
@@ -675,6 +676,10 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       _tellPartFeatures();
       _followMap();
     });
+    // A place added here is also chosen for the practice (S16-1).
+    ref.listenManual(placeUsesProvider(widget.propertyId), (_, _) {
+      _followMap();
+    });
     _followMap();
     _opened = true;
     // S03-19 AC1: one fix for a new entry, while the user fills in the
@@ -1229,12 +1234,42 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     if (places == null) return const PlacesAmount();
     final read = _chosenFeatures();
     final ids = {for (final feature in read) feature.id};
-    return placesAmount(places, [
-      for (final feature in read) namedFeatureOf(feature),
-      for (final place in _addedPlaces.values)
-        if (_featureIds.contains(place.id) && !ids.contains(place.id))
-          (info: place, deleted: false),
-    ], _start);
+    return workAmount(
+      places,
+      [
+        for (final feature in read) namedFeatureOf(feature),
+        for (final place in _addedPlaces.values)
+          if (_featureIds.contains(place.id) && !ids.contains(place.id))
+            (info: place, deleted: false),
+      ],
+      _start,
+      plan: _planAmount(places),
+    );
+  }
+
+  /// The plan's amount the practice's own places may stand for (S16-1), in
+  /// the plan of the form's date.
+  PlanAmount? _planAmount(PracticePlaces places) {
+    final uses = ref.read(placeUsesProvider(widget.propertyId)).value;
+    final features = ref
+        .read(propertyMapFeaturesProvider(widget.propertyId))
+        .value;
+    if (uses == null || features == null) return null;
+    return planAmountOf(
+      plans: widget.plans,
+      practiceKey: widget.planned?.practiceKey,
+      picks: places,
+      unit: widget.planned?.unit,
+      places: (
+        uses: uses,
+        live: [
+          for (final feature in features)
+            if (feature.deletedAt == null) feature.info,
+        ],
+      ),
+      year: _start.year,
+      today: _today(),
+    );
   }
 
   /// A place added from the form is on the map and chosen (S12-3).

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../catalog/catalog.dart';
 import '../domain/dashboard.dart';
+import '../domain/map/plan_amount.dart' show PropertyPlaces;
 import '../domain/month_day.dart';
 import '../domain/plan_rules.dart';
 import '../domain/practice_progress.dart';
@@ -48,6 +49,7 @@ class ReminderSync {
     required this._currentUserId,
     required this._now,
     this._catalog,
+    this._places,
     this.horizonDays = defaultHorizonDays,
   });
 
@@ -68,6 +70,10 @@ class ReminderSync {
   /// (S13-1). Asked only when an entry's amount is its places; without it,
   /// or when it can't be read, places are told apart but not measured.
   final Future<Catalog> Function()? _catalog;
+
+  /// Reads a property's places and what they are used for (S16-1), asked as
+  /// [_catalog] is. Without it no place stands for a plan's amount.
+  final Future<PropertyPlaces> Function(String propertyId)? _places;
 
   /// How many days ahead reminders are scheduled (S03-5 notes: 90).
   final int horizonDays;
@@ -246,6 +252,8 @@ class ReminderSync {
           year: year,
           plans: plans,
           catalog: work.places.isEmpty ? null : await _readCatalog(),
+          chosen: work.places.isEmpty ? null : await _places?.call(property.id),
+          today: today,
         ).entries,
         completions: [for (final c in marks) c.toInfo()],
       );

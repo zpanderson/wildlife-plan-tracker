@@ -43,13 +43,25 @@ final reminderSyncProvider = Provider<ReminderSync>((ref) {
     // its local reading).
     now: () => clock().toLocal(),
     catalog: () => ref.read(catalogProvider.future),
+    places: (propertyId) async {
+      final uses = ref.read(featurePracticeRepositoryProvider);
+      final features = ref.read(mapFeatureRepositoryProvider);
+      return (
+        uses: await uses.getForProperty(propertyId),
+        live: [
+          for (final place in await features.watchForProperty(propertyId).first)
+            place.info,
+        ],
+      );
+    },
   );
 });
 
 /// The writes that can change a reminder (S03-5 AC6): entries, done marks,
 /// plans and their practices, properties, chores and this phone's
 /// settings; and since S13-1 the places an entry's amount is worked out
-/// from: its mark, its links and the map's features.
+/// from: its mark, its links and the map's features, and (S16-1) which are
+/// chosen for a practice.
 Stream<Object?> reminderWrites(AppDatabase db) => db.tableUpdates(
   TableUpdateQuery.onAllTables([
     db.logEntries,
@@ -57,6 +69,7 @@ Stream<Object?> reminderWrites(AppDatabase db) => db.tableUpdates(
     db.entryFeatures,
     db.mapFeatures,
     db.mapFeaturePlacements,
+    db.featurePractices,
     db.practiceCompletions,
     db.planVersions,
     db.plannedPractices,

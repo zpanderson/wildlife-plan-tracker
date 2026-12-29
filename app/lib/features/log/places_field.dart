@@ -81,8 +81,11 @@ class PlacesField extends StatelessWidget {
     final measures = words.places.measure != null;
     final names = this.names;
     final amount = this.amount;
-    final mapAmount = this.mapAmount.amount;
-    final unmeasured = this.mapAmount.unmeasured;
+    final PlacesAmount(amount: mapAmount, :measured, :offPlan, :unmeasured) =
+        this.mapAmount;
+    // An entry opens with the amount it was saved with, which may be the
+    // map's own where the plan's would stand for it now (S16-1).
+    final isPlans = measured != null && amount == mapAmount;
     Widget line(Widget child) => Padding(
       padding: const EdgeInsets.fromLTRB(12, AppSpace.xs, 12, 0),
       child: child,
@@ -128,9 +131,26 @@ class PlacesField extends StatelessWidget {
         if (follows && amount != null)
           line(
             Text(
-              words.fromTheMap(amount),
+              isPlans ? words.fromYourPlan(amount) : words.fromTheMap(amount),
               key: const ValueKey('places-amount'),
               style: theme.labelText,
+            ),
+          ),
+        if (follows && isPlans)
+          line(
+            Text(
+              words.theMapMeasures(measured),
+              key: const ValueKey('places-measured'),
+              style: theme.secondaryText,
+            ),
+          ),
+        if (follows && offPlan != null)
+          line(
+            AdviceView(
+              Advice.note(
+                words.planAndPlaces(offPlan.target, offPlan.measured),
+              ),
+              key: const ValueKey('places-off-plan'),
             ),
           ),
         if (added.isNotEmpty)
@@ -157,7 +177,9 @@ class PlacesField extends StatelessWidget {
           ?amountField,
           if (mapAmount != null)
             _link(
-              words.useTheMap(mapAmount),
+              measured == null
+                  ? words.useTheMap(mapAmount)
+                  : words.useYourPlan(mapAmount),
               const ValueKey('places-use-map'),
               () => onUseMap?.call(mapAmount),
             ),

@@ -191,6 +191,8 @@ class ReportService {
           .get(),
     );
 
+    final placeUses = await _featurePractices.getForProperty(propertyId);
+
     final yearEntryIds = entryIds.toSet();
     final photos = [
       for (final photo
@@ -297,8 +299,20 @@ class ReportService {
           ),
       ],
       plans: plans,
-      pickedPlaces: pickedPlacesIn(work, plans: plans, catalog: catalog),
-      placeUses: await _featurePractices.getForProperty(propertyId),
+      pickedPlaces: pickedPlacesIn(
+        work,
+        plans: plans,
+        catalog: catalog,
+        chosen: (
+          uses: placeUses,
+          live: [
+            for (final feature in features)
+              if (feature.deletedAt == null) feature.info,
+          ],
+        ),
+        today: answers.today(),
+      ),
+      placeUses: placeUses,
       entries: [
         for (final entry in entries)
           ReportEntry(

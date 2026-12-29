@@ -73,7 +73,7 @@ class _Ranch {
   late final Property property;
   late final Map<String, PlannedPractice> practices;
 
-  Future<void> seed() async {
+  Future<void> seed({double coolSeason = 50}) async {
     addTearDown(map.db.close);
     addTearDown(container.dispose);
     property = await map.property('Home Ranch');
@@ -106,7 +106,7 @@ class _Ranch {
           'Cool-season plots',
           Activity.supplementalFood,
           'food_plots_cool_season',
-          target: 50,
+          target: coolSeason,
           window: TimingWindow(2, 11),
         ),
         // In the plan's own words: a line of its own on the form.
@@ -585,5 +585,106 @@ void main() {
     expect(_field(report, 'shelter.nest_boxes.bat_boxes'), 'yes');
     expect(_field(report, 'shelter.nest_boxes.bat_boxes.number'), '1');
     expect(_field(report, 'shelter.nest_boxes.cavity'), '');
+  });
+
+  test("S16-1: a practice's own plots, worked on two days and measuring close "
+      "to its target, are the plan's acres for every reader once the last is "
+      'worked', () async {
+    final ranch = _Ranch();
+    await ranch.seed(coolSeason: 2);
+    // 1.99 acres together, as they were drawn.
+    final plots = [
+      for (final (name, size) in [('Creek', 0.0006), ('North', 0.000632)])
+        await ranch.place(name, MapFeatureType.foodPlot, squareArea(size)),
+    ];
+    final year = (propertyId: ranch.property.id, year: 2026);
+    const cool = 'Cool-season plots';
+    Future<void> work(int day, double amount, String plot) => ranch.log(
+      cool,
+      DateTime.utc(2026, 9, day),
+      amount,
+      places: [plot],
+      fromMap: true,
+    );
+    Future<void> reads(String line, {required String size}) async {
+      for (final MapEntry(key: reader, value: lines) in (await ranch.readers(
+        2026,
+      )).entries) {
+        expect(lines[cool], line, reason: reader);
+      }
+      expect(_field(await ranch.report(2026), 'food.food_plots.size'), size);
+    }
+
+    await ranch.map.uses.setPlaces(
+      ranch.property.id,
+      ranch.practices[cool]!.practiceKey,
+      plots,
+    );
+    await work(1, 0.94, plots.first);
+    await reads('In progress: 0.94 of 2 acres', size: '0.94');
+    expect((await ranch.reminders())[cool], contains('0.94 of 2 acres'));
+
+    ranch.container
+      ..invalidate(yearDashboardProvider(year))
+      ..invalidate(yearReportProvider(year));
+    await work(2, 1.05, plots.last);
+    await pumpEventQueue(times: 200);
+    await reads('Done: 2 of 2 acres', size: '2');
+    expect(await ranch.reminders(), isNot(contains(cool)));
+    // Each entry's own line keeps what it logged.
+    expect(
+      [
+        for (final entry in (await ranch.report(2026)).exportedEntries)
+          if (entry.practice == cool) entry.amount,
+      ],
+      [0.94, 1.05],
+    );
+
+    // With none chosen the app can't know that these are all of them.
+    await ranch.map.uses.setPlaces(
+      ranch.property.id,
+      ranch.practices[cool]!.practiceKey,
+      const [],
+    );
+    await pumpEventQueue(times: 200);
+    await reads('In progress: 1.99 of 2 acres', size: '1.99');
+  });
+
+  group('QA S16-1 (round 1)', () {
+    test('QA S16-1: other plots chosen for a practice next year leave this '
+        "year's work done", () async {
+      final ranch = _Ranch();
+      await ranch.seed(coolSeason: 2);
+      final [creek, north, east] = [
+        for (final (name, size) in [
+          ('Creek', 0.0006),
+          ('North', 0.000632),
+          ('East', 0.000632),
+        ])
+          await ranch.place(name, MapFeatureType.foodPlot, squareArea(size)),
+      ];
+      const cool = 'Cool-season plots';
+      final key = ranch.practices[cool]!.practiceKey;
+      await ranch.map.uses.setPlaces(ranch.property.id, key, [creek, north]);
+      await ranch.log(
+        cool,
+        DateTime.utc(2026, 9),
+        2,
+        places: [creek, north],
+        fromMap: true,
+      );
+      Future<List<String>> reads() async => [
+        for (final lines in (await ranch.readers(2026)).values) lines[cool]!,
+        _field(await ranch.report(2026), 'food.food_plots.size'),
+      ];
+      final done = [for (var i = 0; i < 4; i++) 'Done: 2 of 2 acres', '2'];
+      expect(await reads(), done);
+
+      // January: North plot rests this year, and East plot takes its place.
+      ranch.map.app.now = DateTime.utc(2027, 1, 15, 18);
+      await ranch.map.uses.setPlaces(ranch.property.id, key, [creek, east]);
+      await pumpEventQueue(times: 200);
+      expect(await reads(), done);
+    });
   });
 }

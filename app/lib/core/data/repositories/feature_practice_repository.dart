@@ -19,30 +19,30 @@ class FeaturePracticeRepository extends StampedRepository {
   });
 
   /// Property [propertyId]'s places and what they are used for; emitted
-  /// again when a use or a place changes. A deleted place isn't in it.
+  /// again when a use or a place changes. One taken off, and a deleted
+  /// place, are only in [PlaceUses.everChosenFor].
   Stream<PlaceUses> watchForProperty(String propertyId) =>
-      _uses(propertyId).watch().map(PlaceUses.new);
+      _uses(propertyId).watch().map(PlaceUses.stored);
 
   /// [watchForProperty], read once.
   Future<PlaceUses> getForProperty(String propertyId) async =>
-      PlaceUses(await _uses(propertyId).get());
+      PlaceUses.stored(await _uses(propertyId).get());
 
-  Selectable<({String featureId, String practiceKey})> _uses(
-    String propertyId,
-  ) {
+  Selectable<StoredPlaceUse> _uses(String propertyId) {
     final u = db.featurePractices;
     final f = db.mapFeatures;
-    final query =
-        db.select(u).join([
-          innerJoin(f, f.id.equalsExp(u.mapFeatureId), useColumns: false),
-        ])..where(
-          u.propertyId.equals(propertyId) &
-              u.deletedAt.isNull() &
-              f.deletedAt.isNull(),
-        );
+    final query = db.select(u).join([
+      innerJoin(f, f.id.equalsExp(u.mapFeatureId)),
+    ])..where(u.propertyId.equals(propertyId));
     return query.map((row) {
       final use = row.readTable(u);
-      return (featureId: use.mapFeatureId, practiceKey: use.practiceKey);
+      return (
+        featureId: use.mapFeatureId,
+        practiceKey: use.practiceKey,
+        sinceYear: use.createdAt.toLocal().year,
+        untilYear: use.deletedAt?.toLocal().year,
+        deleted: row.readTable(f).deletedAt != null,
+      );
     });
   }
 
