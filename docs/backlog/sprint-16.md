@@ -5,7 +5,7 @@ Focused tests only: CI runs the full suite.
 
 | Story | Size | Who | Status |
 | --- | --- | --- | --- |
-| S16-1 Places that measure close to the plan count as its acres | S | Main session | Failed QA (D16-1, D16-2) |
+| S16-1 Places that measure close to the plan count as its acres | S | Main session | Done |
 
 ## S16-1
 
@@ -25,14 +25,15 @@ hand-drawn outline of 1.99 acres doesn't leave a 2-acre practice unfinished.
    chose measure 6.49 acres." as advice. `[unit]` `[widget]`
 5. Counts, typed amounts, and practices with no target or no chosen places are
    as they were. `[unit]`
-6. A plot chosen in a later year, or one deleted, takes nothing back from a
-   year. `[unit]`
+6. A plot chosen in a later year, taken off in a later year, or deleted takes
+   nothing back from a year (D16-1). Work dated before any plot was chosen goes
+   by the first ones chosen (D16-2). `[unit]`
 7. The Entry screen says nothing of the plan's 2 acres, nor of an older entry's
    1.99. `[unit]` `[widget]`
 
 **Handoff (main session).** The rule is `core/domain/map/plan_amount.dart`;
 `countedOnce` applies it, so every reader has it, past years too. Log work's
-form uses `workAmount`. `PlaceUses.everChosenFor` adds the year chosen and
-deleted places. Verify: `plan_amount_test.dart`, "S16-1" in
+form uses `workAmount`. `PlaceUses.everChosenFor` adds the years a
+place was chosen and taken off, and deleted places. Verify: `plan_amount_test.dart`, "S16-1" in
 `year_work_test.dart`, `places_field_test.dart` and
 `feature_practice_repository_test.dart`.

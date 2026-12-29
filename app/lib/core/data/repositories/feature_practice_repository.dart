@@ -19,8 +19,8 @@ class FeaturePracticeRepository extends StampedRepository {
   });
 
   /// Property [propertyId]'s places and what they are used for; emitted
-  /// again when a use or a place changes. A deleted place is only in
-  /// [PlaceUses.everChosenFor].
+  /// again when a use or a place changes. One taken off, and a deleted
+  /// place, are only in [PlaceUses.everChosenFor].
   Stream<PlaceUses> watchForProperty(String propertyId) =>
       _uses(propertyId).watch().map(PlaceUses.stored);
 
@@ -33,13 +33,14 @@ class FeaturePracticeRepository extends StampedRepository {
     final f = db.mapFeatures;
     final query = db.select(u).join([
       innerJoin(f, f.id.equalsExp(u.mapFeatureId)),
-    ])..where(u.propertyId.equals(propertyId) & u.deletedAt.isNull());
+    ])..where(u.propertyId.equals(propertyId));
     return query.map((row) {
       final use = row.readTable(u);
       return (
         featureId: use.mapFeatureId,
         practiceKey: use.practiceKey,
         sinceYear: use.createdAt.toLocal().year,
+        untilYear: use.deletedAt?.toLocal().year,
         deleted: row.readTable(f).deletedAt != null,
       );
     });

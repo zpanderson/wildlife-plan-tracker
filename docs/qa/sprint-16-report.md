@@ -2,7 +2,8 @@
 
 ## Round 1: S16-1 (2026-12-29, commit 2d8a737)
 
-**Failed QA**, with two defects. Nothing is lost or stored wrongly.
+**Failed QA** in this round, with two defects. Nothing is lost or stored wrongly. Both are fixed; see "After the
+fixes".
 
 | Criterion | Evidence | Result |
 | --- | --- | --- |
@@ -36,3 +37,9 @@
   counted this way too" isn't true after D16-1's steps.
 - `flutter analyze`: no issues. The four test files above, `counted_once_test` and `target_suggestion_test`: only
   probes 4 and 5 fail. Full suite: left to CI.
+
+## After the fixes (main session, 2026-12-29)
+
+D16-1 and D16-2 are fixed: a year goes by the places chosen for it, not only by those chosen now. Probes 4 and 5
+pass unchanged, with new unit tests named D16-1 and D16-2 in `plan_amount_test`. The main session ran them; QA
+hasn't done a second round. The release note's "Work you've already logged is counted this way too" is true again.

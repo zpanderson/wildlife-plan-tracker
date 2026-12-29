@@ -43,7 +43,8 @@ final class PlanAmount {
   /// The places that stand for [target] in work on [date], when those that
   /// [worked] says have been worked: these, and every other one there that
   /// day. One chosen in a later year isn't waited for, so a plot added next
-  /// year doesn't take this year's work back; nor is a deleted one.
+  /// year doesn't take this year's work back; nor is one deleted, or taken
+  /// off in a later year.
   Set<String> placesOn(DateTime date, bool Function(String id) worked) => {
     for (final place in _chosen)
       if (worked(place.id) || _isWaitedFor(place, date)) place.id,
@@ -57,8 +58,9 @@ final class PlanAmount {
       };
 }
 
-/// A place chosen for a practice, in [sinceYear] when that is known. [info]
-/// is null for a deleted one.
+/// A place chosen for a practice, for work from [sinceYear] on, or for any
+/// year when null. [info] is null for one that counts where it was worked and
+/// isn't waited for.
 typedef ChosenPlace = ({String id, MapFeatureInfo? info, int? sinceYear});
 
 /// The [PlanAmount] of practice [practiceKey] in [year], as the plans have it
@@ -85,16 +87,37 @@ PlanAmount? planAmountOf({
   final practice = _practiceIn(plans, practiceKey, year, today);
   final target = practice?.targetAmount;
   if (target == null || target <= 0 || practice!.unit != unit) return null;
-  final live = {for (final info in places.live) info.id: info};
   return PlanAmount(
     target,
-    chosen: [
-      for (final use in places.uses.everChosenFor(practiceKey))
-        if (live[use.featureId] case final info
-            when info == null || measured.types.contains(info.type))
-          (id: use.featureId, info: info, sinceYear: use.sinceYear),
-    ],
+    chosen: _chosenFor(practiceKey, year, places, measured),
   );
+}
+
+/// The places of practice [practiceKey] for work in [year]: those chosen now
+/// and those chosen then. The first ever chosen are for the years before it
+/// too, for a plan set up in January and last year's work.
+List<ChosenPlace> _chosenFor(
+  String practiceKey,
+  int year,
+  PropertyPlaces places,
+  PracticePlaces picks,
+) {
+  final live = {for (final info in places.live) info.id: info};
+  final ever = places.uses.everChosenFor(practiceKey);
+  final first = [for (final use in ever) ?use.sinceYear]..sort();
+  return [
+    for (final use in ever)
+      if ((use.untilYear ?? year + 1) > year)
+        if (use.untilYear == null ? live[use.featureId] : null case final info
+            when info == null || picks.types.contains(info.type))
+          (
+            id: use.featureId,
+            info: info,
+            sinceYear: use.sinceYear == first.firstOrNull
+                ? null
+                : use.sinceYear,
+          ),
+  ];
 }
 
 PlannedPracticeInfo? _practiceIn(

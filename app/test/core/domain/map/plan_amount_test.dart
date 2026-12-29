@@ -127,6 +127,7 @@ final class _Year {
     required double? target,
     required List<NamedFeature> chosen,
     Map<String, int> since = const {},
+    Map<String, int> until = const {},
     PracticeUnit unit = PracticeUnit.acres,
     PracticePlaces? picks,
   }) : plans = _plans({'plots': target}, unit: unit) {
@@ -142,6 +143,7 @@ final class _Year {
               featureId: place.info.id,
               practiceKey: 'plots',
               sinceYear: since[place.info.id] ?? 2026,
+              untilYear: until[place.info.id],
               deleted: place.deleted,
             ),
         ]),
@@ -366,6 +368,55 @@ void main() {
       expect(_Year(work, target: 2, chosen: [north, creek, next]).total, 1.99);
     });
 
+    test('S16-1: a plot taken off next year still counts where it was worked; '
+        "one taken off this year doesn't stand for the plan (D16-1)", () {
+      final east = _plot('East', 1.2);
+      final work = [
+        (_entry('a', _may, 2), [north, creek]),
+      ];
+      _Year swapped(int year) => _Year(
+        work,
+        target: 2,
+        chosen: [north, creek, east],
+        since: {'East': year},
+        until: {'North': year},
+      );
+      expect(swapped(2027).total, 2);
+      expect(swapped(2026).total, 1.99);
+      // All of them replaced next year.
+      final replaced = _Year(
+        work,
+        target: 2,
+        chosen: [north, creek, east],
+        since: {'East': 2027},
+        until: {'North': 2027, 'Creek': 2027},
+      );
+      expect(replaced.total, 2);
+    });
+
+    test('S16-1: the first places chosen are for the years before too '
+        '(D16-2)', () {
+      const since = {'North': 2027, 'Creek': 2027};
+      final one = _Year(
+        [
+          (_entry('a', _may, 1.2), [north]),
+        ],
+        target: 1.25,
+        chosen: [north, creek],
+        since: since,
+      );
+      expect(one.total, 1.2, reason: 'the other plot is waited for');
+      final both = _Year(
+        [
+          (_entry('a', _may, 2), [north, creek]),
+        ],
+        target: 2,
+        chosen: [north, creek],
+        since: since,
+      );
+      expect(both.total, 2);
+    });
+
     test(
       'S16-1: deleting a worked plot, or all of them, takes nothing back',
       () {
@@ -522,6 +573,7 @@ void main() {
               featureId: place.info.id,
               practiceKey: key,
               sinceYear: 2026,
+              untilYear: null,
               deleted: place.deleted,
             ),
       ]),

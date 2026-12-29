@@ -24,18 +24,19 @@ final class PlaceUses {
   }
 
   /// The [uses] as they are stored: also when each place was chosen, and the
-  /// deleted places, which only [everChosenFor] gives.
+  /// places taken off or deleted since, which only [everChosenFor] gives.
   factory PlaceUses.stored(Iterable<StoredPlaceUse> uses) {
     final live = PlaceUses([
       for (final use in uses)
-        if (!use.deleted)
+        if (!use.deleted && use.untilYear == null)
           (featureId: use.featureId, practiceKey: use.practiceKey),
     ]);
-    final ever = <String, List<({String featureId, int? sinceYear})>>{};
+    final ever = <String, List<PlaceChoice>>{};
     for (final use in uses) {
       (ever[use.practiceKey] ??= []).add((
         featureId: use.featureId,
         sinceYear: use.sinceYear,
+        untilYear: use.untilYear,
       ));
     }
     return PlaceUses._(live._byPractice, live._byPlace, ever);
@@ -47,34 +48,38 @@ final class PlaceUses {
 
   final Map<String, Set<String>> _byPractice;
   final Map<String, Set<String>> _byPlace;
-  final Map<String, List<({String featureId, int? sinceYear})>> _ever;
+  final Map<String, List<PlaceChoice>> _ever;
 
   /// The ids of the places used for practice [practiceKey]; empty for none
   /// and for no practice (unplanned work, a practice not saved yet).
   Set<String> placesOf(String? practiceKey) =>
       _byPractice[practiceKey] ?? const {};
 
-  /// The places chosen for practice [practiceKey], those deleted since
-  /// included, each with the year it was chosen when that is known (S16-1).
-  List<({String featureId, int? sinceYear})> everChosenFor(
-    String practiceKey,
-  ) =>
+  /// The places ever chosen for practice [practiceKey], those taken off or
+  /// deleted since included (S16-1).
+  List<PlaceChoice> everChosenFor(String practiceKey) =>
       _ever[practiceKey] ??
       [
         for (final id in placesOf(practiceKey))
-          (featureId: id, sinceYear: null),
+          (featureId: id, sinceYear: null, untilYear: null),
       ];
 
   /// The keys of the practices place [featureId] is used for.
   Set<String> practicesOf(String? featureId) => _byPlace[featureId] ?? const {};
 }
 
-/// A place used for a practice, as it is stored: chosen in [sinceYear], on
-/// the phone's calendar, and [deleted] when its place is.
+/// A place chosen for a practice in [sinceYear], null when that isn't known,
+/// and taken off it in [untilYear], null while it is still chosen. Years are
+/// the phone's calendar's.
+typedef PlaceChoice = ({String featureId, int? sinceYear, int? untilYear});
+
+/// A [PlaceChoice] with its practice, as it is stored; [deleted] when its
+/// place is.
 typedef StoredPlaceUse = ({
   String featureId,
   String practiceKey,
   int sinceYear,
+  int? untilYear,
   bool deleted,
 });
 
