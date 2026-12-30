@@ -28,11 +28,13 @@ import 'repositories/completion_repository.dart';
 import 'repositories/document_repository.dart';
 import 'repositories/entry_detail_repository.dart';
 import 'repositories/entry_feature_repository.dart';
+import 'repositories/feature_fact_repository.dart';
 import 'repositories/feature_practice_repository.dart';
 import 'repositories/local_settings_repository.dart';
 import 'repositories/log_entry_repository.dart';
 import 'repositories/map_feature_repository.dart';
 import 'repositories/map_symbol_choice_repository.dart';
+import 'repositories/nest_box_check_repository.dart';
 import 'repositories/photo_repository.dart';
 import 'repositories/plan_document_repository.dart';
 import 'repositories/plan_repository.dart';
@@ -269,6 +271,24 @@ final featurePracticeRepositoryProvider = Provider<FeaturePracticeRepository>(
   ),
 );
 
+/// What was found in each nest box and bat house (S17-1, D78).
+final nestBoxCheckRepositoryProvider = Provider<NestBoxCheckRepository>(
+  (ref) => NestBoxCheckRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// The places' own facts, such as what a box is for (S17-1, D109).
+final featureFactRepositoryProvider = Provider<FeatureFactRepository>(
+  (ref) => FeatureFactRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
 /// The photos on entries and map features (S03-15 AC8).
 final photoRepositoryProvider = Provider<PhotoRepository>(
   (ref) => PhotoRepository(
@@ -288,6 +308,7 @@ final entryServiceProvider = Provider<EntryService>(
     photos: ref.watch(photoRepositoryProvider),
     documents: ref.watch(documentRepositoryProvider),
     details: ref.watch(entryDetailRepositoryProvider),
+    boxChecks: ref.watch(nestBoxCheckRepositoryProvider),
   ),
 );
 
@@ -311,6 +332,7 @@ final featureServiceProvider = Provider<FeatureService>(
     photos: ref.watch(photoRepositoryProvider),
     measurements: ref.watch(routeVisibilityRepositoryProvider),
     uses: ref.watch(featurePracticeRepositoryProvider),
+    facts: ref.watch(featureFactRepositoryProvider),
   ),
 );
 

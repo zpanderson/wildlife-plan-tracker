@@ -6,6 +6,7 @@ import '../../../core/domain/census/census_records.dart';
 import '../../../core/domain/census/count_lines.dart';
 import '../../../core/domain/entry_validation.dart' show EntryField;
 import '../../../core/domain/map/map_feature.dart' show MapFeatureType;
+import '../../../core/domain/map/practice_places.dart' show PracticePlaces;
 
 /// What a census part starts from (S07-7; design 6.1): the form's property
 /// and planned practice, and, on "Edit entry" of a census entry, the
@@ -85,6 +86,10 @@ abstract interface class CensusFormHost {
   /// with its start time and puts the tally in the form's place.
   void startCounting();
 
+  /// "Check boxes" (S17-5): the form's Save, which saves the round and puts
+  /// the box screen in the form's place.
+  void checkBoxes();
+
   /// Whether the form can start a Save now: none runs, and it isn't
   /// discarding or closing.
   bool get canSave;
@@ -153,8 +158,9 @@ abstract class CensusPart extends ChangeNotifier {
   CensusDetailFields? get openedDetail;
 
   /// The detail row's fields now. Read only after the form's fields were
-  /// checked, so every field holds a valid value.
-  CensusDetailFields detailNow();
+  /// checked, so every field holds a valid value. Null for a kind with no
+  /// detail row (a round of the boxes, S17-5).
+  CensusDetailFields? detailNow();
 
   /// The counts table's numbers by species and class as the form opened
   /// with them (a pair not in it is 0).
@@ -163,6 +169,10 @@ abstract class CensusPart extends ChangeNotifier {
   /// The counts table's numbers now; read after the check, as
   /// [detailNow].
   Map<CountKey, int> countsNow() => const {};
+
+  /// What the entry's places field picks, in place of "Location on map"
+  /// (S17-5); null for a kind that keeps "Location on map".
+  PracticePlaces? get places => null;
 
   /// The number harvested, for the proposed amount (S07-3 AC15).
   int? get quantity => null;

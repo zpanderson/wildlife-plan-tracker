@@ -71,6 +71,7 @@ import '../../core/widgets/photo_section.dart';
 import '../../core/widgets/system_bar.dart';
 import 'census/census_part.dart';
 import 'census/census_parts.dart';
+import 'census/form_place.dart';
 import 'census/kind_choice_sheet.dart';
 import 'census/tally_screen.dart' show replaceWithTally;
 import 'detail_questions.dart';
@@ -926,6 +927,9 @@ class _EntryFormState extends ConsumerState<_EntryForm>
   @override
   void startCounting() => unawaited(_startCounting());
 
+  @override
+  void checkBoxes() => unawaited(_checkBoxes());
+
   // -------------------------------------------------------------------------
   // "Start counting" (S07-9 AC1; D62; design 6.1)
 
@@ -938,18 +942,44 @@ class _EntryFormState extends ConsumerState<_EntryForm>
   /// tally in the form's place. A refused write says "The entry couldn't
   /// be saved." and the form stays.
   Future<void> _startCounting() {
-    EntryValues? values;
-    return _session.save<String?>(
-      check: () async => (values = await _checkStart()) != null,
-      write: () => _writeStart(values!),
-      refused: CensusTexts.saveFailed,
-      done: _openTally,
+    final settings = ref.read(localSettingsRepositoryProvider);
+    return _saveAndGoOn(
+      _saveStarted,
+      // Marked even if the form was covered meanwhile and the tally doesn't
+      // open: the banner finds the count.
+      saved: (entryId) => _markTallying(settings, entryId),
+      open: replaceWithTally,
     );
   }
 
-  /// Save's checks for "Start counting": every error shows and the first
-  /// is brought into view, as Save's do; the form's values when there is
-  /// none.
+  /// "Check boxes" (S17-5): a Save (D42) as "Start counting"'s, which puts
+  /// the box screen in the form's place.
+  Future<void> _checkBoxes() => _saveAndGoOn(
+    _saveRound,
+    open: (router, entryId) =>
+        replaceFormWith(router, AppRoutes.checkBoxes(entryId)),
+  );
+
+  /// A Save (D42) that goes on in another screen: the form's checks, then
+  /// [write], which returns the entry's id, then what is done once it is
+  /// [saved], then the screen that [open] puts in the form's place.
+  Future<void> _saveAndGoOn(
+    Future<String> Function(EntryValues values) write, {
+    Future<void> Function(String entryId)? saved,
+    required void Function(GoRouter router, String entryId) open,
+  }) {
+    EntryValues? values;
+    return _session.save<String?>(
+      check: () async => (values = await _checkStart()) != null,
+      write: () => _writeStart(values!, write, saved),
+      refused: CensusTexts.saveFailed,
+      done: (entryId) => _goOn(entryId, open),
+    );
+  }
+
+  /// Save's checks for "Start counting" and "Check boxes": every error
+  /// shows and the first is brought into view, as Save's do; the form's
+  /// values when there is none.
   Future<EntryValues?> _checkStart() async {
     ref.read(todayProvider.notifier).refresh();
     if (_revealMoreDetails()) return null;
@@ -972,14 +1002,15 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     return true;
   }
 
-  /// "Start counting"'s wait and write: as Save's, the photos still being
-  /// prepared and the position are waited for (S03-16 AC2, S03-19 AC2);
-  /// then the count is saved with its start time (the one typed, else
-  /// now) and named by `census.activeRun`. The entry's id, or null when
-  /// the form was covered meanwhile.
-  Future<String?> _writeStart(EntryValues values) async {
+  /// [_saveAndGoOn]'s wait and [write]: as Save's, the photos still being
+  /// prepared and the position are waited for (S03-16 AC2, S03-19 AC2).
+  /// The entry's id, or null when the form was covered meanwhile.
+  Future<String?> _writeStart(
+    EntryValues values,
+    Future<String> Function(EntryValues values) write,
+    Future<void> Function(String entryId)? saved,
+  ) async {
     final asked = ask();
-    final settings = ref.read(localSettingsRepositoryProvider);
     final position = _startPositionWait();
     if (_photos.isPreparing) {
       setState(() => _waitingForPhotos = true);
@@ -993,16 +1024,44 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       if (!asked.still) return null;
       if (_findingPosition) setState(() => _findingPosition = false);
     }
-    final entryId = await _saveStarted(values);
-    // Saved: it is this phone's count in progress, even if the form was
-    // covered meanwhile and the tally doesn't open (the banner finds it).
+    final entryId = await write(values);
     if (!asked.still) {
-      unawaited(_markTallying(settings, entryId));
+      unawaited(saved?.call(entryId));
       return null;
     }
-    await _markTallying(settings, entryId);
+    await saved?.call(entryId);
     if (!asked.still) return null;
     return entryId;
+  }
+
+  /// Saves the round (S17-5), as Save does. Returns the entry's id.
+  Future<String> _saveRound(EntryValues values) async {
+    final fields = _entryFields(values);
+    final featureIds = _savedFeatureIds();
+    final saved = widget.saved;
+    if (saved == null) {
+      final entry = await ref
+          .read(entryServiceProvider)
+          .add(
+            fields,
+            featureIds: featureIds,
+            photoChanges: _photos.changes,
+            documentChanges: _documents.changes,
+            detailChanges: _detailChanges,
+            loggedPosition: _position,
+          );
+      return entry.id;
+    }
+    await _writeCensus(
+      _part!,
+      fields,
+      featureIds: featureIds,
+      photoChanges: _photos.changes,
+      documentChanges: _documents.changes,
+      detailChanges: _detailChanges,
+      loggedPosition: null,
+    );
+    return saved.id;
   }
 
   /// Saves the count with its start time (S07-9 AC1): the one the form
@@ -1078,12 +1137,15 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     }
   }
 
-  /// The count is saved: the form's session ends (D42) and the tally takes
-  /// its place once the frame lets it (D05-1).
-  Future<void> _openTally(String? entryId) async {
+  /// The entry is saved: the form's session ends (D42) and [open]'s screen
+  /// takes its place once the frame lets it (D05-1).
+  Future<void> _goOn(
+    String? entryId,
+    void Function(GoRouter router, String entryId) open,
+  ) async {
     if (entryId == null) return;
     final router = GoRouter.of(context);
-    await _session.leaveAfterFrame(() => replaceWithTally(router, entryId));
+    await _session.leaveAfterFrame(() => open(router, entryId));
   }
 
   /// Whether a field under "More details" has an error: the entry's, a
@@ -1303,7 +1365,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       context,
       PlacePick(
         propertyId: widget.propertyId,
-        practiceKey: widget.planned!.practiceKey,
+        practiceKey: widget.planned?.practiceKey,
         words: words,
         date: _start,
         entryId: widget.saved?.id,
@@ -1521,7 +1583,10 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     final featureIds = _savedFeatureIds();
     final fields = _entryFields(values);
     // S07-7 AC7: a form with a census part saves through CensusService.
-    if (_part case final part?) {
+    // A new round of the boxes (S17-5) is its entry alone until a box is
+    // checked.
+    if (_part case final part?
+        when saved != null || part.kind != CensusKind.nestBoxCheck) {
       return _writeCensus(
         part,
         fields,
@@ -1629,7 +1694,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     if (saved == null) {
       await census.add(
         fields,
-        detail,
+        detail!,
         featureIds: featureIds,
         counts: counts,
         photoChanges: photoChanges,
@@ -2292,7 +2357,14 @@ class _EntryFormState extends ConsumerState<_EntryForm>
             details: details,
             performedBy: _gap(performedBy),
             notes: _gap(notes),
-            locationOnMap: _gap(_locationOnMap()),
+            locationOnMap: _gap(switch (part.places) {
+              final places? => _placesField(
+                places,
+                amount: amount,
+                warning: warning,
+              ),
+              null => _locationOnMap(),
+            }),
             photos: photos,
             moreDetails: moreDetailsWith(const []),
             moreDetailsWith: moreDetailsWith,
@@ -2417,11 +2489,11 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     required Widget amount,
     required Widget? warning,
   }) {
-    final practice = widget.planned!;
+    final practice = widget.planned;
     final words = PlaceWords(
       places,
-      unit: practice.unit,
-      countWord: practice.countWord,
+      unit: practice?.unit,
+      countWord: practice?.countWord,
     );
     final read = _propertyFeatures();
     final features = read ?? const {};

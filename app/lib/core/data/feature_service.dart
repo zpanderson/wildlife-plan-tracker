@@ -3,24 +3,34 @@ import 'dart:async';
 import '../domain/photos/prepared_photo.dart';
 import 'database.dart';
 import 'place_writes.dart' show ShownDates;
+import 'repositories/feature_fact_repository.dart';
 import 'repositories/feature_practice_repository.dart';
 import 'repositories/map_feature_repository.dart';
 import 'repositories/photo_repository.dart';
 import 'repositories/route_visibility_repository.dart';
 
-/// Writes that take a map feature and what it is used for, its photos and a
-/// route's visible acres together (S03-17, S07-4 AC8, S15-5; D10: a service
-/// owns a write across repositories).
+/// Writes that take a map feature and what it is used for, its own facts,
+/// its photos and a route's visible acres together (S03-17, S07-4 AC8,
+/// S15-5, S17-2; D10: a service owns a write across repositories).
 class FeatureService {
-  /// [measurements] and [uses] default to repositories on [db] that stamp
-  /// as [features] does and report to the same change sink.
+  /// [measurements], [uses] and [facts] default to repositories on [db]
+  /// that stamp as [features] does and report to the same change sink.
   FeatureService({
     required this.db,
     required this.features,
     required this.photos,
     RouteVisibilityRepository? measurements,
     FeaturePracticeRepository? uses,
-  }) : uses =
+    FeatureFactRepository? facts,
+  }) : facts =
+           facts ??
+           FeatureFactRepository(
+             db,
+             clock: features.clock,
+             currentUserId: features.currentUserId,
+             changeSink: features.changeSink,
+           ),
+       uses =
            uses ??
            FeaturePracticeRepository(
              db,
@@ -42,16 +52,18 @@ class FeatureService {
   final PhotoRepository photos;
   final RouteVisibilityRepository measurements;
   final FeaturePracticeRepository uses;
+  final FeatureFactRepository facts;
 
   /// "Add" saved: `MapFeatureRepository.addPlaced`, with the new place used
-  /// for the practices [usedFor] (S15-5), in one transaction. Throws as
-  /// both do, writing nothing.
+  /// for the practices [usedFor] (S15-5) and with the facts [facts] by key
+  /// (S17-2, D109), in one transaction. Throws as they do, writing nothing.
   Future<StoredMapFeature> add(
     String propertyId,
     MapFeatureFields fields, {
     DateTime? since,
     DateTime? takenDown,
     Set<String> usedFor = const {},
+    Map<String, String?> facts = const {},
   }) => db.transaction(() async {
     final added = await features.addPlaced(
       propertyId,
@@ -62,8 +74,15 @@ class FeatureService {
     if (usedFor.isNotEmpty) {
       await uses.setPractices(propertyId, added.id, usedFor);
     }
+    await _setFacts(added.id, facts);
     return added;
   });
+
+  Future<void> _setFacts(String featureId, Map<String, String?> facts) async {
+    for (final MapEntry(:key, :value) in facts.entries) {
+      await this.facts.set(featureId, key, value);
+    }
+  }
 
   /// Marks feature [featureId] deleted with its live placements (S05-1 AC6,
   /// `MapFeatureRepository.softDelete`), its photos and a route's visible
@@ -110,17 +129,21 @@ class FeatureService {
   /// dates changed, the feature gone) writes nothing, fields included, and
   /// throws as `MapFeatureRepository.update` and `PlaceWrites.setDate` do.
   /// With [usedFor], it is then used for exactly those practices (S15-5).
+  /// [facts] are the facts the form changed, by key (S17-2, D41); any other
+  /// stays as it is.
   Future<StoredMapFeature> update(
     String featureId,
     MapFeatureFields fields, {
     ShownDates? firstPlace,
     DateTime? since,
     Set<String>? usedFor,
+    Map<String, String?> facts = const {},
   }) => db.transaction(() async {
     final updated = await features.update(featureId, fields);
     if (usedFor != null) {
       await uses.setPractices(updated.propertyId, featureId, usedFor);
     }
+    await _setFacts(featureId, facts);
     if (firstPlace == null) return updated;
     await features.places.setDate(featureId, firstPlace, since);
     return (await features.getFeature(featureId))!;

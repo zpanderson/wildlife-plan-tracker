@@ -173,6 +173,8 @@ void main() {
       'property_species',
       'entry_details', // S10-1 (2026-12-22, D14).
       'feature_practices', // S15-4 (2026-12-25, D14).
+      'nest_box_checks', // S17-1 (2026-12-29, D14).
+      'feature_facts',
     ]) {
       expect(
         tableRegistry[name].property,
@@ -257,9 +259,16 @@ void main() {
         for (final t in tableRegistry.tables)
           if (t.history) t.name,
       ],
+      // S17-1 (2026-12-29): so are a nest box check's.
       // S07-1 AC7 (2026-12-12): a survey's and a harvest's every field,
       // as their entry's (LOG-9).
-      ['log_entries', 'entry_features', 'census_surveys', 'harvest_records'],
+      [
+        'log_entries',
+        'entry_features',
+        'census_surveys',
+        'harvest_records',
+        'nest_box_checks',
+      ],
     );
     expect(
       {
@@ -285,6 +294,8 @@ void main() {
         },
         // S10-1 (2026-12-22): an answer's earlier values (LOG-9, SYN-4).
         'entry_details': {'value'},
+        // S17-1 (2026-12-29): so are a place's facts'.
+        'feature_facts': {'value'},
       },
     );
   });
@@ -823,7 +834,8 @@ void main() {
         expect(rules, contains('the id is derived from log_entry_id'));
         expect(rules, contains("property_id is the entry's"));
         expect(rules, contains("the entry's activity is census"));
-        expect(rules, contains('an entry has at most one of the two'));
+        // S17-1 (2026-12-29, D78): reworded, now that there are three.
+        expect(rules, contains('an entry has at most one kind of detail'));
         expect(
           rules,
           contains(
@@ -946,6 +958,61 @@ void main() {
       expect(spec.columns.keys, containsAll(rule.columns));
     }
   });
+
+  test('S17-1: nest_box_checks is shared, names its property itself, sets '
+      'the link once, keeps the history of every field, has no merge group, '
+      'and lists its seven rules for the sync pass', () {
+    final spec = tableRegistry['nest_box_checks'];
+    expect(spec.isShared, isTrue);
+    expect(spec.appendOnly, isFalse);
+    expect(spec.columnsWith(ColumnRole.shared).toSet(), {
+      'updated_at',
+      'updated_by',
+      'deleted_at',
+      'status',
+      'species_key',
+      'adults',
+      'eggs',
+      'young',
+      'actions',
+      'notes',
+    });
+    expect(spec.groups, isEmpty);
+    expect(spec.history, isTrue);
+    expect(spec.historyOnInsert, isFalse);
+    expect(spec.rules, hasLength(7));
+    expect(
+      spec.rules.first.rule,
+      contains('derivedId([nest_box_checks, entry_feature_id])'),
+    );
+    for (final rule in spec.rules) {
+      expect(spec.columns.keys, containsAll(rule.columns));
+    }
+  });
+
+  test('S17-1: feature_facts is shared, names its property itself, sets the '
+      'place and the key once, shares only value, whose history is kept, has '
+      'no merge group, and lists its four rules for the sync pass', () {
+    final spec = tableRegistry['feature_facts'];
+    expect(spec.isShared, isTrue);
+    expect(spec.appendOnly, isFalse);
+    expect(spec.columnsWith(ColumnRole.shared).toSet(), {
+      'updated_at',
+      'updated_by',
+      'deleted_at',
+      'value',
+    });
+    expect(spec.groups, isEmpty);
+    expect(spec.historyColumns, {'value'});
+    expect(spec.rules, hasLength(4));
+    expect(
+      spec.rules.first.rule,
+      contains('derivedId([feature_facts, map_feature_id, fact_key])'),
+    );
+    for (final rule in spec.rules) {
+      expect(spec.columns.keys, containsAll(rule.columns));
+    }
+  });
 }
 
 /// The set-once columns S03-7 adds beyond `id`, `created_*` and
@@ -985,4 +1052,8 @@ const _setOnceSinceS037 = <String, Set<String>>{
   'entry_details': {'log_entry_id', 'detail_key'},
   // S15-4 (2026-12-25): only whether the place is used changes.
   'feature_practices': {'map_feature_id', 'practice_key'},
+  // S17-1 (2026-12-29): the link a check is of, and the place and key of a
+  // fact.
+  'nest_box_checks': {'entry_feature_id'},
+  'feature_facts': {'map_feature_id', 'fact_key'},
 };

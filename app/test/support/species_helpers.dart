@@ -103,9 +103,12 @@ class SpeciesHarness {
   late String propertyId;
 
   /// Pumps the page.
+  ///
+  /// With [boxSpeciesFirst], the picker is a box's (S17-2).
   Future<void> pump(
     WidgetTester tester, {
     PropertySpeciesChoice? editing,
+    bool boxSpeciesFirst = false,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -124,6 +127,7 @@ class SpeciesHarness {
                         await SpeciesPicker.open(
                           context,
                           propertyId: propertyId,
+                          boxSpeciesFirst: boxSpeciesFirst,
                         ),
                       ),
                       child: const Text('Open the picker'),

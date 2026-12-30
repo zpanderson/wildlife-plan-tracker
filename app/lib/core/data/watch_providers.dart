@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../domain/census/nest_box_check.dart' show BoxCheck;
 import '../domain/map/map_feature.dart' show MapFeatureInfo;
 import '../domain/map/place_uses.dart';
 import '../domain/map/plan_amount.dart' show PropertyPlaces;
 import 'database.dart';
 import 'providers.dart';
+import 'repositories/feature_fact_repository.dart' show FeatureFactKeys;
 import 'repositories/local_settings_repository.dart';
 import 'year_work.dart';
 
@@ -133,6 +135,27 @@ final placeUsesProvider = StreamProvider.autoDispose.family<PlaceUses, String>(
       ref.watch(featurePracticeRepositoryProvider).watchForProperty(propertyId),
   retry: noRetry,
 );
+
+/// What each box on the property with this id is for: a species key by map
+/// feature id, only where it was chosen (S17-2, D109). `boxTargetSpecies`
+/// says what a bat house with none is for.
+final targetSpeciesProvider = StreamProvider.autoDispose
+    .family<Map<String, String>, String>(
+      (ref, propertyId) => ref
+          .watch(featureFactRepositoryProvider)
+          .watchForProperty(propertyId, FeatureFactKeys.targetSpecies),
+      retry: noRetry,
+    );
+
+/// The live nest box checks of the property with this id, by the round's
+/// date, then in the order they were made (S17-5 to S17-7).
+final boxChecksProvider = StreamProvider.autoDispose
+    .family<List<BoxCheck>, String>(
+      (ref, propertyId) => ref
+          .watch(nestBoxCheckRepositoryProvider)
+          .watchForProperty(propertyId),
+      retry: noRetry,
+    );
 
 /// The live places of the property with this id, to measure and to name
 /// (S15-8).

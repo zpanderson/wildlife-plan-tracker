@@ -207,7 +207,9 @@ void main() {
       // followed by the check. Was `expect(form.waits, 3)`.
       // Changed on 2026-12-25 by S15-5: "Used for"'s list is a sixth, followed
       // by the check. Was `expect(form.waits, 5)`.
-      expect(form.waits, 6);
+      // Changed on 2026-12-29 by S17-2: "For (species)"'s picker is a seventh,
+      // followed by the check. Was `expect(form.waits, 6)`.
+      expect(form.waits, 7);
       expect(form.problems, isEmpty);
       final icons = scanLateAnswerSource(
         'map_icons_screen.dart',

@@ -519,6 +519,8 @@ void main() {
         // S07-5 AC5 (D42): "Add a species" and "Edit species".
         'lib/core/widgets/species_box.dart',
         'lib/features/import/practice_editor_screen.dart',
+        // S17-6: a box of a nest box check.
+        'lib/features/log/census/box_card.dart',
         'lib/features/log/entry_form_screen.dart',
         // S15-6 and S15-1: the ticked places and the points drawn.
         'lib/features/map/choose_places_screen.dart',

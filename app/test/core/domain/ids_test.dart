@@ -340,4 +340,24 @@ void main() {
       entryDetailId('ab', 'c'),
     }, hasLength(4));
   });
+
+  test('S17-1 (D78, D109): nestBoxCheckId and featureFactId are derivedId of '
+      "their table and their parts, pinned by Python's uuid5; each part "
+      'counts', () {
+    const id = '0b6f1f0e-3333-4aaa-8bbb-000000000001';
+    expect(nestBoxCheckId(id), 'ad721d7c-4b0b-5b9b-8a5c-813967df88e9');
+    expect(nestBoxCheckId('l'), 'd9d1f65c-5be5-577d-93c6-6fa788021caa');
+    expect(
+      featureFactId(id, 'nest_box.target_species'),
+      '6d442cb6-5a24-594a-8e61-7ea8e0ca4a7e',
+    );
+    expect(featureFactId('f', 'k'), 'b76c804f-cacd-5181-9148-fffc30a2b912');
+    expect({
+      featureFactId('ab', 'c'),
+      featureFactId('a', 'bc'),
+      featureFactId('ab', 'd'),
+      entryDetailId('ab', 'c'),
+      featurePracticeId('ab', 'c'),
+    }, hasLength(5));
+  });
 }

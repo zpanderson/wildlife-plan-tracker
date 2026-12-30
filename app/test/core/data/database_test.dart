@@ -48,6 +48,9 @@ const tables = [
   'entry_details',
   // S15-4 (2026-12-25): what each place is used for.
   'feature_practices',
+  // S17-1 (2026-12-29): what was found in each box, and a place's own facts.
+  'nest_box_checks',
+  'feature_facts',
 ];
 
 const commonColumns = [
@@ -79,9 +82,10 @@ void main() {
     // with one more; S05-1 AC1 (2026-12-05) version 5 with two more;
     // S06-1 AC1 (2026-12-08) version 6 with two more; S07-1 AC1 to AC4
     // (2026-12-12) version 7 with five more; S10-1 (2026-12-22)
-    // version 8 with one more; S15-4 (2026-12-25) version 9 with one.
+    // version 8 with one more; S15-4 (2026-12-25) version 9 with one;
+    // S17-1 (2026-12-29) version 10 with two.
     test('S01-6 AC1, S02-5 AC1, S03-7 AC1, S04-2 AC1, S05-1 AC1, S06-1 AC1, '
-        'S07-1 AC1, S10-1, S15-4: the twenty-eight tables exist and schemaVersion is 9', () async {
+        'S07-1 AC1, S10-1, S15-4, S17-1: the thirty tables exist and schemaVersion is 10', () async {
       final rows = await data.db
           .customSelect(
             "SELECT name FROM sqlite_master WHERE type = 'table' "
@@ -89,13 +93,13 @@ void main() {
           )
           .get();
       expect(rows.map((r) => r.read<String>('name')).toSet(), tables.toSet());
-      // S15-4 (2026-12-25): now 9.
-      expect(data.db.schemaVersion, 9);
+      // S17-1 (2026-12-29): now 10.
+      expect(data.db.schemaVersion, 10);
       final version = await data.db
           .customSelect('PRAGMA user_version')
           .getSingle();
-      // S15-4 (2026-12-25): now 9.
-      expect(version.read<int>('user_version'), 9);
+      // S17-1 (2026-12-29): now 10.
+      expect(version.read<int>('user_version'), 10);
     });
 
     test('S01-6 AC1: every table has the common columns', () async {

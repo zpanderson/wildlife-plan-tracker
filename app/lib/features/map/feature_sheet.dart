@@ -8,7 +8,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app/app_routes.dart';
 import '../../core/app/app_theme.dart';
 import '../../core/app/census_providers.dart'
-    show watchCensusKinds, watchCensusLines;
+    show
+        nestBoxSeasonProvider,
+        propertySpeciesListProvider,
+        watchCensusKinds,
+        watchCensusLines;
 import '../../core/app/route_visibility.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
@@ -21,6 +25,11 @@ import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/advice.dart';
 import '../../core/domain/census/census_advice.dart';
+import '../../core/domain/census/nest_box_check.dart'
+    show boxForLine, boxTargetSpecies, boxTypes;
+import '../../core/domain/census/nest_box_rules.dart' show lastBoxCheck;
+import '../../core/domain/census/nest_box_texts.dart'
+    show BoxCheckTexts, boxLastCheckLine, boxYearLine;
 import '../../core/domain/census/route_rules.dart';
 import '../../core/domain/census/visible_acres.dart';
 import '../../core/domain/dashboard.dart';
@@ -738,6 +747,14 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
     _close(FeatureSheetPlaces(action));
   }
 
+  /// "Check this box" (S17-6): the box screen on this box, by its route
+  /// (D10), in today's round or a new one.
+  Future<void> _checkBox() => _run(
+    () => context.push<void>(
+      AppRoutes.checkBox(widget.propertyId, widget.featureId),
+    ),
+  );
+
   /// "Visible acres" (S07-6 AC1): the route's measurements, over the Map
   /// tab. The sheet stays open and shows the line for what was saved.
   Future<void> _openVisibleAcres() => _run(
@@ -779,6 +796,40 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
         measurements: measurements,
       ),
     );
+  }
+
+  /// What a box is for, "For Eastern bluebird" (S17-2); null for any other
+  /// place, for a nest box that doesn't say, and until both can be read.
+  String? _forLine(MapFeatureInfo feature) {
+    if (!boxTypes.contains(feature.type)) return null;
+    final targets = ref.watch(targetSpeciesProvider(widget.propertyId)).value;
+    final species = ref
+        .watch(propertySpeciesListProvider(widget.propertyId))
+        .value;
+    if (targets == null || species == null) return null;
+    final key = boxTargetSpecies(feature.type, targets[feature.id]);
+    return key == null ? null : boxForLine(species.info(key).name);
+  }
+
+  /// A box's last check up to [date], the day the map shows it for, and that
+  /// year's line when it was checked more than once in it (S17-7); none for
+  /// any other place, and until all of it can be read.
+  List<String> _boxLines(MapFeatureInfo feature, DateTime date) {
+    if (!boxTypes.contains(feature.type)) return const [];
+    final propertyId = widget.propertyId;
+    final checks = ref.watch(boxChecksProvider(propertyId)).value;
+    final species = ref.watch(propertySpeciesListProvider(propertyId)).value;
+    final year = date.year;
+    final box = ref
+        .watch(nestBoxSeasonProvider((propertyId: propertyId, year: year)))
+        ?.box(feature.id);
+    if (checks == null || species == null) return const [];
+    final last = lastBoxCheck(feature.id, checks, date: date);
+    return [
+      if (last != null) boxLastCheckLine(last, species, date: date),
+      if (box != null && box.checks.length > 1)
+        '$year: ${boxYearLine(box, species)}',
+    ];
   }
 
   /// Copies a point's coordinates (S09-2, M3) and says so over the sheet.
@@ -899,6 +950,11 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
             usedFor: placeUsesText(
               placeUsesOf(usedFor, plans: plans.requireValue, today: today),
             ),
+            forLine: _forLine(feature),
+            boxLines: _boxLines(
+              feature,
+              routeDateShown(resolved.view, place: place, today: today),
+            ),
             placeLine: line,
             acresLine: routeAcres?.line,
             acresAdvice: routeAcres?.advice,
@@ -913,6 +969,11 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
             feature: feature,
             onLogWork: () =>
                 _logWorkHere(feature!, plans.requireValue, usedFor),
+            // S17-6: a nest box or a bat house there today, in any view.
+            onCheckBox:
+                boxTypes.contains(feature.type) && isThereOn(feature, today)
+                ? _checkBox
+                : null,
             onEdit: () => _edit(
               feature!,
               resolved.view,
@@ -1043,6 +1104,8 @@ class _Details extends StatelessWidget {
     required this.feature,
     required this.choices,
     required this.usedFor,
+    this.forLine,
+    this.boxLines = const [],
     this.placeLine,
     this.acresLine,
     this.acresAdvice,
@@ -1058,6 +1121,12 @@ class _Details extends StatelessWidget {
 
   /// The practices it is used for (`placeUsesText`); null for none.
   final String? usedFor;
+
+  /// What a box is for: "For Eastern bluebird" (S17-2); null for none.
+  final String? forLine;
+
+  /// A box's last check, and its year (S17-7).
+  final List<String> boxLines;
 
   /// The line for the place shown: "Here since Jun 14, 2022", "Removed Jun
   /// 2, 2025" and so on (S05-3 AC6); null for none.
@@ -1094,6 +1163,7 @@ class _Details extends StatelessWidget {
     final advice = measure.advice;
     final notes = feature.notes;
     final usedFor = this.usedFor;
+    final forLine = this.forLine;
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
       child: Column(
@@ -1134,6 +1204,18 @@ class _Details extends StatelessWidget {
               key: const ValueKey('feature-sheet-practice'),
               icon: Icons.assignment_outlined,
               text: UsedForTexts.line(usedFor),
+            ),
+          if (forLine != null)
+            _Line(
+              key: const ValueKey('feature-sheet-for-species'),
+              icon: Icons.pets,
+              text: forLine,
+            ),
+          for (final (i, line) in boxLines.indexed)
+            _Line(
+              key: ValueKey('feature-sheet-box-$i'),
+              icon: Icons.fact_check_outlined,
+              text: line,
             ),
           if (notes != null)
             _Line(
@@ -1251,6 +1333,7 @@ class _Buttons extends StatelessWidget {
   const _Buttons({
     required this.feature,
     required this.onLogWork,
+    this.onCheckBox,
     required this.onEdit,
     required this.onMove,
     required this.onEditShape,
@@ -1260,6 +1343,9 @@ class _Buttons extends StatelessWidget {
 
   final MapFeatureInfo feature;
   final VoidCallback onLogWork;
+
+  /// "Check this box" (S17-6), under "Log work here"; null for none.
+  final VoidCallback? onCheckBox;
   final VoidCallback onEdit;
   final VoidCallback onMove;
   final VoidCallback onEditShape;
@@ -1316,6 +1402,18 @@ class _Buttons extends StatelessWidget {
             icon: const Icon(Icons.edit_note),
             label: const Text(FeatureSheetTexts.logWorkHere),
           ),
+          if (onCheckBox case final check?) ...[
+            const SizedBox(height: AppSpace.s),
+            OutlinedButton.icon(
+              key: const ValueKey('feature-sheet-check-box'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(AppSpace.minTarget),
+              ),
+              onPressed: check,
+              icon: const Icon(Icons.checklist),
+              label: const Text(BoxCheckTexts.checkThisBox),
+            ),
+          ],
           const SizedBox(height: AppSpace.s),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,

@@ -285,9 +285,9 @@ String applyMeasureChanges(String storedText, Map<String, num?> changes) {
 
 /// The live entry [entryId] that a detail row may be written to (AC2;
 /// design 6.2's registry rules): its activity is `census`, and it has no
-/// live detail row of the other kind (a harvest record when [forSurvey],
-/// else a survey). Throws [WriteRefused]: `gone` when there is no such live
-/// entry, `invalid` otherwise. Writes nothing.
+/// live detail of another kind: a harvest record when [forSurvey], else a
+/// survey; or a nest box check (S17-1). Throws [WriteRefused]: `gone` when
+/// there is no such live entry, `invalid` otherwise. Writes nothing.
 Future<LogEntry> entryForDetail(
   AppDatabase db,
   String entryId, {
@@ -320,6 +320,20 @@ Future<LogEntry> entryForDetail(
       WriteRefusalReason.invalid,
       'entry $entryId already has a '
       '${forSurvey ? 'harvest record' : 'survey'}',
+    );
+  }
+  final l = db.entryFeatures;
+  final checks =
+      await (db.select(db.nestBoxChecks).join([
+            innerJoin(l, l.id.equalsExp(db.nestBoxChecks.entryFeatureId)),
+          ])..where(
+            l.logEntryId.equals(entryId) & db.nestBoxChecks.deletedAt.isNull(),
+          ))
+          .get();
+  if (checks.isNotEmpty) {
+    throw WriteRefused(
+      WriteRefusalReason.invalid,
+      'entry $entryId already has nest box checks',
     );
   }
   return entry;

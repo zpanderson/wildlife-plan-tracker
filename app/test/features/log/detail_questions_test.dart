@@ -618,7 +618,8 @@ void main() {
             );
           case CensusKind.otherSurvey ||
               CensusKind.count ||
-              CensusKind.observation:
+              CensusKind.observation ||
+              CensusKind.nestBoxCheck:
             break;
         }
         await tapSave(tester);

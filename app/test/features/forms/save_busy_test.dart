@@ -187,6 +187,7 @@ class _HeldFeatures extends FeatureService with _Hold {
     DateTime? since,
     DateTime? takenDown,
     Set<String> usedFor = const {},
+    Map<String, String?> facts = const {},
   }) async {
     await hold();
     return super.add(
@@ -195,6 +196,7 @@ class _HeldFeatures extends FeatureService with _Hold {
       since: since,
       takenDown: takenDown,
       usedFor: usedFor,
+      facts: facts,
     );
   }
 
@@ -205,6 +207,7 @@ class _HeldFeatures extends FeatureService with _Hold {
     ShownDates? firstPlace,
     DateTime? since,
     Set<String>? usedFor,
+    Map<String, String?> facts = const {},
   }) async {
     await hold();
     return super.update(
@@ -213,6 +216,7 @@ class _HeldFeatures extends FeatureService with _Hold {
       firstPlace: firstPlace,
       since: since,
       usedFor: usedFor,
+      facts: facts,
     );
   }
 }

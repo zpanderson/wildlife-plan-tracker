@@ -25,6 +25,7 @@ const _askedNothing = {
   'harvest_records': 'the harvest record fills every line',
   'browse_surveys': 'the form has only its box',
   'camera_survey': 'the work ticks its box',
+  'nest_box_checks': 'each box\'s check says what was found',
 };
 
 void main() {
@@ -110,9 +111,9 @@ void main() {
     expect(named.toSet().difference(catalogKeys), isEmpty);
   });
 
-  test('S10-2: each of the 51 catalog practices is asked something about a '
+  test('S10-2: each of the 52 catalog practices is asked something about a '
       'job, or is one of those asked nothing', () {
-    expect(catalogKeys, hasLength(51));
+    expect(catalogKeys, hasLength(52));
     final asked = {
       for (final key in catalogKeys)
         if (details.setFor(key)?.questions.isNotEmpty ?? false) key,

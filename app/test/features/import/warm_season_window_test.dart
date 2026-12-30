@@ -33,7 +33,7 @@ void main() {
       // (S06-16 AC1) and version 6 (S08-9, 2026-12-21).
       // S11-4 (2026-12-23): version 7, with the same window.
       // S12-1 (2026-12-23): version 8, and S13-2: version 9, with the same window.
-      expect(catalog.version, 9);
+      expect(catalog.version, 10);
       expect(
         catalog.byKey('food_plots_warm_season')!.defaultWindow,
         TimingWindow(4, 5),

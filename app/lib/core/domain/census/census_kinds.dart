@@ -18,6 +18,10 @@ enum CensusKind {
 
   /// A harvest record (a `harvest_records` row).
   harvest,
+
+  /// A nest box check (S17-5; D78): a round of the boxes. It has no row of
+  /// its own, only a check for each box.
+  nestBoxCheck,
 }
 
 /// The catalog practices whose `catalogKey` says which form a new entry
@@ -26,17 +30,19 @@ abstract final class CensusPracticeKeys {
   static const spotlightCounts = 'spotlight_counts';
   static const incidentalObservations = 'incidental_observations';
   static const harvestRecords = 'harvest_records';
+  static const nestBoxChecks = 'nest_box_checks';
 }
 
 /// The form a new entry under a practice with [catalogKey] opens with
 /// (AC13; design 6.1, rule 1): the count for "Spotlight counts", the
 /// observation for "Incidental observations", the harvest for "Harvest
-/// records"; null for any other key or none (the Log work form, with the
+/// records", the round for "Nest box checks" (S17-5); null for any other key or none (the Log work form, with the
 /// "Add counts or a harvest record" row).
 CensusKind? censusFormFor(String? catalogKey) => switch (catalogKey) {
   CensusPracticeKeys.spotlightCounts => CensusKind.count,
   CensusPracticeKeys.incidentalObservations => CensusKind.observation,
   CensusPracticeKeys.harvestRecords => CensusKind.harvest,
+  CensusPracticeKeys.nestBoxChecks => CensusKind.nestBoxCheck,
   _ => null,
 };
 
@@ -78,10 +84,23 @@ final class HarvestDetail {
 /// survey's kind, or the harvest; null for a plain entry (neither row, or
 /// only deleted ones). An entry has at most one of the two (design 6.2's
 /// registry rules); were both live, the survey reads first.
-CensusKind? censusKindOf({SurveyDetail? survey, HarvestDetail? harvest}) {
+///
+/// An entry with live nest box checks ([hasBoxChecks]) is a round (S17-5),
+/// and so is one with no detail row whose practice in the plan has the
+/// catalog key [catalogKey] of "Nest box checks": its boxes aren't checked
+/// yet.
+CensusKind? censusKindOf({
+  SurveyDetail? survey,
+  HarvestDetail? harvest,
+  bool hasBoxChecks = false,
+  String? catalogKey,
+}) {
+  if (hasBoxChecks) return CensusKind.nestBoxCheck;
   if (survey != null && !survey.deleted) return surveyKindOf(survey.method);
   if (harvest != null && !harvest.deleted) return CensusKind.harvest;
-  return null;
+  return catalogKey == CensusPracticeKeys.nestBoxChecks
+      ? CensusKind.nestBoxCheck
+      : null;
 }
 
 // ---------------------------------------------------------------------------

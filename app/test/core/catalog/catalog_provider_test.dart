@@ -37,9 +37,9 @@ void main() {
         ),
       );
 
-      // S06-16: 51 practices from version 5.
-      expect(catalog!.practices, hasLength(51));
-      expect(find.text('51 practices'), findsOneWidget);
+      // S17-4: 52 practices from version 10.
+      expect(catalog!.practices, hasLength(52));
+      expect(find.text('52 practices'), findsOneWidget);
 
       // The asset bundle serves the same file as assets/catalog/practices.json,
       // which it can only do because pubspec.yaml declares assets/catalog/.

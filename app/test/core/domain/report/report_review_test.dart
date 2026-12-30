@@ -247,7 +247,8 @@ void main() {
       expect(
         packageSectionsText(ReportSection.values),
         'Sections: Form, Cover and index, Summary, Work by activity, '
-        'Census, Map, Photos, Supporting documents',
+        // S17-8 (2026-12-29): then "Nest boxes".
+        'Census, Nest boxes, Map, Photos, Supporting documents',
       );
       // 150 KB and 250 KB a photo.
       // With no documents, whether PDFs go in changes nothing.

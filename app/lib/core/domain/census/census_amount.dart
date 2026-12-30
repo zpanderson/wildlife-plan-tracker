@@ -8,8 +8,8 @@ import 'census_kinds.dart';
 import 'herd_figures.dart';
 
 /// The proposed amount of a [kind] of census work under a practice whose
-/// unit is [unit]: 1 for a count, an observation or another survey when
-/// the unit is `each`; the number harvested ([quantity]) when the unit is
+/// unit is [unit]: 1 for a count, an observation, another survey or a nest
+/// box check when the unit is `each`; the number harvested ([quantity]) when the unit is
 /// `head` or `each`; the run's [miles], rounded half up to two decimals,
 /// for a count when the unit is `miles`; otherwise null (left blank).
 double? proposedCensusAmount({
@@ -31,8 +31,8 @@ double? proposedCensusAmount({
 
 /// What one census entry of [kind] counts as under a practice whose unit
 /// is `each` (S07-31 AC1; N6, Q280): "count" for a spotlight count,
-/// "observation", "survey" and "harvest record", plural unless [amount]
-/// is exactly 1. The stored unit stays `each`.
+/// "observation", "survey", "harvest record" and "check", plural unless
+/// [amount] is exactly 1. The stored unit stays `each`.
 String censusEachWord(CensusKind kind, num amount) {
   final one = amount == 1;
   return switch (kind) {
@@ -40,6 +40,7 @@ String censusEachWord(CensusKind kind, num amount) {
     CensusKind.observation => one ? 'observation' : 'observations',
     CensusKind.otherSurvey => one ? 'survey' : 'surveys',
     CensusKind.harvest => one ? 'harvest record' : 'harvest records',
+    CensusKind.nestBoxCheck => one ? 'check' : 'checks',
   };
 }
 

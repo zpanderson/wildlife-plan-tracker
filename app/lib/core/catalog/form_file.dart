@@ -333,6 +333,8 @@ FillRule _fill(Map<String, Object?> json, Set<FillRuleName> rules) {
     when: when,
     withAmount: parts is List<Object?> && parts.contains('amount'),
     withDate: parts is List<Object?> && parts.contains('date'),
+    withNestBoxChecks:
+        parts is List<Object?> && parts.contains('nestBoxChecks'),
   );
 }
 

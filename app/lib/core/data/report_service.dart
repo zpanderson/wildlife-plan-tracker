@@ -26,11 +26,13 @@ import 'mappers.dart';
 import 'repositories/appraisal_account_repository.dart';
 import 'repositories/completion_repository.dart';
 import 'repositories/entry_detail_repository.dart';
+import 'repositories/feature_fact_repository.dart';
 import 'repositories/feature_practice_repository.dart';
 import 'repositories/log_entry_repository.dart';
 import 'repositories/map_feature_repository.dart';
 import 'repositories/map_symbol_choice_repository.dart';
 import 'repositories/plan_repository.dart';
+import 'repositories/nest_box_check_repository.dart';
 import 'repositories/property_owner_repository.dart';
 import 'repositories/property_repository.dart';
 import 'repositories/report_answer_repository.dart';
@@ -94,6 +96,16 @@ class ReportService {
   );
 
   late final _featurePractices = FeaturePracticeRepository(
+    db,
+    clock: answers.clock,
+    currentUserId: answers.currentUserId,
+  );
+  late final _boxChecks = NestBoxCheckRepository(
+    db,
+    clock: answers.clock,
+    currentUserId: answers.currentUserId,
+  );
+  late final _facts = FeatureFactRepository(
     db,
     clock: answers.clock,
     currentUserId: answers.currentUserId,
@@ -263,6 +275,11 @@ class ReportService {
     );
 
     return ReportInputs(
+      boxChecks: await _boxChecks.getForProperty(propertyId),
+      boxTargets: await _facts.getForProperty(
+        propertyId,
+        FeatureFactKeys.targetSpecies,
+      ),
       year: year,
       property: ReportProperty(
         id: property.id,

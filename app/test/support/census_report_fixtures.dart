@@ -12,6 +12,7 @@ import 'package:wildlife_plan_tracker/core/catalog/species.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/count_lines.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/nest_box_check.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/route_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
 import 'package:wildlife_plan_tracker/core/domain/entry_rules.dart';
@@ -260,11 +261,17 @@ YearReport censusReportOf({
   bool noSpeciesFile = false,
   int year = 2026,
   DateTime? today,
+  List<BoxCheck> boxChecks = const [],
+  Map<String, String?> boxTargets = const {},
+  Map<String, Map<String, String>> details = const {},
   Map<String, String?> answers = const {},
   Map<String, int> copiedFrom = const {},
   FormDefinition? form,
 }) => buildYearReport(
   censusInputsOf(
+    boxChecks: boxChecks,
+    boxTargets: boxTargets,
+    details: details,
     answers: answers,
     copiedFrom: copiedFrom,
     form: form,
@@ -295,6 +302,9 @@ ReportInputs censusInputsOf({
   List<ReportPhoto> photos = const [],
   SpeciesCatalog? species,
   int year = 2026,
+  List<BoxCheck> boxChecks = const [],
+  Map<String, String?> boxTargets = const {},
+  Map<String, Map<String, String>> details = const {},
   Map<String, String?> answers = const {},
   Map<String, int> copiedFrom = const {},
   FormDefinition? form,
@@ -325,4 +335,8 @@ ReportInputs censusInputsOf({
   species: species,
   propertySpecies: propertySpecies,
   references: bundledReportReferences,
+  boxChecks: boxChecks,
+  boxTargets: boxTargets,
+  entryDetails: details,
+  workDetails: details.isEmpty ? null : bundledWorkDetails,
 );

@@ -8,7 +8,14 @@ void main() {
   test('S07-7 AC4, AC8: each kind\'s words, in the row\'s order', () {
     expect(
       [for (final kind in censusKindsInOrder) censusKindLabel(kind)],
-      ['Spotlight count', 'Observation', 'Other survey', 'Harvest record'],
+      [
+        'Spotlight count',
+        'Observation',
+        'Other survey',
+        'Harvest record',
+        // S17-5: the fifth choice.
+        'Nest box check',
+      ],
     );
     expect(CensusTexts.addRow, 'Add counts or a harvest record');
   });
@@ -22,6 +29,8 @@ void main() {
         'Incidental observation',
         'Census survey',
         'Harvest record',
+        // S17-5.
+        'Nest box checks',
       ],
     );
   });
@@ -32,6 +41,7 @@ void main() {
     expect(censusPerformedByLabel(CensusKind.observation), 'Observers');
     expect(censusPerformedByLabel(CensusKind.otherSurvey), 'Observers');
     expect(censusPerformedByLabel(CensusKind.harvest), 'Hunter');
+    expect(censusPerformedByLabel(CensusKind.nestBoxCheck), 'Observers');
   });
 
   test('S07-7 AC9: a survey\'s delete takes its counts, a harvest record\'s '
@@ -39,6 +49,7 @@ void main() {
     expect(censusDeletedWith(CensusKind.otherSurvey), 'counts');
     expect(censusDeletedWith(CensusKind.count), 'counts');
     expect(censusDeletedWith(CensusKind.harvest), 'harvest details');
+    expect(censusDeletedWith(CensusKind.nestBoxCheck), 'box checks');
     expect(censusDeletedWith(null), isNull);
   });
 }

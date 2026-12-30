@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
+import '../../core/app/census_providers.dart' show propertySpeciesListProvider;
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/catalog/catalog.dart' show placesFor;
@@ -11,9 +12,13 @@ import '../../core/catalog/catalog_provider.dart';
 import '../../core/data/place_writes.dart' show ShownDates;
 import '../../core/data/providers.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
-import '../../core/data/watch_providers.dart' show placeUsesProvider;
+import '../../core/data/watch_providers.dart'
+    show placeUsesProvider, targetSpeciesProvider;
 import '../../core/domain/activity.dart';
 import '../../core/domain/advice.dart';
+import '../../core/domain/census/nest_box_check.dart'
+    show FeatureFactKeys, boxTargetSpecies, boxTypes;
+import '../../core/domain/census/species.dart' show unknownSpeciesLabel;
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/formatting.dart' show formatDate;
 import '../../core/domain/map/feature_details.dart' show RemoveTexts;
@@ -41,6 +46,7 @@ import '../../core/widgets/change_date.dart';
 import '../../core/widgets/destructive.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
+import '../../core/widgets/species_picker.dart';
 import '../../core/widgets/system_bar.dart';
 import 'legend_card.dart' show ActivitySwatch;
 import 'map_data.dart';
@@ -68,6 +74,12 @@ abstract final class FeatureFormTexts {
   static const activity = 'Activity';
   static const notes = 'Notes';
   static const location = 'Location';
+
+  /// What a nest box or a bat house is for (S17-2), its text with none
+  /// chosen, and the button that clears it, for a screen reader.
+  static const forSpecies = 'For (species)';
+  static const noSpecies = 'No species';
+  static const clearSpecies = 'Clear species';
 
   /// The optional date the feature was put in (S05-5 AC4; design 6.1).
   static const since = 'On the property since';
@@ -193,7 +205,7 @@ class FeatureFormScreen extends ConsumerWidget {
         ref,
         propertyId!,
         title: FeatureFormTexts.newTitle(geometry!.kind),
-        build: (plans, names, _) => _FeatureForm(
+        build: (plans, names, _, _) => _FeatureForm(
           propertyId: propertyId!,
           geometry: geometry!,
           accuracyMeters: accuracyMeters,
@@ -223,7 +235,7 @@ class FeatureFormScreen extends ConsumerWidget {
       ref,
       feature.propertyId,
       title: FeatureFormTexts.editTitle,
-      build: (plans, names, uses) => _FeatureForm(
+      build: (plans, names, uses, targets) => _FeatureForm(
         key: ValueKey('edit-${feature.id}'),
         propertyId: feature.propertyId,
         geometry: feature.info.geometry,
@@ -231,13 +243,14 @@ class FeatureFormScreen extends ConsumerWidget {
         existingNames: names,
         initial: feature,
         usedFor: uses.practicesOf(feature.id),
+        targetSpecies: targets[feature.id],
         year: year,
       ),
     );
   }
 
-  /// [build] once the property's plans, feature names and what its places
-  /// are used for are loaded.
+  /// [build] once the property's plans, feature names, what its places are
+  /// used for and what its boxes are for are loaded.
   static Widget _withPlans(
     WidgetRef ref,
     String propertyId, {
@@ -246,21 +259,32 @@ class FeatureFormScreen extends ConsumerWidget {
       PropertyPlans plans,
       List<String> names,
       PlaceUses uses,
+      Map<String, String> targets,
     )
     build,
   }) {
     final plans = ref.watch(propertyPlansProvider(propertyId));
     final features = ref.watch(mapFeaturesProvider(propertyId));
     final uses = ref.watch(placeUsesProvider(propertyId));
-    if (plans.hasError || features.hasError || uses.hasError) {
+    final targets = ref.watch(targetSpeciesProvider(propertyId));
+    if (plans.hasError ||
+        features.hasError ||
+        uses.hasError ||
+        targets.hasError) {
       return _Message(title, "The form couldn't be loaded.");
     }
-    if (!plans.hasValue || !features.hasValue || !uses.hasValue) {
+    if (!plans.hasValue ||
+        !features.hasValue ||
+        !uses.hasValue ||
+        !targets.hasValue) {
       return _Message(title, null);
     }
-    return build(plans.requireValue, [
-      for (final feature in features.requireValue) feature.name,
-    ], uses.requireValue);
+    return build(
+      plans.requireValue,
+      [for (final feature in features.requireValue) feature.name],
+      uses.requireValue,
+      targets.requireValue,
+    );
   }
 }
 
@@ -307,6 +331,7 @@ class _FeatureForm extends ConsumerStatefulWidget {
     this.name,
     this.initial,
     this.usedFor = const {},
+    this.targetSpecies,
     this.year,
   });
 
@@ -331,6 +356,9 @@ class _FeatureForm extends ConsumerStatefulWidget {
   /// The practices [initial] is used for (S15-5).
   final Set<String> usedFor;
 
+  /// The species chosen for [initial], a box (S17-2); null for none.
+  final String? targetSpecies;
+
   /// The route's `year`, as text; read once, as the form opens (S05-11
   /// AC6).
   final String? year;
@@ -352,6 +380,11 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
   /// (S15-5): the activity is the place's color and says nothing of them.
   late final Set<String> _storedUses;
   late Set<String> _usedFor;
+
+  /// "For (species)" (S17-2): the key chosen, or null. It counts only while
+  /// the type is a box.
+  late String? _targetSpecies = widget.targetSpecies;
+  bool get _isBox => boxTypes.contains(_type);
 
   /// The name and activity follow the type until the user changes them
   /// (AC5). An edited feature's are the user's own.
@@ -515,6 +548,18 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
     );
     if (!asked.still || chosen == null) return;
     setState(() => _usedFor = chosen);
+  }
+
+  /// "For (species)" (S17-2): the species picker, box species first.
+  Future<void> _chooseSpecies() async {
+    final asked = ask();
+    final picked = await SpeciesPicker.open(
+      context,
+      propertyId: widget.propertyId,
+      boxSpeciesFirst: true,
+    );
+    if (!asked.still || picked == null) return;
+    setState(() => _targetSpecies = picked.key);
   }
 
   /// "On the property since"'s error (S05-13 AC6): no date in the future,
@@ -732,6 +777,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
                   since: _since,
                   takenDown: _takenDownSaved,
                   usedFor: _usedFor,
+                  facts: _changedFacts(),
                 ))
             .info,
         year: _yearAdd?.year,
@@ -749,9 +795,17 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
           firstPlace: sinceChanged ? ShownDates.of(first) : null,
           since: _since,
           usedFor: setEquals(_usedFor, _storedUses) ? null : _usedFor,
+          facts: _changedFacts(),
         );
     return name;
   }
+
+  /// The place's own facts this form changed (S17-2, D41). A place that is
+  /// no box keeps what it said while it was one.
+  Map<String, String?> _changedFacts() => {
+    if (_isBox && _targetSpecies != widget.targetSpecies)
+      FeatureFactKeys.targetSpecies: _targetSpecies,
+  };
 
   /// The form's raw inputs for "Discard changes?" (D31, S04-22 AC2): what
   /// Save writes, each text as typed.
@@ -760,6 +814,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
     _name,
     _activity,
     _usedFor.toList()..sort(),
+    _isBox ? _targetSpecies : null,
     _notes,
     // "On the property since" (S05-5 AC4, D31).
     _since,
@@ -1018,6 +1073,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
                     ),
                   ),
                 ),
+                if (_isBox) _gap(_speciesField()),
                 _gap(
                   TextFormField(
                     key: const ValueKey('feature-notes'),
@@ -1080,6 +1136,35 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// "For (species)" (S17-2): optional; a tap opens the species picker, and
+  /// the clear button goes back to none, which for a bat house is bats.
+  Widget _speciesField() {
+    final species = ref.watch(propertySpeciesListProvider(widget.propertyId));
+    final text = switch (boxTargetSpecies(_type!, _targetSpecies)) {
+      null => FeatureFormTexts.noSpecies,
+      final key when species.hasValue => species.requireValue.info(key).name,
+      _ => species.hasError ? unknownSpeciesLabel : '',
+    };
+    return InkWell(
+      key: const ValueKey('feature-for-species'),
+      onTap: _chooseSpecies,
+      borderRadius: BorderRadius.circular(4),
+      child: InputDecorator(
+        decoration: _decoration(FeatureFormTexts.forSpecies).copyWith(
+          suffixIcon: _targetSpecies == null
+              ? const Icon(Icons.chevron_right)
+              : IconButton(
+                  key: const ValueKey('feature-for-species-clear'),
+                  tooltip: FeatureFormTexts.clearSpecies,
+                  onPressed: () => setState(() => _targetSpecies = null),
+                  icon: const Icon(Icons.clear),
+                ),
+        ),
+        child: Text(text, style: Theme.of(context).textTheme.titleMedium),
       ),
     );
   }

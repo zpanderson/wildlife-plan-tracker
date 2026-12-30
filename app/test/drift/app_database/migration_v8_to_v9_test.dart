@@ -139,13 +139,15 @@ void main() {
     await tmp.delete(recursive: true);
   });
 
-  /// [db] is version 9 with v0.11.0's rows as they were (but [except]'s) and
+  /// [db] is version [version] (S17-1, 2026-12-29: the app goes on to 10)
+  /// with v0.11.0's rows as they were (but [except]'s) and
   /// one use for each feature that had a practice.
   Future<void> expectUpgraded(
     AppDatabase db, {
     Set<String> except = const {},
+    int version = 10,
   }) async {
-    expect(await db.storedSchemaVersion(), 9);
+    expect(await db.storedSchemaVersion(), version);
     final after = await _rows(db, tables);
     for (final table in tables) {
       if (except.contains(table)) continue;
@@ -188,15 +190,22 @@ void main() {
       ]),
     );
     expect(await db.foreignKeyProblems(), 0);
-    expect(await db.schemaShape(), await source.db.schemaShape());
+    expect(await db.schemaShape(), [
+      for (final line in await source.db.schemaShape())
+        if (version == 10 ||
+            !line.contains('nest_box_checks') &&
+                !line.contains('feature_facts'))
+          line,
+    ]);
   }
 
   test('S15-4: a fresh database is version 9, and feature_practices is as '
       'design 4.1 has it: the common columns, three more, two foreign keys, '
       'one CHECK (the key is not blank), two indexes and no UNIQUE', () async {
     final db = source.db;
-    expect(db.schemaVersion, 9);
-    expect(GeneratedHelper.versions.last, 9);
+    // S17-1 (2026-12-29): now 10.
+    expect(db.schemaVersion, 10);
+    expect(GeneratedHelper.versions, contains(9));
     expect(
       [
         for (final line in await db.schemaShape())
@@ -254,7 +263,7 @@ void main() {
     final db = AppDatabase(NativeDatabase(v8File));
     addTearDown(db.close);
     await verifier.migrateAndValidate(db, 9);
-    await expectUpgraded(db);
+    await expectUpgraded(db, version: 9);
   });
 
   test('S15-4: after the upgrade the uses read both ways, a place whose old '

@@ -332,11 +332,13 @@ void main() {
       ];
       // S07-10 (2026-12-14, at the merge): "Observation" is built too.
       // S07-11 (2026-12-15): and "Harvest record".
+      // S17-5 (2026-12-29): and "Nest box check".
       expect(options, [
         'Spotlight count',
         'Observation',
         'Other survey',
         'Harvest record',
+        'Nest box check',
       ]);
       await tester.tap(kindOption(CensusKind.count));
       await tester.pumpAndSettle();

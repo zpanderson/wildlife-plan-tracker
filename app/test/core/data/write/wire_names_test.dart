@@ -13,6 +13,7 @@ import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/write/table_registry.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/nest_box_check.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/details/detail_values.dart';
 import 'package:wildlife_plan_tracker/core/domain/details/work_details.dart';
@@ -335,6 +336,27 @@ const sharedTableNames = <String, List<String>>{
     'map_feature_id',
     'practice_key',
   ],
+  // Schema 10 (S17-1, 2026-12-29; D78, D79, D109). The words of a status, an
+  // action and a fact's key are pinned below.
+  'nest_box_checks': [
+    ..._common,
+    'property_id',
+    'entry_feature_id',
+    'status',
+    'species_key',
+    'adults',
+    'eggs',
+    'young',
+    'actions',
+    'notes',
+  ],
+  'feature_facts': [
+    ..._common,
+    'property_id',
+    'map_feature_id',
+    'fact_key',
+    'value',
+  ],
 };
 
 /// Values stored as plain text in a shared column whose CHECK lists them
@@ -364,6 +386,8 @@ const openTextValues = <String, List<String>>{
     'summary',
     'work',
     'census',
+    // S17-8 (2026-12-29).
+    'nestBoxes',
     'map',
     'photos',
     'documents',
@@ -681,6 +705,7 @@ void main() {
       'summary',
       'work',
       'census',
+      'nestBoxes',
       'map',
       'photos',
       'documents',
@@ -744,6 +769,39 @@ void main() {
     expect([
       for (final section in ReportSection.values) section.name,
     ], openTextValues['reports.sections']);
+  });
+
+  test("S17-1, D6, D17: a nest box check's words and a place's fact keys are "
+      'the listed wire names, and no CHECK lists one', () async {
+    expect(BoxStatuses.all, [
+      'empty',
+      'nest',
+      'eggs',
+      'young',
+      'fledged',
+      'failed',
+      'roost',
+    ]);
+    expect(BoxActions.all, [
+      'cleaned',
+      'removedNest',
+      'repaired',
+      'removedPests',
+    ]);
+    expect(FeatureFactKeys.targetSpecies, 'nest_box.target_species');
+    for (final table in ['nest_box_checks', 'feature_facts']) {
+      final row = await db
+          .customSelect("SELECT sql FROM sqlite_master WHERE name = '$table'")
+          .getSingle();
+      final sql = row.read<String>('sql');
+      for (final word in [
+        ...BoxStatuses.all,
+        ...BoxActions.all,
+        FeatureFactKeys.targetSpecies,
+      ]) {
+        expect(sql, isNot(contains("'$word'")), reason: '$table $word');
+      }
+    }
   });
 
   test('S07-1 AC7, D6, D17: the census words are listed, match the code\'s '

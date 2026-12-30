@@ -382,6 +382,13 @@ void main() {
         'table feature_practices',
         'index feature_practices_feature',
         'index feature_practices_property',
+        // S17-1 (2026-12-29): and on to version 10.
+        'table nest_box_checks',
+        'index nest_box_checks_link',
+        'index nest_box_checks_property',
+        'table feature_facts',
+        'index feature_facts_feature',
+        'index feature_facts_property',
       });
       // Spaces and quotes aside: drift's version 7 snapshot writes
       // `properties(id)` and `PRIMARY KEY(id)` where the app's own CREATE

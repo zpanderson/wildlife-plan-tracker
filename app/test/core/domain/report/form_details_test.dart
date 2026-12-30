@@ -485,6 +485,23 @@ void main() {
       expect(_worked(form), ['food.prescribed_burning', 'census.nongame']);
     });
 
+    test('S17-4: nest box checks tick the nongame census, with no question '
+        'and no place to choose', () {
+      final checks = _practice(
+        'nest_box_checks',
+        Activity.census,
+        unit: PracticeUnit.each,
+      );
+      final form = reportOf(
+        practices: [checks],
+        entries: [workEntry('c1', _d(3, 3), practice: checks)],
+      ).filledForm;
+      expect(_worked(form), ['census.nongame']);
+      expect(_v(form, 'census.nongame.checked'), answerYes);
+      expect(_marked(form), isEmpty);
+      expect(form.ownLines, isEmpty);
+    });
+
     test('S10-3: a done mark follows item_for, and asks for no place once an '
         'entry has said where the work was', () {
       final noTarget = _practice(

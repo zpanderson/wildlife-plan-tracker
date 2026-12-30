@@ -40,10 +40,11 @@ void main() {
   // to the review. S06-16 made it version 5 on 2026-12-10, with the same
   // source, and S08-9 version 6 on 2026-12-21, still the same source.
   // S11-4 made it version 7 on 2026-12-23, with the same source, and
-  // S12-1 version 8 and S13-2 version 9 the same day.
+  // S12-1 version 8 and S13-2 version 9 the same day. S17-4 made it
+  // version 10 on 2026-12-29, with the same source.
   test('S02-3 AC4: version 2, dated the day of the check, with a source naming TPWD\'s documents, their retrieval date and a yearly re-check', () {
-    expect(catalog.version, 9);
-    expect(catalog.updated, '2026-12-23');
+    expect(catalog.version, 10);
+    expect(catalog.updated, '2026-12-29');
     expect(catalog.source, contains('https://tpwd.texas.gov/'));
     expect(catalog.source, contains('PWD-885'));
     expect(catalog.source, contains('retrieved 2026-11-30'));

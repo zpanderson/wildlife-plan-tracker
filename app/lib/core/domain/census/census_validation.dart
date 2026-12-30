@@ -16,6 +16,8 @@ import '../entry_validation.dart';
 import '../formatting.dart';
 import '../number_input.dart';
 import '../text_input.dart';
+import 'nest_box_check.dart'
+    show maxBoxAdults, maxBoxEggsOrYoung, maxBoxNotesLength;
 
 // ---------------------------------------------------------------------------
 // Limits
@@ -286,3 +288,14 @@ String? measurementDateError(DateTime? date, DateTime today) =>
 String? customSpeciesNameError(String text) => text.trim().isEmpty
     ? enterSpeciesNameMessage
     : maxLengthError(text, maxCustomSpeciesNameLength);
+
+/// Adults in a box: a whole number, 0 to 99,999; empty is not counted.
+String? boxAdultsError(String text) =>
+    _wholeNumberError(text, min: 0, max: maxBoxAdults);
+
+/// Eggs, or young, in a box: a whole number, 0 to 999; empty is not counted.
+String? boxEggsOrYoungError(String text) =>
+    _wholeNumberError(text, min: 0, max: maxBoxEggsOrYoung);
+
+/// A box's note: 500 characters at most.
+String? boxNotesError(String text) => maxLengthError(text, maxBoxNotesLength);

@@ -51,7 +51,9 @@ final class PlacePick {
   });
 
   final String propertyId;
-  final String practiceKey;
+
+  /// The planned practice; null for unplanned work (S17-5).
+  final String? practiceKey;
 
   /// What the practice picks, and what it is called.
   final PlaceWords words;
@@ -190,16 +192,19 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
           if (f.deletedAt != null && widget.chosen.contains(f.id)) f.info,
       ],
     );
-    final work =
+    final work = switch (pick.practiceKey) {
+      final key? =>
         ref
-            .watch(
-              placedWorkProvider((
-                propertyId: pick.propertyId,
-                practiceKey: pick.practiceKey,
-              )),
-            )
-            .value ??
-        const <PlacedWork>[];
+                .watch(
+                  placedWorkProvider((
+                    propertyId: pick.propertyId,
+                    practiceKey: key,
+                  )),
+                )
+                .value ??
+            const <PlacedWork>[],
+      null => const <PlacedWork>[],
+    };
     final worked = workedThatYear(work, date: pick.date, entryId: pick.entryId);
     final counted = ref
         .watch(
@@ -419,10 +424,12 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
   }) {
     final pick = widget.pick;
     final named = (info: place, deleted: deleted);
+    final practiceKey = pick.practiceKey;
     final again =
         pick.measures &&
+        practiceKey != null &&
         (counted?.countsAlready(
-              pick.practiceKey,
+              practiceKey,
               named,
               picks: pick.words.places,
               date: pick.date,
