@@ -19,7 +19,8 @@ first. The daily copies stay useful afterward: they are the way back if a merge 
 
 **The change to the design (D110).** §5.8 has sync's snapshot as the first thing in Drive. Here a copy of the database
 comes first, in the backup's own format, so today's restore, its checks and its upgrade of older versions are reused.
-Nothing in it is part of sync's format, so v0.15.0 can still change that freely.
+Nothing in it is part of sync's format, so v0.15.0 can still change that freely. The architect reviewed this change on
+2026-12-31: sound, with eight additions, all in the stories below.
 
 ## Stories
 
@@ -41,8 +42,11 @@ only the lines marked [manual] need a phone.
 ### S18-1 Where a file is in Drive is this phone's knowledge
 
 1. The three `drive_file_id` columns are `local` in the registry and nothing writes them (D69). [unit]
-2. A local table holds, for a file and its part (original or display copy): its hash, whether it is waiting or saved, and
-   the Drive id found for it. The one schema step of this sprint, with its generated tests. [unit]
+2. A local table holds what was found or saved in Drive: the file's id, its part (original or display copy), its hash, the
+   Drive id of the property folder it is in, and its own Drive id; unique by file, part and folder, with no CHECK on a
+   list. The one schema step of this sprint, with its generated tests. [unit]
+3. "Waiting" is worked out, not stored: the phone has the part (`file_states`) and the table has no row for it in the
+   current folder. Nothing reads or writes `upload_state`; the count in `photo_repository.dart` uses the same rule. [unit]
 
 ### S18-2 Sign in and out
 
@@ -60,7 +64,8 @@ only the lines marked [manual] need a phone.
 1. One interface: find or make a folder, put a file, list, read, move to the trash. Only its Drive half knows Drive ids
    (D69). It calls Drive with `http`, as the spike does. [unit, recorded answers]
 2. The folder is "Wildlife Plan Tracker", with one folder a property. Files are found by private tags (§5.3 rule 1, with
-   `backup` added to the kinds), never by name, so a renamed or moved file is still found. [unit; manual]
+   `backup` added to the kinds), never by name, so a renamed or moved file is still found. The first run lists what a
+   property's folder holds, by tag, before it sends anything. [unit; manual]
 3. A file over 5 MB goes up in parts and carries on after a lost signal or a closed app. [unit; manual]
 4. The same file sent twice is stored once. [unit]
 5. A folder in Drive's trash, or gone, is "Folder not found", never remade silently. [unit; manual]
@@ -68,14 +73,19 @@ only the lines marked [manual] need a phone.
 
 ### S18-4 Save the records
 
-1. A copy is the backup's zip with the manifest and the database, and no files. Its manifest says it holds records only, so
-   "Restore a backup" of one never empties the phone's photos. [unit]
+1. A copy is the backup's zip with the manifest and the database, and no files. Its manifest says it holds records only.
+   Restoring one stages nothing for `documents/`, `photos/` or `reports/`, and the swap's marker lists only the device id
+   file and the database, so those folders never move. Stopped at every step, finished and rolled back, the phone's files
+   are byte for byte the same. [unit]
 2. One is made when a record has changed since the last: when the app opens, when it leaves the screen, and by "Save now".
    At most one an hour by itself. [unit]
 3. It goes on any network. [unit]
 4. This phone's newest 10 are kept, and the last of each of the past 12 months; older ones go to Drive's trash. Another
    phone's copies are never touched. [unit]
-5. Saving never holds up a screen: an entry still saves within NFR-3. [manual]
+5. Copies sit in `_app/backups/` under the app's folder, not under a property, tagged `wptKind=backup`, `wptDevice`,
+   `wptSchema`, `wptEntries` and the phone's name. The list in S18-7 and the trim read tags only. A copy waiting to go is
+   kept outside the cache folder, under a name `isBackupFileName` doesn't match, or start-up would delete it. [unit]
+6. Saving never holds up a screen: an entry still saves within NFR-3. [manual]
 
 ### S18-5 Save photos, documents and reports
 
@@ -106,16 +116,27 @@ only the lines marked [manual] need a phone.
    an older version is upgraded; one from a newer version is refused with "Update the app". [unit]
 4. Photos' smaller copies then download by themselves; originals, documents and reports when opened, each checked against
    its hash. Until then a photo says "In Drive, not downloaded yet". [unit, widget]
-5. On a phone that has records, files the restored records name are kept, not downloaded again; and the question says how
-   many photos on this phone aren't in Drive yet. [unit, widget]
-6. Afterward the phone saves under its own name, and doesn't replace the first phone's copies (D4). [unit]
+5. On a phone that has records, files the chosen copy names are kept, not downloaded again. The start-up sweep removes the
+   rest, so the question counts the photos and documents on this phone that the copy doesn't name, says they will be
+   removed from this phone, and how many of those aren't in Drive yet, with "Save now first". Before the swap the phone
+   saves a copy of its own records when there is a network. [unit, widget]
+6. Afterward the phone saves under its own name, and doesn't replace the first phone's copies (D4). A device id renewal
+   also empties S18-1's table; the account, "saving is on" and "last saved" are in `SettingKeys.clearedByRestore`, and
+   this story sets them again from what the phone had. So a zip restored on a phone that never signed in asks for nothing.
+   [unit]
 7. A whole property comes back on a second phone: records, map, photos, plan document and a report built there. [manual]
 
 ### S18-8 Send with the app closed
 
 1. What was waiting when the app closed is sent when a network returns, without opening the app. The task sends files
    already made and never opens the database, so §4's S9 isn't needed yet. [unit; manual]
-2. It shows nothing. If Google gives no pass in the background, it does nothing and the next opening sends. [unit; manual]
+2. On leaving the screen, the app writes what is waiting to a file outside the database: path, hash, tags, name, folder,
+   account, and any upload under way (never kept in the database, so no backup carries one). The task and the open app hold
+   one file lock while sending. [unit]
+3. The task sends nothing when the pass is for another account, and originals only on Wi-Fi when that switch is on. [unit]
+4. It notes what it sent in a second file. The next opening applies that, then checks by tag, so a lost note marks nothing
+   wrongly and sends nothing twice. [unit]
+5. It shows nothing. If Google gives no pass in the background, it does nothing and the next opening sends. [unit; manual]
 
 If the phone shows that Android or Google blocks this, the story is dropped and the screen says that saving happens when
 the app is open.
@@ -123,9 +144,13 @@ the app is open.
 ### S18-9 The trial app, and the release build
 
 1. A button run on GitHub builds the whole app as a separate trial app, beside the real one, with its own data and its own
-   Drive folder ("Wildlife Plan Tracker (trial)", tagged apart, since Google sees both as one app). It uses the test app's
-   package and key, so it needs **no new Google setup** and replaces the test app. [manual]
-2. The release job passes the client id from the secret. No id is in the repository; a scan pins it. [unit]
+   Drive folder, "Wildlife Plan Tracker (trial)". It uses the test app's package and key, so it needs **no new Google
+   setup** and replaces the test app. Its Drive screen says it is for the trial only and signed with a public test key.
+   [manual]
+2. Google sees both apps as one, so the trial's tag keys start `wptTrial`, set in one place at build time, and every lookup
+   is also limited to its parent folder. Neither app can find, count, trim or trash the other's files, even with the same
+   property in both. [unit, a fake store holding both]
+3. The release job passes the client id from the secret. No id is in the repository; a scan pins it. [unit]
 
 ## Who and when
 

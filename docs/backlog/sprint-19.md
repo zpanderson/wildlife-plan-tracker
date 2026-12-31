@@ -18,7 +18,10 @@ Source: SYN-2 to SYN-6, SYN-11, SYN-12, USR-6, SCH-8, NFR-4, NFR-8.
 5. Still to do from before (S10): the forms for a property, a place, an entry, a plan and a reminder write everything they
    show, not only what changed. The newer forms already do this right.
 6. `core/data` now has 84 single-row reads (62 then); 13 derived columns need a way to be worked out again.
-7. The app keeps the database copies of v0.14.0. "Go back to an earlier copy" is the answer to a bad merge.
+7. A property folder made by v0.14.0 has no `store.json`: it is "no store yet" and is adopted, never made twice. When two
+   phones adopt it at once, the `store.json` Drive made first wins. S18-1's table needs no migration, and S18-8's waiting
+   list is replaced by S19-11.
+8. The app keeps the database copies of v0.14.0. "Go back to an earlier copy" is the answer to a bad merge.
 
 ## Stories
 

@@ -3,7 +3,9 @@
 Status: proposed by the architect on 2026-12-19, after the Drive sharing
 spike's run of 2026-12-18 ([drive-spike.md](drive-spike.md)). Decisions D66
 to D77 are **proposed**, and Q264 to Q273 are for the owner. Nothing here is
-built. It covers SYN-1 to SYN-12, USR-3 to USR-7, PHO-3 and PHO-6, RPT-3 and
+built. **The order changed on 2026-12-31 (D110):** saving to Drive one way comes first
+(`docs/backlog/sprint-18.md`), then this design (`docs/backlog/sprint-19.md`, which
+lists what has changed since). It covers SYN-1 to SYN-12, USR-3 to USR-7, PHO-3 and PHO-6, RPT-3 and
 the parts of NFR-4, NFR-6 and NFR-8 that are sync's.
 
 It was written against `sprint-07` at `fdd0139` (schema v7). It names no
