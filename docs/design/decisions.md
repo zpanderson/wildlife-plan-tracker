@@ -212,6 +212,7 @@ census screen; the architect revises that part before the backlog is written.
 | D82 | What a rule needs to know about a species is a named field of the species in the file (`nestBox`, `unprotectedBird`), absent meaning false. What a box is for is a fact of the place (D109). (D13, D59) |
 | D83 | For nest boxes, only a value's own shape blocks. Removing a native bird's nest and an occupant the box isn't for are advice with their source. A round in progress is ordinary rows saved box by box, and today's round is found by a rule, not a setting. (NFR-15; 5.5, 5.6) |
 | D109 | A place's own facts are rows of one keyed table, `feature_facts`, shaped as `entry_details` (D84), not a column each: the first is `nest_box.target_species`. A key this build doesn't know is kept and never rewritten. (`map-work.md` W3; D6, D16, D17) |
+| D110 *(proposed, 2026-12-31)* | Before sync, a copy of the whole database goes to the owner's Drive in the backup's own format, and each stored file once beside it, one way. A restore from Drive is today's restore. Nothing in it is part of sync's format, and the copies stay once sync exists, as the way back. It comes before `sync.md` 5.8's snapshot as the first thing in Drive. (SYN-7, SYN-10, PHO-3; `docs/backlog/sprint-18.md`) |
 
 ## Owner's decisions
 
@@ -324,3 +325,5 @@ census screen; the architect revises that part before the backlog is written.
 | O103 | When the drawn outline isn't the plan's amount (Q311; owner, 2026-12-29) | "If the drawn outline is not the same as the plan amount we should just warn but stick with the plan amount I think?" Asked whether to use the plan's amount when the map is within 10%, and otherwise to warn and keep the measured acres: "Yes". | D108, as S16-1 in v0.12.1. It replaces the nearest-tenth idea of Q311. |
 | O104 | Release v0.12.1? (owner, 2026-12-29) | "Release 0.12.1 when CI passes" | v0.12.1 is merged into `main` and released without asking again once CI is green, the emulator job included. It covers v0.12.1 only. |
 | O105 | Next after v0.12.1 (Q275 to Q279, Q281)? (owner, 2026-12-29) | "go ahead", to nest box checks as v0.13.0 with these choices: checks count toward census, under a new practice "Nest box checks"; a box can say which species it is for; boxes are listed by name, "nearest first" later. | `docs/backlog/sprint-17.md`. Schema v10. Release still needs the owner's yes. |
+| O106 | Release v0.13.0? (owner, 2026-12-30) | "Yes" | v0.13.0 is merged into `main` and released. It covers v0.13.0 only. |
+| O107 | Is Drive sync next (Q265)? (owner, 2026-12-31) | "Write the plan. I'll try to find time to test." | The plan only: `docs/backlog/sprint-18.md` (v0.14.0) and `sprint-19.md` (v0.15.0). Building waits for check 0.1 and the owner's go. |
